@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The golden-model files and the format checker. Runs without FreeCAD."""
+
 import copy
 import os
 import sys
 import unittest
+from unittest import mock
 
 # The module root (src/Mod/Fission180) holds the Fission180Tests package.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from Fission180Tests.golden import runner, schema  # noqa: E402
 
+BUILDER = "Fission180Tests.golden.builder"
 GOOD = {
     "id": "t",
     "title": "test",
@@ -55,6 +58,12 @@ class SchemaTests(unittest.TestCase):
 
     def test_unknown_op(self):
         self.assertRejected(bad(lambda m: m["steps"].append({"op": "sculpt"})), "unknown op")
+
+    def test_from_build_is_a_time_and_says_why(self):
+        why = {"from_build": "2026/12/30 02:00", "upstream_bug": "it stands still there"}
+        schema.validate(bad(lambda m: m.update(why)))
+        self.assertRejected(bad(lambda m: m.update(why, from_build="0.1.0")), "must be a time")
+        self.assertRejected(bad(lambda m: m.update(from_build=why["from_build"])), "upstream_bug")
 
     def test_profile_must_be_an_earlier_sketch(self):
         self.assertRejected(bad(lambda m: m["steps"][1].update(profile="nope")), "earlier sketch")
@@ -113,6 +122,32 @@ class CompareTests(unittest.TestCase):
     def test_invalid_shape_fails(self):
         got = dict(self.GOT, valid=False)
         self.assertTrue(runner.compare({"volume": 100.0, "source": "analytic"}, got))
+
+
+class FromBuildTests(unittest.TestCase):
+    """A model that would stand still in an older program is not started there."""
+
+    def test_an_older_program_does_not_run_it(self):
+        class Program:
+            built = "2026/12/30 01:59:59"
+
+            @classmethod
+            def Version(cls):
+                return ["26", "3", "0", "", "", cls.built]
+
+            @staticmethod
+            def newDocument(name):
+                raise RuntimeError("started")
+
+        model = dict(GOOD, from_build="2026/12/30 02:00", upstream_bug="it stands still there")
+        with mock.patch.dict(sys.modules, FreeCAD=Program, **{BUILDER: mock.Mock()}):
+            got = runner.run_model(model, fission180_build=True)
+            self.assertEqual(got["status"], "xfail")
+            self.assertIn("it stands still there", got["xfail_reason"])
+            Program.built = "2026/12/30 02:00:00"
+            with self.assertRaisesRegex(RuntimeError, "started"):
+                runner.run_model(model, fission180_build=True)
+            self.assertEqual(runner.run_model(model)["status"], "xfail")
 
 
 if __name__ == "__main__":

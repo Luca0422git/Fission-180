@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #35), in
-real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58
+and #67), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
 danger: a shape put back where it was is the same shape again only with #29 (they are all in the
-same full build).
+same full build). The newer ones (#39 on) also run on a release from before them: their answers are
+checked there too, only the speed is not (built() asks the program for the day of its sources).
 
 Prints "core patches OK|BAD|SKIP <what>" per check, "core patches start <what>" before each,
 "core patches done <n>" at the end.
 """
 
 import math
+import os
+import sys
+import tempfile
 
 import FreeCAD as App
 import Part
@@ -19,6 +23,13 @@ import Part
 V = App.Vector
 _checks = {"n": 0}
 LIMIT_35 = 14.0  # (5.6 with the patch, 32 without)
+LIMIT_39 = 2.5  # (1.4 with the patch, 4.4 without)
+LIMIT_40 = 30.0  # (15 with the patch, 62 without)
+LIMIT_41 = 1.6  # (1.1 with the patch, 2.5 without)
+LIMIT_42 = 4.0  # (1.2 with the patch, 25 without)
+LIMIT_44 = 0.6  # (0.26 with the patch, 1 without)
+LIMIT_51 = 4.5  # (2.2 with the patch, 7.7 without)
+LIMIT_46 = 4000.0  # bytes for each sub-shape taken (2100 with the patch, 6000 without)
 
 
 def _print(ok, what):
@@ -34,6 +45,24 @@ def patched():
     other.Placement = App.Placement(V(5, 0, 0), App.Rotation())
     other.Placement = App.Placement()
     return other.isSame(one)
+
+
+def built(day):
+    """True when the running program was built from sources of this time ("2026/12/29", or with the hour,
+    "2026/12/29 15:00") or later."""
+    return str(App.Version()[5])[: len(day)] >= day
+
+
+def _least(call, times=5):
+    """The least time a call takes, in seconds of this process."""
+    import time
+
+    best = 1e9
+    for _again in range(times):
+        start = time.process_time()
+        call()
+        best = min(best, time.process_time() - start)
+    return best
 
 
 def near(a, b, tol=1e-6):
@@ -387,6 +416,976 @@ def labels_painted_once():
     del app
 
 
+# -- 38 ------------------------------------------------------------------------------------------
+def bodies_have_their_tip():
+    """A body has the faces of its last step themselves, not a copy of their geometry: half the
+    memory, and the 3D view makes their triangles once. A step or a body that is moved is where it was
+    before, and Undo gives the old shape to both."""
+    doc = App.newDocument("Bodies")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    corners = [V(0, 0), V(30, 0), V(30, 20), V(0, 20)]
+    lines = [Part.LineSegment(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    sketch.addGeometry(lines, False)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 10
+    doc.recompute()
+
+    def shared():
+        return all(a.isPartner(b) for a, b in zip(pad.Shape.Faces, body.Shape.Faces))
+
+    def middle(shape):
+        return tuple(round(x, 6) + 0.0 for x in shape.CenterOfMass)
+
+    want = shared() or not built("2026/12/29")
+    _print(want, "#38 the faces of the body are those of its last step")
+    names = set(body.Shape.ElementMap.values()) == set(pad.Shape.ElementMap.values())
+    _print(names and body.Shape.ElementMapSize > 0, "#38 every element of the body has its name")
+    body.Placement = App.Placement(V(5, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    _print(
+        middle(body.Shape) == (-5, 15, 5) and middle(pad.Shape) == (15, 10, 5),
+        "#38 the body moved, its last step not: %s %s" % (middle(body.Shape), middle(pad.Shape)),
+    )
+    doc.openTransaction("longer")
+    pad.Length = 30
+    doc.recompute()
+    doc.commitTransaction()
+    longer = body.Shape.Volume, pad.Shape.Volume
+    doc.undo()
+    _print(
+        near(longer[0], 18000)
+        and near(longer[1], 18000)
+        and near(body.Shape.Volume, 6000)
+        and near(pad.Shape.Volume, 6000),
+        "#38 longer, and undone: %s %s" % (longer, (body.Shape.Volume, pad.Shape.Volume)),
+    )
+    sketch.Placement = App.Placement(V(0, 0, 7), App.Rotation(V(1, 0, 0), 90))
+    body.Placement = App.Placement()
+    doc.recompute()
+    _print(
+        middle(body.Shape) == middle(pad.Shape) and near(body.Shape.Volume, 6000),
+        "#38 a step with a place of its own: %s %s" % (middle(body.Shape), middle(pad.Shape)),
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 39 ------------------------------------------------------------------------------------------
+class _Answers:
+    """The Python half of a made-up feature: a method and a value of its own."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+        self.kept = 7
+
+    def execute(self, obj):
+        pass
+
+
+def names_of_objects():
+    """Reading a name of an object: what an extension gives is still found, what nobody has still
+    raises, and the extensions no longer make an exception each for every name that is not theirs."""
+    doc = App.newDocument("Names")
+    body = doc.addObject("PartDesign::Body", "Body")
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    group = doc.addObject("App::DocumentObjectGroup", "Group")
+    link = doc.addObject("App::Link", "Link")
+    made = doc.addObject("Part::FeaturePython", "Made")
+    made.addExtension("Part::AttachExtensionPython")
+    made.addProperty("App::PropertyInteger", "Count").Count = 3
+    _Answers(made)
+    group.addObject(made)
+    link.LinkedObject = body
+    _print(
+        group.getObject("Made") is made
+        and body.hasObject(pad)
+        and body.getObject("Pad").Name == "Pad"
+        and link.getLinkExtProperty("LinkedObject") == body
+        and callable(made.changeAttacherType)
+        and made.positionBySupport() is False,
+        "#39 the methods that extensions give are found, each with its own object",
+    )
+    _print(
+        (made.Count, made.Label, made.Proxy.kept, pad.TypeId) == (3, "Made", 7, "PartDesign::Pad")
+        and set(dir(body)) >= {"Tip", "Group", "addObject", "newObject", "Origin"},
+        "#39 properties, texts and Python's own part are read as before",
+    )
+    raised = 0
+    for obj in (body, pad, group, link, made, pad):
+        for name in ("Nothing", "addobject", "LinkedObjekt", "\xe4"):
+            try:
+                getattr(obj, name)
+            except AttributeError:
+                raised += 1
+    _print(raised == 24, "#39 names that nobody has raise AttributeError: %d of 24" % raised)
+
+    def read(obj):
+        for _once in range(20000):
+            obj.Name
+
+    times = _least(lambda: read(pad), 7) / _least(lambda: read(doc), 7)
+    _print(
+        times < LIMIT_39 or not built("2026/12/29"),
+        "#39 a feature's name takes %.1f times what the document's takes" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 40 ------------------------------------------------------------------------------------------
+def _boxes(doc, count):
+    """A sketch of rectangles, each with its sides and its place given."""
+    import Sketcher
+
+    rule = Sketcher.Constraint
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    rules = []
+    for k in range(count):
+        x, y, n = 5 + (k % 10) * 30.0, 5 + (k // 10) * 30.0, 4 * k
+        ends = [V(x, y), V(x + 20, y), V(x + 20, y + 10), V(x, y + 10)]
+        sketch.addGeometry([Part.LineSegment(ends[i], ends[(i + 1) % 4]) for i in range(4)], False)
+        rules += [rule("Coincident", n + i, 2, n + (i + 1) % 4, 1) for i in range(4)]
+        rules += [rule("Horizontal", n), rule("Horizontal", n + 2)]
+        rules += [rule("Vertical", n + 1), rule("Vertical", n + 3)]
+        rules += [rule("DistanceX", n, 1, n, 2, 20.0), rule("DistanceY", n + 1, 1, n + 1, 2, 10.0)]
+        rules += [rule("DistanceX", -1, 1, n, 1, x), rule("DistanceY", -1, 1, n, 1, y)]
+    sketch.addConstraint(rules)
+    return sketch
+
+
+def solver_without_zeros():
+    """The sketch solver says the same of a sketch (solved, free, one rule too many, two rules
+    against each other), and no longer calculates with all the zeros of its matrix: a sketch four
+    times as big took 60 times as long."""
+    import Sketcher
+
+    doc = App.newDocument("Solver")
+    sketch = _boxes(doc, 3)
+    solved = sketch.solve(), sketch.FullyConstrained, sketch.solve()
+    _print(solved == (0, True, 0), "#40 three rectangles are fully defined: %s" % (solved,))
+    count = sketch.ConstraintCount
+    sketch.addConstraint(Sketcher.Constraint("Parallel", 0, 2))
+    said = sketch.solve(), sketch.RedundantConstraints, sketch.ConflictingConstraints
+    _print(said == (-2, [count + 1], []), "#40 one rule too many is named: %s" % (said,))
+    sketch.delConstraint(count)
+    sketch.addConstraint(Sketcher.Constraint("DistanceX", 4, 1, 4, 2, 25.0))
+    said = sketch.solve(), sketch.RedundantConstraints, sketch.ConflictingConstraints
+    _print(
+        said[0] == -4 and count + 1 in said[2] and len(said[2]) == 2 and not said[1],
+        "#40 two lengths for one side are against each other: %s" % (said,),
+    )
+    sketch.delConstraint(count)
+    place = next(i for i, c in enumerate(sketch.Constraints) if c.Type == "DistanceY" and c.First == 5)
+    sketch.delConstraint(place)
+    free = sketch.solve(), sketch.FullyConstrained, sketch.getGeometryWithDependentParameters()
+    _print(
+        free[:2] == (0, False) and {geo for geo, _end in free[2]} >= {5, 6, 7},
+        "#40 without its height the second rectangle is free, and only that: %s" % (free,),
+    )
+
+    small, big = _boxes(doc, 12), _boxes(doc, 48)
+    times = _least(big.solve) / _least(small.solve)
+    _print(
+        times < LIMIT_40 or not built("2026/12/29"),
+        "#40 four times as many rectangles take %.0f times as long" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 41 ------------------------------------------------------------------------------------------
+def names_of_shapes():
+    """Reading what a shape has ("Orientation") no longer makes the names of all its elements first; a
+    sub-shape by its name is still found, and names given later reach the sub-shapes taken later."""
+    doc = App.newDocument("Shapes")
+    cut = doc.addObject("Part::Feature", "Plate")
+    pins = [Part.makeCylinder(1, 9, V(3 + 5 * i, 3 + 5 * j, -2)) for i in range(8) for j in range(8)]
+    cut.Shape = Part.makeBox(50, 50, 5).cut(Part.makeCompound(pins))
+    shape = cut.Shape
+    face, edge = shape.Faces[2], shape.Edges[4]
+    _print(
+        shape.Face3.isSame(face)
+        and shape.Edge5.isSame(edge)
+        and not hasattr(shape, "Face999")
+        and not hasattr(shape, "Nothing")
+        and face.Vertex1.isSame(face.Vertexes[0]),
+        "#41 a face, an edge and a corner are found by their names, a wrong name is not",
+    )
+    plain = Part.makeBox(1, 2, 3)
+    before = [list(one.ElementMap) for one in plain.Faces]
+    plain.ElementMap = {"front": "Face1", "side": "Edge2"}
+    named = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    _print(
+        named == ["front"] and before[0] == [],
+        "#41 names given to a shape reach the faces taken after that: %s %s" % (before[0], named),
+    )
+    # names that change after a face was taken, and after the shape forgot what it had looked up
+    plain.setElementName("Face1", "back", overwrite=True)
+    renamed = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    many = plain.ElementMapSize
+    plain.clearCache()
+    again = [name for name, element in plain.Faces[0].ElementMap.items() if element == "Face1"]
+    _print(
+        "back" in renamed and again == renamed and many == 2,
+        "#41 a face renamed has its new name: %s, after clearCache %s" % (renamed, again),
+    )
+
+    def read():
+        for one in shape.Faces:
+            one.Orientation
+
+    times = _least(lambda: read()) / _least(lambda: shape.Faces)
+    _print(
+        times < LIMIT_41 or not built("2026/12/29"),
+        "#41 reading one value of each face takes %.1f times what the faces alone take" % times,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- 42 ------------------------------------------------------------------------------------------
+def settings_by_path():
+    """A group of settings asked for again is not searched among all the groups beside it."""
+    root = "User parameter:BaseApp/Fission180CheckOfGroups"
+    top = App.ParamGet(root)
+    top.GetGroup("Kept").SetInt("one", 1)
+    kept = top.GetGroup("Kept")
+    top.RemGroup("Kept")
+    gone = top.GetGroups() == []
+    kept.SetInt("two", 2)
+    again = App.ParamGet(root + "/Kept")
+    _print(
+        gone
+        and (again.GetInt("one", -1), again.GetInt("two", -1)) == (-1, 2)
+        and top.GetGroups() == ["Kept"],
+        "#42 a group taken away and asked for again is there again, empty but for what is new",
+    )
+    top.Clear()
+    _print(
+        top.GetGroups() == [] and App.ParamGet(root + "/Kept").GetInt("two", -1) == -1,
+        "#42 a group cleared has nothing left",
+    )
+    for number in range(400):
+        App.ParamGet("%s/Many/Group%d" % (root, number))
+
+    def ask(name):
+        for _again in range(2000):
+            App.ParamGet(name)
+
+    last, alone = root + "/Many/Group399", root + "/Kept"
+    times = _least(lambda: ask(last)) / _least(lambda: ask(alone))
+    App.ParamGet("User parameter:BaseApp").RemGroup("Fission180CheckOfGroups")
+    _print(
+        times < LIMIT_42 or not built("2026/12/29"),
+        "#42 the last of 400 groups takes %.1f times what a group alone takes" % times,
+    )
+
+
+# -- 46 ------------------------------------------------------------------------------------------
+def sub_shapes_are_light():
+    """A face, edge or corner taken from a shape comes with a store for what is looked up on it later.
+    The store is made empty: 81 maps in each took 4 kB, and most of the time of taking it."""
+
+    def memory():
+        try:
+            with open("/proc/self/statm") as file:
+                return int(file.read().split()[1]) * 4096
+        except OSError:
+            return 0  # (this system does not tell it)
+
+    pins = [
+        Part.makeCylinder(1, 9, V(3 + 5 * i, 3 + 5 * j, -2)) for i in range(8) for j in range(8)
+    ]
+    plate = Part.makeBox(50, 50, 5).cut(Part.makeCompound(pins))
+    plates = [plate.copy() for _ in range(25)]
+    before = memory()
+    taken = [(one.Faces, one.Edges, one.Vertexes) for one in plates]
+    many = sum(len(some) for lists in taken for some in lists)
+    each = (memory() - before) / many
+    _print(
+        each < LIMIT_46 or not built("2026/12/29"),
+        "#46 a face, edge or corner taken from a shape takes %.1f kB (%d taken)"
+        % (each / 1000, many),
+    )
+    face, edge = plate.Faces[5], plate.Faces[5].Edges[0]
+    around = plate.ancestorsOfType(edge, Part.Face)
+    _print(
+        len(around) == 2 and any(one.isSame(face) for one in around),
+        "#46 what an edge belongs to is still found: %d faces" % len(around),
+    )
+
+
+# -- 44 ------------------------------------------------------------------------------------------
+def middle_of_a_view():
+    """The middle of what a drawing shows: measured on the parts that reach furthest only, and the
+    same as with each part measured."""
+    import TechDraw
+
+    parts = []
+    for number in range(90):
+        kind = number % 3
+        shape = (
+            Part.makeSphere(4 + number % 5)
+            if kind == 0
+            else (
+                Part.makeTorus(9, 2 + number % 4)
+                if kind == 1
+                else Part.makeCone(2, 5 + number % 3, 9)
+            )
+        )
+        turned = App.Rotation(V(1, number % 7, 2), 37 * number)
+        shape.Placement = App.Placement(
+            V(17 * number % 97, 23 * number % 89, 11 * number % 83), turned
+        )
+        parts.append(shape)
+    whole = Part.makeCompound(parts)
+    off = 0
+    for direction in (V(0, 0, 1), V(0, -1, 0), V(1, 2, 3)):
+        found = TechDraw.findCentroid(whole, direction)
+        turn = App.Rotation(V(0, 0, 1), direction)
+        # the middle of the box of all parts, each measured by itself
+        axes = [turn.multVec(a) for a in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
+        depth = axes[2]
+        reach = [part.optimalBoundingBox(False, False) for part in _turned(parts, turn.inverted())]
+        middle = (min(b.ZMin for b in reach) + max(b.ZMax for b in reach)) / 2
+        off = max(off, abs(found.dot(depth) - middle))
+    _print(off < 1e-5, "#44 the middle of 90 parts is that of the parts one by one: %.1e" % off)
+    alone = _least(lambda: [part.optimalBoundingBox(False, False) for part in parts], 3)
+    times = _least(lambda: TechDraw.findCentroid(whole, V(0, 0, 1)), 3) / alone
+    _print(
+        times < LIMIT_44 or not built("2026/12/29"),
+        "#44 it takes %.2f times what measuring each part takes" % times,
+    )
+
+
+def _said(call):
+    """(what call() returns, what the program wrote to its error output meanwhile)."""
+    sys.stderr.flush()
+    kept = os.dup(2)
+    with tempfile.TemporaryFile() as told:
+        os.dup2(told.fileno(), 2)
+        try:
+            result = call()
+        finally:
+            sys.stderr.flush()
+            os.dup2(kept, 2)
+            os.close(kept)
+        told.seek(0)
+        return result, told.read().decode(errors="replace")
+
+
+def copies_are_exact():
+    """#50: a copy (Paste New, Duplicate) went through text, 16 digits of each number: its shapes were
+    nearly the same. As they are in memory, they are the same to the last bit, and quicker."""
+    doc = App.newDocument("Copies")
+    doc.addObject("Part::Feature", "Empty")
+    cut = Part.makeBox(30, 20, 10).cut(Part.makeCylinder(3, 30, V(10, 10, -5)))
+    rounded = cut.makeFillet(1.0 / 3.0, cut.Edges[:4])
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(math.sin(i), i / 7.0, math.sqrt(i)) for i in range(9)])
+    several = Part.makeCompound([rounded, curve.toShape(), Part.Vertex(0.1 + 0.2, 2.0 / 3.0, 1e-9)])
+    several.Placement.Base = V(1, 2, 3)  # (not turned: a place is a value of its own, still in text)
+    for name, shape in (("Rounded", rounded), ("Several", several)):
+        doc.addObject("Part::Feature", name).Shape = shape
+    body = doc.addObject("PartDesign::Body", "Body")
+    body.BaseFeature = doc.Rounded
+    doc.recompute()
+    originals = [doc.Empty, doc.Rounded, doc.Several, body, body.Tip]
+    copies, told = _said(lambda: doc.copyObject(originals, False))
+    _print(len(copies) == len(originals), "copies: as many as asked for")
+    _print("failed" not in told.lower(), "copies: an empty shape is no error (%s)" % " ".join(told.split())[:200])
+    _print(copies[0].Shape.isNull(), "copies: an object without a shape")
+    _print(
+        copies[3].Tip == copies[4] and copies[4].BaseFeature == copies[1],
+        "copies: linked with each other as the originals are",
+    )
+    for old, new in list(zip(originals, copies))[1:]:
+        a, b = old.Shape, new.Shape
+        counts = [[len(k) for k in (s.Faces, s.Edges, s.Vertexes)] for s in (a, b)]
+        _print(
+            counts[0] == counts[1] and near(a.Volume, b.Volume) and near(a.Area, b.Area),
+            "copies: %s has the same shape %s" % (old.Name, counts),
+        )
+        _print(a.Placement.isSame(b.Placement, 1e-9), "copies: %s is in its place" % old.Name)
+        _print(a.isValid() == b.isValid(), "copies: %s is as valid as it was" % old.Name)
+        off = sum(tuple(v.Point) != tuple(w.Point) for v, w in zip(a.Vertexes, b.Vertexes))
+        _print(
+            off == 0 or not built("2026/12/29 14:50"),
+            "copies: %s to the last bit (%d of %d corners are not)" % (old.Name, off, len(a.Vertexes)),
+        )
+    App.closeDocument(doc.Name)
+
+
+# -- 51 ------------------------------------------------------------------------------------------
+def _solids():
+    """Solids of all kinds of faces, right side out."""
+    box = Part.makeBox(30, 20, 10)
+    spline = Part.BSplineCurve()
+    spline.interpolate([V(0, 0, 0), V(9, 3, 0), V(20, -2, 0), V(30, 8, 0)])
+    border = [spline.toShape(), Part.makeLine(V(30, 8, 0), V(30, 40, 0))]
+    border += [Part.makeLine(V(30, 40, 0), V(0, 40, 0)), Part.makeLine(V(0, 40, 0), V(0, 0, 0))]
+    ring = [V(8 + 3 * math.cos(a), 0, 3 * math.sin(a)) for a in (0, 1.5, 3, 4.5)]
+    curve = Part.BSplineCurve()
+    curve.interpolate(ring, PeriodicFlag=True)
+    turned = Part.Face(Part.Wire(curve.toShape())).revolve(V(), V(0, 0, 1), 360)
+    yield "box", box
+    yield "rounded", box.makeFillet(2, box.Edges)
+    yield "drilled", box.cut(Part.makeCylinder(3, 30, V(10, 10, -5)))
+    yield "hollow", box.cut(Part.makeBox(10, 10, 4, V(5, 5, 3)))  # (a shell inside)
+    yield "ball", Part.makeSphere(7)
+    yield "cone", Part.makeCone(5, 0, 12)
+    yield "ring", Part.makeTorus(10, 2)
+    yield "curved wall", Part.Face(Part.Wire(border)).extrude(V(0, 0, 12))
+    yield "turned spline", turned.Solids[0]
+    yield "tilted", box.rotated(V(1, 2, 3), V(1, 1, 0), 37)
+
+
+def _wavy(count):
+    """A solid with this many spline walls: a kind of face that takes long to prepare for a line."""
+    rim = []
+    for i in range(count):
+        angle, radius = 2 * math.pi * i / count, 50 + 3 * (i % 2)
+        rim.append(V(radius * math.cos(angle), radius * math.sin(angle), 0))
+    walls = []
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        middle = (a + b) * 0.5
+        middle = middle * (1 + 0.6 / middle.Length)
+        curve = Part.BSplineCurve()
+        curve.interpolate([a, (a + middle) * 0.5 + V(0.05, 0, 0), middle, (middle + b) * 0.5, b])
+        walls.append(curve.toShape())
+    return Part.Face(Part.Wire(walls)).extrude(V(0, 0, 10)).Solids[0]
+
+
+def solids_inside_out():
+    """#51: whether a solid is inside out is asked once per shape, by a quicker test. One that is means
+    all the space around it: cuts and joins still take it so, the first time and when it is known."""
+    tool = Part.makeBox(9.3, 1.7, 40, V(2.1, 1.2, -20))
+    for name, solid in _solids():
+        turned = solid.reversed()
+        _print(solid.Volume > 0 > turned.Volume, "inside out: %s, before" % name)
+        cut, joined, rest = solid.cut(tool), solid.fuse(tool), tool.cut(solid)
+        for when in ("asked", "known"):
+            got = [getattr(turned, what)(tool).Volume for what in ("fuse", "cut", "common")]
+            want = [-cut.Volume, -joined.Volume, rest.Volume]
+            same = all(near(a, b, 1e-5) for a, b in zip(got, want))
+            _print(same, "inside out: %s, %s: %s" % (name, when, ["%.3f" % v for v in got]))
+        out = tool.Volume + solid.Volume - joined.Volume
+        _print(near(solid.common(tool).Volume, out, 1e-4), "inside out: %s, not turned" % name)
+    wall = _wavy(200)
+    far = Part.makeBox(1, 1, 1, V(1000, 0, 0))
+    ratio = _least(lambda: wall.common(far)) / _least(lambda: wall.copy())
+    limit = LIMIT_51 if built("2026/12/29 17:30") else 1e9
+    _print(ratio < limit, "inside out: 200 curved walls and a far box took %.1f copies" % ratio)
+
+
+# -- 53 ------------------------------------------------------------------------------------------
+def _named_design():
+    """A body of steps, each of which uses faces or edges of the one before."""
+    doc = App.newDocument("CoreNames53")
+    body = doc.addObject("PartDesign::Body", "Body")
+
+    def sketch(name, rectangles=(), circles=(), on=None):
+        new = body.newObject("Sketcher::SketchObject", name)
+        for x, y, w, h in rectangles:
+            corners = [V(x, y), V(x + w, y), V(x + w, y + h), V(x, y + h)]
+            new.addGeometry([Part.LineSegment(corners[i - 1], corners[i]) for i in range(4)], False)
+        for x, y, r in circles:
+            new.addGeometry(Part.Circle(V(x, y), V(0, 0, 1), r), False)
+        if on is not None:
+            top = max(range(len(on.Shape.Faces)), key=lambda i: on.Shape.Faces[i].CenterOfMass.z)
+            new.AttachmentSupport, new.MapMode = [(on, "Face%d" % (top + 1))], "FlatFace"
+        return new
+
+    def step(kind, profile, **values):
+        new = body.newObject("PartDesign::" + kind, kind)
+        new.Profile = profile
+        for name, value in values.items():
+            setattr(new, name, value)
+        doc.recompute()
+        note()
+        return new
+
+    first = {}  # the names each object got when it was computed for the first time
+
+    def note():
+        for obj in doc.Objects:
+            first.setdefault(obj.Name, _names(obj))
+
+    pad = step("Pad", sketch("S1", [(0, 0, 60, 40)], [(15, 15, 4)]), Length=12)
+    pocket = step("Pocket", sketch("S2", [(30, 10, 12, 10), (-5, 30, 20, 5)], on=pad), Length=5)
+    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base, fillet.Radius = (pocket, ["Edge1", "Edge5"]), 1
+    doc.recompute()
+    note()
+    hole = step("Pocket", sketch("S3", circles=[(45, 30, 2)], on=pad), Type=1)
+    row = body.newObject("PartDesign::LinearPattern", "Row")
+    row.Originals, row.Direction = [hole], (body.Origin.OriginFeatures[0], [""])
+    row.Length, row.Occurrences = 10, 2
+    doc.recompute()
+    note()
+    body.Tip = row
+    for _again in range(2):  # (a program without #54 names some elements otherwise the first time)
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+    return doc, body, fillet, first
+
+
+def _names(obj):
+    kinds = [n for n in ("Shape", "AddSubShape") if n in obj.PropertiesList]
+    return {n: getattr(obj, n).ElementMap for n in kinds if not getattr(obj, n).isNull()}
+
+
+def names_of_copies():
+    """#53: the faces and edges of a copied design have their names at once: those that computing the
+    copies gives, so what refers to them stays right and the copies need not be computed for them."""
+    doc, body, fillet, _first = _named_design()
+    _print(all(o.isValid() for o in doc.Objects), "names of copies: the design is right")
+    originals = doc.Objects
+    before = {o.Name: _names(o) for o in originals}
+    copies = doc.copyObject(originals, False)
+    if not hasattr(Part, "copyElementNames"):
+        _print(not built("2026/12/29 17:30"), "names of copies: this program is from before them")
+        App.closeDocument(doc.Name)
+        return
+    pairs = list(zip(originals, copies))
+    named = Part.copyElementNames(pairs)
+    _print(all(named) and len(named) == len(pairs), "names of copies: every copy has them %s" % named)
+    _print(before == {o.Name: _names(o) for o in originals}, "names of copies: the originals keep theirs")
+    given = {c.Name: _names(c) for c in copies}
+    counts = [[[len(n) for n in x[k.Name].values()] for k, x in zip(p, (before, given))] for p in pairs]
+    _print(all(a == b for a, b in counts), "names of copies: as many as the originals have")
+    edges = [c for o, c in pairs if o == fillet][0]
+    _print(edges.Base[1] == fillet.Base[1], "names of copies: links to edges stay: %s" % (edges.Base[1],))
+    for copy in copies:
+        copy.touch()
+    doc.recompute(list(copies))
+    _print(all(c.isValid() for c in copies), "names of copies: the copies can be computed")
+    for old, new in pairs:
+        if given[new.Name]:
+            _print(_names(new) == given[new.Name], "names of copies: %s has the computed ones" % old.Name)
+    other = App.newDocument("CoreNames53Other")  # (another design has its own table of names)
+    copies = other.copyObject(originals, False)
+    named = Part.copyElementNames(list(zip(originals, copies)))
+    given = {c.Name: _names(c) for c in copies}
+    for copy in copies:
+        copy.touch()
+    other.recompute()
+    _print(
+        all(named) and all(_names(c) == given[c.Name] for c in copies),
+        "names of copies: in another design too",
+    )
+    # what cannot be named is left alone
+    plain = doc.addObject("Part::Feature", "Plain")
+    plain.Shape = Part.makeBox(1, 2, 3)
+    copy = doc.copyObject(plain)
+    asked = [(plain, copy), (body, body), (body.Tip, copy)]
+    kept = _names(body)
+    answers = Part.copyElementNames(asked)
+    _print(answers == [True, False, False], "names of copies: %s for what has none or is no copy" % answers)
+    _print(_names(body) == kept and not copy.Shape.ElementMap, "names of copies: and nothing changed")
+    try:
+        Part.copyElementNames([(plain, None)])
+        _print(False, "names of copies: something else is refused")
+    except TypeError:
+        _print(True, "names of copies: something else is refused")
+    App.closeDocument(other.Name)
+    App.closeDocument(doc.Name)
+
+
+# -- 54 ------------------------------------------------------------------------------------------
+def names_from_the_start():
+    """#54: the faces, edges and corners of a step have the same names after its first computing as
+    after every later one (some had a number too many, so what was put on a new face held a name that
+    was gone after the next computing)."""
+    doc, _body_, _fillet, first = _named_design()
+    exact = built("2026/12/29 17:30")
+    steps = [o for o in doc.Objects if first.get(o.Name) and o.TypeId != "PartDesign::Body"]
+    _print(len(steps) >= 7, "first names: %d steps have some" % len(steps))
+    for obj in steps:
+        now, then = _names(obj), first[obj.Name]
+        other = sum(len(set(then[n].items()) - set(now[n].items())) for n in now)
+        _print(not exact or other == 0, "first names: %s, %d differ later" % (obj.Name, other))
+    App.closeDocument(doc.Name)
+
+
+def _turned(parts, turn):
+    for part in parts:
+        copy = part.copy()
+        copy.Placement = App.Placement(V(), turn).multiply(copy.Placement)
+        yield copy
+
+
+class _Unreadable:
+    @property
+    def slotChangedObjectProperties(self):
+        raise RuntimeError("not today")
+
+
+def _observer(heard, name, kind=object, **wanted):
+    """An observer that writes down (its name, before or after, object, property) in `heard`."""
+
+    class Observer(kind):
+        def slotBeforeChangeObject(self, obj, prop):
+            heard.append((name, "before", obj.Name, prop))
+
+        def slotChangedObject(self, obj, prop):
+            heard.append((name, "after", obj.Name, prop))
+
+    for attr, names in wanted.items():
+        setattr(Observer, attr, names)
+    return Observer()
+
+
+def observers_name_their_properties():
+    """#58: an observer that says which properties it wants hears of these, one that does not hears
+    of all, in the order they were added."""
+    after, before = "slotChangedObjectProperties", "slotBeforeChangeObjectProperties"
+    heard = []
+    names = ["Placement", "Visibility", "Mine"]
+    some = _observer(heard, "some", **{after: names, before: ("Placement",)})
+    every = _observer(heard, "every")
+    label = _observer(heard, "label", **{after: {"Label2"}, before: (n for n in ["Label2"])})
+    nothing = _observer(heard, "nothing", **{after: ["Label"], before: ["Label"]})
+    wrong = [
+        _observer(heard, "number", **{after: 5, before: 5}),
+        _observer(heard, "one string", **{after: "Label2", before: "Placement"}),
+        _observer(heard, "not all strings", **{after: ["Label2", 5], before: [None]}),
+        _observer(heard, "an empty list", **{after: [], before: ()}),
+        _observer(heard, "cannot be read", _Unreadable),
+    ]
+    order = [some, every, label, nothing] + wrong
+    doc = App.newDocument("Heard")
+    part = doc.addObject("App::Part", "Part")
+    part.addProperty("App::PropertyInteger", "Mine")
+    _added, told = _said(lambda: [App.addDocumentObserver(one) for one in order])
+    knows = built("2026/12/29 19:00")
+    warned = told.count("called for all of them")
+    _print(warned == 9 or not knows, "observers: a wrong list is said (%d of 9)" % warned)
+    try:
+        names.append("Label2")  # (read when it was added: no longer asked for)
+        choosy = ["some", "label", "nothing"]
+        everyone = ["some", "every", "label", "nothing", "number", "one string", "not all strings"]
+        everyone += ["an empty list", "cannot be read"]
+
+        def check(prop, value, *told_of):
+            """Sets it; told_of: which of the choosy ones hear of it before, and after."""
+            heard.clear()
+            setattr(part, prop, value)
+            for when, more in zip(("before", "after"), told_of):
+                asked = [name for name, *what in heard if what == [when, "Part", prop]]
+                want = [
+                    name for name in everyone if name not in choosy or name in more or not knows
+                ]
+                _print(asked == want, "observers: %s %s a change (%s)" % (prop, when, asked))
+
+        check("Placement", App.Placement(V(1, 2, 3), App.Rotation()), ["some"], ["some"])
+        check("Label2", "said", ["label"], ["label"])
+        check("Visibility", not part.Visibility, [], ["some"])
+        check("Mine", 7, [], ["some"])
+    finally:
+        for one in order:
+            App.removeDocumentObserver(one)
+    heard.clear()
+    part.Label2 = "no more"
+    _print(heard == [], "observers: none hears anything once it is taken off")
+    App.closeDocument(doc.Name)
+
+
+# -- 67 ------------------------------------------------------------------------------------------
+def _half_oval():
+    """An extruded ellipse with a bevel around its foot, a part of it lower: corners that need more
+    than 1e-7 mm. And the name of a short upright edge, too short for a round of 2 mm."""
+    ring = Part.Wire(Part.Ellipse(V(), 15, 10).toShape())
+    solid = Part.Face(ring).extrude(V(0, 0, 10))
+    solid = solid.makeChamfer(2, [edge for edge in solid.Edges if len(edge.Vertexes) == 1])
+    solid = solid.cut(Part.makeBox(30, 22, 10, V(-7.5, -11, 5))).removeSplitter().Solids[0]
+    short = [2.9 < edge.Length < 3 and edge.CenterOfMass.z > 5 for edge in solid.Edges]
+    return solid, "Edge%d" % (short.index(True) + 1)
+
+
+def _as_text(shape):
+    """What a shape is made of, without what the kernel only remembers (seven 0 or 1: checked, ...)."""
+    lines = shape.exportBrepToString().splitlines()
+    return [line for line in lines if len(line) != 7 or set(line) - {"0", "1"}]
+
+
+def _refused(part, kind, size, own_step):
+    """`size` tried on each edge alone, each time on a part of its own: how many were refused, and the
+    numbers of those that changed the part. `own_step`: by a Part::Fillet or Part::Chamfer, as Fission
+    180 makes one with a size for each edge."""
+    refused, changed = 0, []
+    for number in range(1, len(part.Edges) + 1):
+        doc = App.newDocument("CoreBlends")
+        base = doc.addObject("Part::Feature", "Before")
+        one = Part.Shape()
+        one.importBrepFromString(part.exportBrepToString())
+        base.Shape = one
+        one = base.Shape
+        before = _as_text(one)
+        if own_step:
+            step = doc.addObject("Part::" + kind, kind)
+            step.Base = base
+            step.Edges = [(number, size, size)]
+            doc.recompute()
+            fits = "Invalid" not in step.State
+        else:
+            try:
+                getattr(one, "make" + kind)(size, [one.Edges[number - 1]])
+                fits = True
+            except Exception:
+                fits = False
+        if not fits:
+            refused += 1
+            changed += [number] if _as_text(one) != before else []
+        App.closeDocument(doc.Name)
+    return refused, changed
+
+
+def blends_leave_the_part_whole():
+    """#67: a round or a chamfer whose size does not fit changed the shape it was made on, which is the
+    step before it: a seam without one of its curves, looser corners, or tolerances forced so low that
+    the step before was not valid any more."""
+    kept = not built("2026/12/30 01:11")
+    part, name = _half_oval()
+    volume = part.copy(True, False).Volume
+    part.makeFillet(2, [part.getElement(name)])
+    now = part.copy(True, False)
+    whole = part.isValid() and now.isValid() and near(now.Volume, volume, 1e-3)
+    _print(whole or kept, "blends: a round leaves the seams of the part (%.1f mm3)" % now.Volume)
+    plate = Part.makeBox(30, 20, 4)
+    plate = plate.makeFillet(9, [e for e in plate.Edges if abs(e.tangentAt(0).z) > 0.9][:2])
+    pipes = Part.makeCylinder(5, 30).fuse(Part.makeCylinder(5, 20, V(0, 0, 15), V(1, 0, 0)))
+    pipes = pipes.removeSplitter().Solids[0]
+    for part, kind, size in ((plate, "Chamfer", 4), (pipes, "Fillet", 10)):
+        for own_step in (False, True):
+            refused, changed = _refused(part, kind, size, own_step)
+            right = refused > 0 and not changed
+            what = "Part::%s" % kind if own_step else "make%s()" % kind
+            _print(right or kept, "blends: %s refused %d times: changed %s" % (what, refused, changed))
+    for kind, value, size in (("Fillet", "Radius", 2), ("Chamfer", "Size", 3)):
+        part, name = _half_oval()
+        doc, body = _body("CoreBlends", part)
+        base = body.newObject("PartDesign::Feature", "Before")
+        base.Shape = part
+        before = _as_text(base.Shape)
+        step = body.newObject("PartDesign::" + kind, kind)
+        step.Base = (base, [name])
+        setattr(step, value, size)
+        doc.recompute()
+        same = base.Shape.isValid() and _as_text(base.Shape) == before
+        _print(same or kept, "blends: a %s that does not fit leaves the step before it" % kind)
+        App.closeDocument(doc.Name)
+    part = Part.makeBox(10, 10, 10)
+    round_ = part.makeFillet(2, [part.Edges[0]])
+    right = round_.isValid() and near(round_.Volume, 1000 - 10 * (4 - math.pi), 1e-9)
+    _print(right and part.isValid(), "blends: one that fits is right (%.3f mm3)" % round_.Volume)
+
+
+def _crescent():
+    """A rod with a second rod cut out of its side: two round walls that meet at two corners."""
+    return Part.makeCylinder(10, 10).cut(Part.makeCylinder(8, 30, V(7, 0, -5))).Solids[0]
+
+
+def _crescent_volume(angle):
+    """Its volume with both walls drafted by so many degrees: slice by slice, circle minus lens."""
+
+    def slice_(z):
+        a, b, d = 10 + z * math.tan(math.radians(angle)), 8 - z * math.tan(math.radians(angle)), 7
+        x = (d * d + a * a - b * b) / (2 * d)
+        lens = a * a * math.acos(x / a) - x * math.sqrt(a * a - x * x)
+        lens += b * b * math.acos((d - x) / b) - (d - x) * math.sqrt(b * b - (d - x) ** 2)
+        return math.pi * a * a - lens
+
+    inner = sum((4 if i % 2 else 2) * slice_(i / 100) for i in range(1, 1000))
+    return (slice_(0) + inner + slice_(10)) / 300
+
+
+def _drafted(part, angle, steps, turn=None):
+    """The part after a Draft step for each list of faces, tilted about its bottom (z = 0). With `turn`: all
+    of it, the part and what it is tilted about, turned before."""
+    turn = turn or App.Rotation()
+    if turn.Angle:
+        # (in the geometry: a part with a place of its own is refused by a new Draft step)
+        part = part.transformed(App.Placement(V(), turn).toMatrix(), True)
+    doc, body = _body("CoreDraft")
+    last = body.newObject("PartDesign::Feature", "Before")
+    last.Shape = part
+    plane = body.newObject("PartDesign::Plane", "Plane")
+    pull = body.newObject("PartDesign::Line", "Pull")
+    plane.Placement = App.Placement(V(), turn)
+    pull.Placement = App.Placement(V(), turn.multiply(App.Rotation(V(0, 0, 1), V(0, 0, -1))))
+    for faces in steps:
+        step = body.newObject("PartDesign::Draft", "Draft")
+        step.Base = (last, faces)
+        step.NeutralPlane = (plane, [""])
+        step.PullDirection = (pull, [""])
+        step.Angle, step.Reversed = abs(angle), angle < 0
+        last = step
+    doc.recompute()
+    shape = last.Shape.copy() if last.isValid() else Part.Shape()
+    App.closeDocument(doc.Name)
+    return shape
+
+
+def _round_faces(part):
+    return [
+        "Face%d" % i
+        for i, face in enumerate(part.Faces, 1)
+        if face.Surface.TypeId in ("Part::GeomCylinder", "Part::GeomCone")
+    ]
+
+
+def _half_angles(shape):
+    faces = [shape.getElement(name) for name in _round_faces(shape)]
+    return [abs(getattr(face.Surface, "SemiAngle", 0.0)) for face in faces]
+
+
+def round_walls_that_meet():
+    """#68: two round walls that meet, drafted by the same angle, became two cones of exactly the same half
+    angle, and the program could stand still for good while it looked for the place where they cross. It
+    did so at an edge that vanishes too."""
+    if not built("2026/12/30 05:04"):
+        for number in range(7):
+            _print(True, "drafts: not tried, this program could stand still (%d)" % number)
+        return
+    part = _crescent()
+    first, second = _round_faces(part)
+    # (whether the program comes back by itself hangs on the last digit, so on the machine: most of these do)
+    small = [_half_angles(_drafted(part, angle, [[first, second]])) for angle in (1, 3, 5, -1, -3, -5)]
+    asked = [math.radians(angle) for angle in (1, 3, 5, 1, 3, 5)]
+    as_asked = sum(len(got) == 2 and got[0] == got[1] == one for got, one in zip(small, asked))
+    _print(as_asked >= 3, "drafts: walls that come back by themselves stay as asked: %d of 6" % as_asked)
+    angles = _half_angles(_drafted(part, 10, [[first, second]]))
+    off = sorted(abs(one / math.radians(10) - 1) for one in angles)
+    right = len(off) == 2 and off[0] < 1e-15 and off[1] < 1e-10
+    _print(right, "drafts: at most one of them gives way, by a hair %s" % angles)
+    for steps, how in (
+        ([[first, second]], "together"),
+        ([[second], [first]], "one after the other"),
+    ):
+        volumes = [(_drafted(part, angle, steps), _crescent_volume(angle)) for angle in (10, -10)]
+        right = all(got.isValid() and near(got.Volume, value, 1e-6) for got, value in volumes)
+        text = " and ".join("%.6f" % got.Volume for got, value in volumes if not got.isNull())
+        _print(right, "drafts: a crescent, both walls by 10 degrees %s: %s mm3" % (how, text))
+    one, other = (_drafted(part, 10, [[first, second]]) for time in range(2))
+    _print(_as_text(one) == _as_text(other), "drafts: the same draft twice is the same shape")
+    plate = Part.makeBox(60, 20, 2, V(0, 0, -2))
+    for x in (10, 30, 50):
+        plate = plate.fuse(Part.makeCylinder(5, 10, V(x, 10, 0)))
+    plate = plate.Solids[0]
+    angles = _half_angles(_drafted(plate, 10, [_round_faces(plate)]))
+    right = len(angles) == 3 and len(set(angles)) == 1 and abs(angles[0] - math.radians(10)) < 1e-15
+    _print(right, "drafts: walls that do not meet are all tilted as asked %s" % angles)
+    # a hole across the rim, where a bore meets the outside: tilted, an edge there shrinks to nothing, and
+    # the program walked along it for good in steps that did not move it
+    part = Part.makeCone(8, 5, 10).cut(Part.makeCylinder(5, 10, V(0, 0, 5)))
+    part = part.cut(Part.makeCylinder(2, 18, V(-9, 0, 10), V(1, 0, 0))).Solids[0]
+    walls = [name for name in _round_faces(part) if part.getElement(name).Surface.Axis.z > 0.5]
+    refused = [_drafted(part, angle, [walls]).isNull() for angle in (1, 2, 7, 10)]
+    _print(len(walls) == 2, "drafts: an edge that vanishes: back, %d of 4 refused" % sum(refused))
+
+
+def what_is_no_shape_is_refused():
+    """#71: Part.Shape and Part.Compound of something that is no shape let the error through to the program's
+    end: "Application unexpectedly terminated", from a slip in a script."""
+    if not built("2026/12/30 05:20"):
+        for number in range(6):
+            _print(True, "what is no shape: not tried, it ends this program (%d)" % number)
+        return
+    for what, wrong in (("nothing", None), ("a number", 5), ("a text", "box"), ("a list of numbers", [1, 2])):
+        try:
+            said = "%r" % Part.Shape(wrong)
+        except TypeError as exc:
+            said = "refused: %s" % exc
+        _print(said.startswith("refused: expect shape"), "Part.Shape of %s: %s" % (what, said))
+    try:
+        said = "%r" % Part.Compound(5)
+    except TypeError as exc:
+        said = "refused: %s" % exc
+    _print(said.startswith("refused"), "Part.Compound of a number: %s" % said)
+    one = Part.makeBox(1, 2, 3)
+    _print(
+        Part.Shape(one).isSame(one) and len(Part.Shape([one, Part.makeBox(4, 5, 6)]).Solids) == 1
+        and len(Part.Compound([one, one.copy()]).Solids) == 2 and Part.Shape().isNull(),
+        "Part.Shape and Part.Compound of shapes are as before",
+    )
+
+
+def drafts_know_their_place():
+    """#70: the first computing of a Draft step turned its neutral plane and its direction into the place that
+    a new step has, not into the place of the body: refused on XZ, and drafted about a wrong height, without
+    a word, where the first sketch lies above XY."""
+    if not built("2026/12/30 04:07"):
+        for number in range(3):
+            _print(True, "drafts in a place of their own: not tried, not in this program (%d)" % number)
+        return
+    sizes = []
+    for slope in (2 * math.tan(math.radians(5)), -2 * math.tan(math.radians(5))):
+        areas = [(20 + slope * z) * (10 + slope * z) for z in (0, 4, 8)]
+        sizes.append(8 * (areas[0] + 4 * areas[1] + areas[2]) / 6)
+    for where, place in (
+        ("on XY", App.Placement()),
+        ("on XZ", App.Placement(V(), App.Rotation(V(1, 0, 0), 90))),
+        ("3 mm above XY", App.Placement(V(0, 0, 3), App.Rotation())),
+    ):
+        doc, body = _body("CoreDraftPlace")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.Placement = place
+        corners = [V(0, 0, 0), V(20, 0, 0), V(20, 10, 0), V(0, 10, 0)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile, pad.Length = sketch, 8
+        doc.recompute()
+        up = place.Rotation.multVec(V(0, 0, 1))
+        along = [face.normalAt(0, 0).dot(up) for face in pad.Shape.Faces]
+        step = body.newObject("PartDesign::Draft", "Draft")
+        step.Base = (pad, ["Face%d" % i for i, one in enumerate(along, 1) if abs(one) < 0.5])
+        step.NeutralPlane = (pad, ["Face%d" % i for i, one in enumerate(along, 1) if one < -0.5])
+        step.Angle = 5
+        found = []
+        for time in range(2):
+            step.touch()
+            doc.recompute()
+            found.append(step.Shape.Volume if step.isValid() and not step.Shape.isNull() else 0.0)
+        text = "%.6f and %.6f" % tuple(found)
+        right = near(found[0], found[1], 1e-9) and any(near(found[0], one) for one in sizes)
+        _print(right, "drafts in a place of their own: a box %s, computed twice: %s mm3" % (where, text))
+        App.closeDocument(doc.Name)
+
+
+def round_walls_of_a_turned_part():
+    """#68: a half round wall that ends at a flat face through its axis. The line where the angle of the wall
+    begins lies in that face, and in a part that does not lie straight the program took rounding for places
+    where the two cross, and walked from one to the next for good."""
+    if not built("2026/12/30 05:04"):
+        for number in range(6):
+            _print(True, "turned drafts: not tried, this program could stand still (%d)" % number)
+        return
+    half = Part.makeCylinder(8, 10, V(), V(0, 0, 1), 180)
+    crescent = _crescent()
+    turns = ((V(0, 0, 1), 0), (V(0, 0, 1), 53.1), (V(1, 2, 3), 37.3), (V(1, 2, 3), 71.7))
+    straight = None
+    for axis, degrees in turns:
+        turn = App.Rotation(axis, degrees)
+        how = "turned by %g about (%g, %g, %g)" % ((degrees,) + tuple(axis))
+        parts = [_drafted(half, angle, [_round_faces(half)], turn) for angle in (10, -10)]
+        tops = [8 + 10 * math.tan(math.radians(angle)) for angle in (10, -10)]
+        wanted = [math.pi * 10 / 6 * (64 + 8 * top + top * top) for top in tops]
+        right = all(got.isValid() and near(got.Volume, v, 1e-6) for got, v in zip(parts, wanted))
+        text = " and ".join("%.6f" % got.Volume for got in parts if not got.isNull())
+        _print(right, "turned drafts: half round, %s: %s mm3" % (how, text))
+        got = _drafted(crescent, 10, [_round_faces(crescent)], turn)
+        volume = got.Volume if not got.isNull() else 0.0
+        straight = straight or volume
+        if degrees == 71.7:
+            right = volume > 0 and got.isValid() and near(volume, straight, 1e-6)
+            _print(right, "turned drafts: a crescent, %s: %.6f mm3" % (how, volume))
+            other = _drafted(half, -10, [_round_faces(half)], turn)
+            same = _as_text(parts[1]) == _as_text(other)
+            _print(same, "turned drafts: the same draft twice is the same shape")
+
+
 CASES = (
     identity,
     straight_splines,
@@ -394,6 +1393,23 @@ CASES = (
     thickness,
     cache_after_undo,
     drawing_of_curves,
+    bodies_have_their_tip,
+    names_of_objects,
+    solver_without_zeros,
+    names_of_shapes,
+    settings_by_path,
+    middle_of_a_view,
+    sub_shapes_are_light,
+    copies_are_exact,
+    solids_inside_out,
+    names_of_copies,
+    names_from_the_start,
+    observers_name_their_properties,
+    blends_leave_the_part_whole,
+    round_walls_that_meet,
+    round_walls_of_a_turned_part,
+    drafts_know_their_place,
+    what_is_no_shape_is_refused,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

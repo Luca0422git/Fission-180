@@ -43,6 +43,9 @@
 
 
 #include "BRepOffsetAPI_MakeOffsetFix.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 
 
 using namespace Part;
@@ -99,7 +102,7 @@ void BRepOffsetAPI_MakeOffsetFix::AddWire(const TopoDS_Wire& Spine)
 
 void BRepOffsetAPI_MakeOffsetFix::Perform(const Standard_Real Offset, const Standard_Real Alt)
 {
-    mkOffset.Perform(Offset, Alt);
+    Part::kernelCall([&] { mkOffset.Perform(Offset, Alt); });
 }
 
 #if OCC_VERSION_HEX >= 0x070600
@@ -108,7 +111,7 @@ void BRepOffsetAPI_MakeOffsetFix::Build(const Message_ProgressRange&)
 void BRepOffsetAPI_MakeOffsetFix::Build()
 #endif
 {
-    mkOffset.Build();
+    Part::kernelCall([&] { mkOffset.Build(); });
 }
 
 void BRepOffsetAPI_MakeOffsetFix::Init(

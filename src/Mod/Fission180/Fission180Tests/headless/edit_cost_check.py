@@ -170,33 +170,72 @@ def forms(doc):
 
 
 def recovery_waits(doc):
-    """A big design's recovery copy waits until the person pauses, and not for ever; a small one does not."""
-    from fission180 import versions_ui
+    """A big design's recovery copy waits for a good moment, and not for ever; a small one does not."""
+    from fission180 import recovery_core, versions_ui
+    from fission180.compat import QtCore
 
-    class Again:
-        started = 0
+    class Timer:
+        def __init__(self, left):
+            self.left, self.started = left, 0
 
-        def start(self, _ms):
-            Again.started += 1
+        def start(self, _ms=0):
+            self.started += 1
+
+        def stop(self):
+            pass
+
+        def isActive(self):
+            return self.left > 0
+
+        def interval(self):
+            return 300000
+
+        def remainingTime(self):
+            return self.left
 
     recovery = versions_ui.Recovery.__new__(versions_ui.Recovery)
-    recovery._took, recovery._waits, recovery.again = {doc.Name: 0.05}, None, Again()
-    hands = [0]
-    recovery._hands = lambda: hands[0]
-    _say(not recovery._waits_for_pause(), "a small design's copy is written at once")
-    recovery._took[doc.Name] = 3.0
-    looks = []
-    for hands[0] in (1, 2, 2):
-        looks.append(recovery._waits_for_pause())
-    _say(looks == [True, True, False] and Again.started == 2, "a big one's waits for a pause", (looks, Again.started))
-    most, versions_ui.WAIT_MOST = versions_ui.WAIT_MOST, 0.0
+    recovery._took, recovery._waits, recovery._packing = {doc.Name: 0.05}, None, []
+    recovery.timer, recovery.again = Timer(300000), Timer(0)
+    written, away = [], versions_ui._is_away
+    recovery.save_all = lambda forced, wait: written.append(1) or 1
+    recovery.busy = lambda: False
+    hands, clock, monotonic = [0], [1000.0], versions_ui.time.monotonic
+    recovery._hands = lambda: (hands[0], 0, QtCore.Qt.NoButton)
+
+    def ticks(*steps):
+        """How many copies: (seconds later, where the pointer is) by turns."""
+        del written[:]
+        for later, hands[0] in steps:
+            clock[0] += later
+            recovery.tick()
+        return len(written)
+
+    versions_ui.time.monotonic, versions_ui._is_away = lambda: clock[0], lambda: False
     try:
-        looks = []
-        for hands[0] in (3, 4):
-            looks.append(recovery._waits_for_pause())
+        _say(ticks((0, 0)) == 1, "a small design's copy is written at once")
+        recovery._took[doc.Name] = 3.0
+        started = recovery.timer.started
+        _say(ticks((0, 1), (2.5, 2), (3, 2), (2.5, 2)) == 0, "a big one's waits, also in a pause of a few seconds")
+        _say(recovery.again.started == 4 and recovery.timer.started == started, "... and looks again", recovery.again.started)
+        _say(ticks((5, 2)) == 1 and recovery.timer.started == started + 1, "... until the hands rest; the next is due an interval later")
+        moving = [(2.5, 10 + i) for i in range(int(recovery_core.LATEST / 2.5))]
+        _say(ticks((0, 3), *moving[:-1]) == 0 and ticks((2.5, 5000)) == 1, "...but not for ever", clock)
+        del written[:]
+        recovery.moment(True)
+        _say(not written, "work ended, just after a copy: nothing")
+        recovery.timer.left = 140000
+        versions_ui._is_away = lambda: True
+        recovery.moment(False)
+        versions_ui._is_away = lambda: False
+        _say(len(written) == 1, "another program came to the front, half the interval is over: written")
+        recovery.busy = lambda: True
+        recovery.moment(True)
+        recovery.busy = lambda: False
+        _say(len(written) == 1 and recovery._waits is None, "not while a command is open")
+        recovery.moment(True)
+        _say(len(written) == 2, "long work ended: written")
     finally:
-        versions_ui.WAIT_MOST = most
-    _say(looks[-1] is False, "...but not for ever", looks)
+        versions_ui.time.monotonic, versions_ui._is_away = monotonic, away
 
     class Box:
         said = "1"

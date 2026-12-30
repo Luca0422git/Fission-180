@@ -31,6 +31,7 @@
 #include <QPrintDialog>
 #include <QPrintPreviewDialog>
 #include <QPrinter>
+#include <QScopeGuard>
 
 
 #include <App/Application.h>
@@ -173,7 +174,6 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc)
         QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
         QRect targetRect = printer->pageLayout().fullRectPixels(printer->resolution());
         renderPage(vpp, painter, sourceRect, targetRect);
-        dPage->redrawCommand();
     }
 
     ourDoc->setModified(docModifiedState);
@@ -229,7 +229,6 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
         }
 
         auto ourScene = vpp->getQGSPage();
-        ourScene->setExportingPdf(true);
 
         auto dPage = static_cast<TechDraw::DrawPage*>(obj);
         double width{0};
@@ -243,8 +242,8 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
 
         QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
         QRect targetRect(0, 0, width * dpmm, height * dpmm);
+        ourScene->setExportingPdf(true);  // FISSION180: only now, a page may have no size (#65)
         renderPage(vpp, painter, sourceRect, targetRect);
-        dPage->redrawCommand();
 
         ourScene->setExportingPdf(false);
     }
@@ -289,24 +288,37 @@ void PagePrinter::printBannerPage(QPrinter* printer, QPainter& painter, QPageLay
 void PagePrinter::renderPage(ViewProviderPage* vpp, QPainter& painter, QRectF& sourceRect,
                              QRect& targetRect)
 {
+    if (!painter.isActive()) {  // FISSION180: the file cannot be written, or there is no printer
+        Base::Console().warning("PagePrinter - the page could not be written\n");
+        return;
+    }
+
     // Clear selection to avoid it being rendered to the file
     vpp->getQGSPage()->clearSelection();
     vpp->setTemplateMarkers(false);
 
+    // FISSION180: from the end of this on the sheet is no longer drawn for a file, also when the file
+    // fails half way. The callers said so only after the sheet had been refreshed, and then computed
+    // every view of the page again (redrawCommand) to get the look of the screen back
+    // (docs/fission180/core-patches.md #65)
+    const bool saveLightOnDark = Preferences::lightOnDark();
+    bool drawn = false;
+    const auto screenLook = qScopeGuard([&] {
+        if (saveLightOnDark) {
+            Preferences::lightOnDark(true);
+        }
+        vpp->getQGSPage()->endExport(saveLightOnDark || !drawn);
+    });
+
     //scene might be drawn in light text.  we need to redraw in normal text.
-    bool saveLightOnDark = Preferences::lightOnDark();
-    if (Preferences::lightOnDark()) {
+    // (FISSION180: refreshViews() does that)
+    if (saveLightOnDark) {
         Preferences::lightOnDark(false);
-        vpp->getQGSPage()->redrawAllViews();
     }
 
     vpp->getQGSPage()->refreshViews();
     vpp->getQGSPage()->render(&painter, targetRect, sourceRect);
-
-    // Reset
-    Preferences::lightOnDark(saveLightOnDark);
-
-    vpp->getQGSPage()->refreshViews();
+    drawn = true;
 }
 
 
@@ -337,7 +349,6 @@ void PagePrinter::print(ViewProviderPage* vpPage, QPrinter* printer, bool isPrev
 
     ourScene->setExportingPdf(false);  // doesn't hurt if not pdf
     ourDoc->setModified(docModifiedState);
-    dPage->redrawCommand();
 }
 
 
@@ -390,7 +401,6 @@ void PagePrinter::printPdf(ViewProviderPage* vpPage, const std::string& file)
 
     ourScene->setExportingPdf(false);
     ourDoc->setModified(docModifiedState);
-    dPage->redrawCommand();
 }
 
 

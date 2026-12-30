@@ -50,6 +50,9 @@ public:
     App::DocumentObjectExecReturn* execute() override;
     void onDocumentRestored() override;
 
+    /// FISSION180: after reading a file: one shape for this step and the object it is based on (core-patches.md #49)
+    void shareShapeOfBase();
+
 private:
     void trySetBaseFeatureOfBody();
 };

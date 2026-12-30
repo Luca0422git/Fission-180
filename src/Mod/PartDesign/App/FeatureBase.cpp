@@ -109,6 +109,14 @@ void FeatureBase::onChanged(const App::Property* prop)
     PartDesign::Feature::onChanged(prop);
 }
 
+// FISSION180: core-patches.md #49
+void FeatureBase::shareShapeOfBase()
+{
+    if (auto base = freecad_cast<Part::Feature*>(BaseFeature.getValue())) {
+        Shape.shareShapeOf(base->Shape);
+    }
+}
+
 void FeatureBase::onDocumentRestored()
 {
     // if the base is not part of a body then show its placement property again

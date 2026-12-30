@@ -37,7 +37,10 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import busy, change_log, commands, design_save, dialog_enter, log, os_files, theme, turns, ui_icon, unread, warn
+from . import (
+    busy, change_log, commands, design_save, dialog_enter, log, os_files, recovery_core, theme, turns, ui_icon, unread,
+    warn,
+)  # fmt: skip
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -56,7 +59,7 @@ BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/FilesBackup"
 # crashed session when it starts and put up its "Document Recovery" dialog, beside Fission
 # 180's "Recover unsaved work?" (book parity report, Finger Surfboard). Switching
 # AutoSaveEnabled off does not stop the autosave timer of the session it is switched off in
-# (FreeCAD reads it at start-up only): a first session still wrote FreeCAD's copies.
+# (FreeCAD reads it at start-up only, and by then a normal quit has given the person's own value back): _NoSecondCopy does.
 FREECAD_SETTINGS = [
     (FREECAD_DOC_PREFS, "Bool", "AutoSaveEnabled", False),
     (FREECAD_DOC_PREFS, "Bool", "RecoveryEnabled", False),
@@ -1045,7 +1048,7 @@ def _write_design(doc, path=None, note=None):
                 base=locations_ui.base_of(doc),
             )
         except Exception:
-            set_modified(doc, changed)
+            set_modified(doc, changed or is_modified(doc))  # (changed meanwhile, by an AI: that is not saved either)
             _save_broke_off(doc, target)
             raise
     # changed while the save was copied to a slow drive (by an AI, say: a person cannot, the
@@ -2002,11 +2005,7 @@ def _compared(first, second):
 
 # -- recovery copies ----
 RETRY_MS = 10000  # a recovery copy put off because a command runs is tried again after this
-# A big design's copy holds the window for seconds: it waits until the person has not moved the mouse or
-# changed anything for PAUSE_MS, WAIT_MOST seconds at the most (2026-12-28: it came in the middle of an Undo).
-PAUSE_MS = 2500
-WAIT_MOST = 120.0
-SLOW = 0.4  # seconds
+PAUSE_MS = 2500  # a big design's copy that is due looks this often whether now is a good moment (recovery_core)
 BIG = 500  # objects: a design whose copy is taken to be slow before one was written
 
 
@@ -2043,6 +2042,20 @@ def _typed(box=None):
         return None
 
 
+def _in_headset():
+    """The design is shown in a headset: a window that stands still is a picture that no longer follows the head."""
+    try:
+        vr = sys.modules.get(__package__ + ".vr_view")
+        return bool(vr and vr.running()) or busy._headset()
+    except Exception:
+        return False
+
+
+def _is_away():
+    """Another program has the front."""
+    return QtWidgets.QApplication.applicationState() != QtCore.Qt.ApplicationActive
+
+
 class Recovery:
     """Writes a recovery copy of every changed design every few minutes (Fusion: the
     recovery save interval, default 5 minutes, not while a command runs), keeps track of
@@ -2062,7 +2075,8 @@ class Recovery:
         self._copied = {}  # design name -> self._epoch() when its last copy was written
         self._own_moves = 0  # doc_epoch moves made by writing the copies themselves
         self._took = {}  # design name -> how long its last copy took
-        self._waits = None  # (since when a copy waits for a pause, what _hands() was then)
+        self._waits = None  # (since when a copy is due, what _hands() was last, since when it is that)
+        self._listens = False  # for the good moments (start)
         self.kept = False  # this session's copies stay for the next start (keep_copies)
         self._packing = []  # the _Packing copies on their way
         self._look = QtCore.QTimer()
@@ -2072,6 +2086,10 @@ class Recovery:
     def start(self):
         self.timer.setInterval(autosave_interval_ms())
         self.timer.start()
+        if not self._listens:
+            self._listens = True
+            busy.on_long_end(self._work_ended)
+            QtWidgets.QApplication.instance().applicationStateChanged.connect(self._state_changed)
         core.drop_broken_off(self.folder)
         log(
             "recovery copies every %s to %s" % (_interval_words(self.timer.interval()), self.folder)
@@ -2114,32 +2132,73 @@ class Recovery:
         at = QtGui.QCursor.pos()
         return at.x(), at.y(), QtWidgets.QApplication.mouseButtons(), doc_epoch.value(), _typed()
 
-    def _waits_for_pause(self):
-        """True: a slow copy is put off for a moment, the person is at work."""
-        slow = any(
-            self._took.get(name, SLOW if len(doc.Objects) > BIG else 0.0) >= SLOW
+    def _slow(self):
+        slow = recovery_core.SLOW
+        return any(
+            self._took.get(name, slow if len(doc.Objects) > BIG else 0.0) >= slow
             for name, doc in App.listDocuments().items()
         )
-        now, hands = time.monotonic(), self._hands()
-        since, before = self._waits or (now, None)
-        if not slow or hands == before or now - since >= WAIT_MOST:
-            self._waits = None
-            return False
-        self._waits = (since, hands)
-        self.again.start(PAUSE_MS)
-        return True
+
+    def _now(self, due, moment=False):
+        """Whether the copies are written now (recovery_core.now). due: the interval is over; what is seen of the hands
+        is noted then."""
+        at, hands, still = time.monotonic(), self._hands(), 0.0
+        if due:
+            since, before, rests = self._waits or (at, None, at)
+            self._waits = (since, hands, rests if hands == before else at)
+            still = at - self._waits[2]
+        return recovery_core.now(
+            self._slow(),
+            1.0 - self.timer.remainingTime() / max(1.0, self.timer.interval()),
+            at - self._waits[0] if due else None,
+            moment=moment,
+            away=_is_away(),
+            headset=_in_headset(),
+            still=still,
+            held=hands[2] != QtCore.Qt.NoButton,
+        )
+
+    def _work_ended(self):
+        turns.soon(lambda: self.moment(True), key="recovery copy", shows=True)  # (its picture and what follows it first)
+
+    def _state_changed(self, state):
+        if state != QtCore.Qt.ApplicationActive:
+            self.moment(False)
+
+    def moment(self, worked):
+        """Some work the person waited for is over (worked), or they went to another program: a slow copy that is due, or
+        will be soon, is written now."""
+        try:
+            due = self._waits is not None or self.again.isActive()
+            if self.timer.isActive() and self._now(due, moment=worked):
+                self._write(due)
+        except Exception as exc:
+            warn("recovery copy: %s" % exc)
 
     def tick(self):
         try:
-            if self.timer.isActive() and self._waits_for_pause():
+            if self.timer.isActive() and not self._now(True):
+                self.again.start(PAUSE_MS)
                 return
-            if self._packing:  # (the last one is still on its way: a slow disk)
-                self.again.start(RETRY_MS)
-                return
-            if self.save_all(forced=False, wait=False) == -1 and self.timer.isActive():
-                self.again.start(min(RETRY_MS, self.timer.interval()))
+            self._write(True)
         except Exception as exc:
             warn("recovery copy: %s" % exc)
+
+    def _write(self, due):
+        if not due and (self._packing or self.busy()):
+            return
+        if self._packing:  # (the last one is still on its way: a slow disk)
+            self.again.start(RETRY_MS)
+            return
+        count = self.save_all(forced=False, wait=False)
+        if count == -1:
+            if self.timer.isActive():
+                self.again.start(min(RETRY_MS, self.timer.interval()))
+            return
+        self._waits = None
+        if count and self.timer.isActive() and self._slow():
+            self.again.stop()
+            self.timer.start()  # (the next one is due an interval after this one)
 
     def save_all(self, forced=False, even_busy=False, wait=True):
         """A copy of every changed design (every design when forced: Ctrl+Shift+S). Returns
@@ -2227,6 +2286,8 @@ class Recovery:
             try:
                 # (whole, or it raises; FreeCAD writes it in one go: one moment of the design)
                 design_save.write_copy(doc, tmp, doc.FileName, packed=wait)
+                took, size = time.monotonic() - began, os.path.getsize(tmp) / 1e6
+                log("recovery copy of %s: %.1f s for the window, %.0f MB" % (doc.Label, took, size))
             finally:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
@@ -4597,12 +4658,67 @@ class SettingsDialog(QtWidgets.QDialog):
 
 
 # -- on / off ----
+class _NoSecondCopy(QtCore.QObject):
+    """FreeCAD's own autosave does nothing while Fission 180 is on. It is set going at every start
+    (FREECAD_SETTINGS): it wrote every changed design once more each 15 minutes, and the window stood still for it."""
+
+    kept = 0  # copies that were not written (tests)
+
+    def eventFilter(self, _saver, event):
+        try:
+            if event.type() == QtCore.QEvent.Timer and _state["on"]:
+                self.kept += 1
+                return True
+        except Exception:
+            pass
+        return False
+
+
+def _hold_freecads_autosave():
+    if _state.get("no_second") is not None:
+        return
+    for child in QtWidgets.QApplication.instance().children():
+        if child.metaObject().className() == "Gui::AutoSaver":
+            _state["no_second"] = held = _NoSecondCopy(child)
+            child.installEventFilter(held)
+            return
+
+
+LEFT_FOLDERS_MS = 60000  # (nobody waits for it: not while the program starts)
+
+
+def _clear_left_folders():
+    """The temporary folders of a crashed program's designs (left_folders), beside the window."""
+    from . import left_folders
+
+    cache, program, folder = App.getUserCachePath(), App.ConfigGet("ExeName"), recovery_folder()
+    own = [doc.TransientDir for doc in App.listDocuments().values()]
+    # (as the clock stood at the start: set forward since, this program's own things would look old)
+    now = _state["began"][0] + time.monotonic() - _state["began"][1]
+
+    def run():
+        try:
+            removed, size, kept = left_folders.clear(
+                cache, program, own, lambda design: core.recovery_paths(folder, core.recovery_key("", design))[0], now
+            )
+            if removed or kept:
+                log(
+                    "temporary folders of designs left by a program that crashed: %d removed (%.0f MB), %d kept: the copy "
+                    "in them may be the only one" % (removed, size / 1e6, kept)
+                )
+        except Exception as exc:
+            warn("temporary folders of crashed programs: %s" % exc)
+
+    threading.Thread(target=run, name="Fission180LeftFolders", daemon=True).start()
+
+
 def enable():
     if _state["on"]:
         return
     _state["on"] = True
     try:
         theme.keep_and_set(FREECAD_SETTINGS, BACKUP)
+        _hold_freecads_autosave()
     except Exception as exc:
         warn("files: %s" % exc)
     if _state["watch"] is None:
@@ -4617,6 +4733,8 @@ def enable():
     if not _state["checked"]:
         _state["checked"] = True
         QtCore.QTimer.singleShot(1500, _safe(startup_check))
+        _state["began"] = (time.time(), time.monotonic())
+        QtCore.QTimer.singleShot(LEFT_FOLDERS_MS, _safe(_clear_left_folders))
     if not _state.get("quit_hooked"):
         try:
             QtWidgets.QApplication.instance().aboutToQuit.connect(_quit)

@@ -96,6 +96,9 @@
 #include "OCCError.h"
 #include "PartPyCXX.h"
 #include "ShapeMapHasher.h"
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include "KernelGuard.h"
 #include "TopoShapeMapper.h"
 
 
@@ -175,9 +178,10 @@ int TopoShapePy::PyInit(PyObject* args, PyObject* keywds)
     if (pyHasher) {
         self.Hasher = static_cast<App::StringHasherPy*>(pyHasher)->getStringHasherPtr();
     }
-    auto shapes = getPyShapes(pcObj);
     PY_TRY
     {
+        // FISSION180: inside the try: Part.Shape(None) ended the program (core-patches.md #71)
+        auto shapes = getPyShapes(pcObj);
         if (shapes.size() == 1 && !op) {
             auto s = shapes.front();
             if (self.Tag) {
@@ -1243,7 +1247,7 @@ PyObject* TopoShapePy::makeFillet(PyObject* args) const
                     }
                 }
             }
-            return new TopoShapePy(new TopoShape(mkFillet.Shape()));
+            return new TopoShapePy(new TopoShape(kernelCall([&] { return mkFillet.Shape(); })));
         }
         catch (Standard_Failure& e) {
             PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
@@ -1311,7 +1315,7 @@ PyObject* TopoShapePy::makeChamfer(PyObject* args) const
                     }
                 }
             }
-            return new TopoShapePy(new TopoShape(mkChamfer.Shape()));
+            return new TopoShapePy(new TopoShape(kernelCall([&] { return mkChamfer.Shape(); })));
         }
         catch (Standard_Failure& e) {
             PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
@@ -2377,7 +2381,7 @@ PyObject* TopoShapePy::distToShape(PyObject* args) const
     extss.LoadS1(s1);
     extss.LoadS2(s2);
     try {
-        extss.Perform();
+        kernelCall([&] { extss.Perform(); });
     }
     catch (const Standard_Failure& e) {
         PyErr_SetString(PyExc_RuntimeError, e.GetMessageString());
@@ -2956,7 +2960,10 @@ PyObject* TopoShapePy::mapSubElement(PyObject* args)
     }
     PY_TRY
     {
-        getTopoShapePtr()->mapSubElement(getPyShapes(sh), op);
+        const auto others = getPyShapes(sh);
+        getTopoShapePtr()->keepNamesToItself();  // FISSION180: core patch #41
+        getTopoShapePtr()->mapSubElement(others, op);
+        getTopoShapePtr()->forgetSubShapeNames();
         return IncRef();
     }
     PY_CATCH_OCC
@@ -2966,6 +2973,20 @@ PyObject* TopoShapePy::getCustomAttributes(const char* attr) const
 {
     if (!attr) {
         return nullptr;
+    }
+    // FISSION180: a method or a property of the shape ("Faces", "Volume") is not a sub-shape ("Face3").
+    // Looking for one copied the shape and, on a face or an edge, made the names of all its elements
+    // first: for each name read (docs/fission180/core-patches.md #41).
+    if (PyObject* name = PyUnicode_InternFromString(attr)) {
+        const bool own = _PyType_Lookup(Py_TYPE(const_cast<TopoShapePy*>(this)), name) != nullptr;
+        Py_DECREF(name);
+        if (own) {
+            getTopoShapePtr()->shareNamesWithSubShapes();
+            return nullptr;
+        }
+    }
+    else {
+        PyErr_Clear();
     }
     PY_TRY
     {
@@ -2978,7 +2999,10 @@ PyObject* TopoShapePy::getCustomAttributes(const char* attr) const
     return nullptr;
 }
 
-int TopoShapePy::setCustomAttributes(const char*, PyObject*)
+int TopoShapePy::setCustomAttributes(const char* attr, PyObject* /*obj*/)
 {
+    if (attr && strcmp(attr, "ElementMap") == 0) {
+        getTopoShapePtr()->keepNamesToItself();  // FISSION180: core patch #41
+    }
     return 0;
 }

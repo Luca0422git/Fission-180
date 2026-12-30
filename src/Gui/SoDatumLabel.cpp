@@ -44,8 +44,10 @@
 #include <Inventor/SoPrimitiveVertex.h>
 #include <Inventor/actions/SoGLRenderAction.h>
 #include <Inventor/elements/SoFocalDistanceElement.h>
+#include <Inventor/elements/SoGLCacheContextElement.h>
 #include <Inventor/elements/SoViewportRegionElement.h>
 #include <Inventor/elements/SoViewVolumeElement.h>
+#include <Inventor/misc/SoContextHandler.h>
 #include <Inventor/misc/SoState.h>
 
 #include <Base/Tools.h>
@@ -178,10 +180,44 @@ SoDatumLabel::SoDatumLabel()
     this->imgWidth = 0;
     this->imgHeight = 0;
     this->glimagevalid = false;
+
+    SoContextHandler::addContextDestructionCallback(contextDestroyed, this);  // FISSION180: #59
+}
+
+// FISSION180: core-patches.md #59
+SoDatumLabel::~SoDatumLabel()
+{
+    SoContextHandler::removeContextDestructionCallback(contextDestroyed, this);
+
+    // Only what belongs to the current context can be deleted: Coin does it when each one draws again
+    auto deleteTexture = [](void* closure, uint32_t /*context*/) {
+        const auto texture = static_cast<GLuint>(reinterpret_cast<uintptr_t>(closure));  // NOLINT
+        glDeleteTextures(1, &texture);
+    };
+    for (const auto& [context, kept] : keptPictures) {
+        SoGLCacheContextElement::scheduleDeleteCallback(
+            context,
+            deleteTexture,
+            reinterpret_cast<void*>(static_cast<uintptr_t>(kept.texture))  // NOLINT
+        );
+    }
+}
+
+void SoDatumLabel::contextDestroyed(uint32_t context, void* self)
+{
+    auto& pictures = static_cast<SoDatumLabel*>(self)->keptPictures;
+    if (auto it = pictures.find(context); it != pictures.end()) {
+        glDeleteTextures(1, &it->second.texture);
+        pictures.erase(it);
+    }
 }
 
 void SoDatumLabel::drawImage()
 {
+    // FISSION180: whatever is kept of the old picture is out of date (#59). Not in notify(): image is
+    // no field of the node, nothing is told when it changes
+    ++this->imageStamp;
+
     const SbString* s = string.getValues(0);
     int num = string.getNum();
     if (num == 0) {
@@ -1514,16 +1550,31 @@ void SoDatumLabel::drawText(SoState* state, int srcw, int srch, float angle, con
     // dimensional constraint text #0001185: Planer image changes to number graphic when a part
     // design constraint is made after the planar image
     //
-    // Copy the text bitmap into memory and bind
-    GLuint myTexture {};
-    // generate a texture
-    glGenTextures(1, &myTexture);
-    glBindTexture(GL_TEXTURE_2D, myTexture);
+    // FISSION180: the texture is kept until the text gets another picture, and only bound. It was
+    // made, filled and deleted for every label in every drawing (docs/fission180/core-patches.md,
+    // 59). While Coin records a display list the texture is made for it alone, as before: what is
+    // filled there is filled when the list is called, not now.
+    const bool keep = !state->isCacheOpen();
+    KeptPicture forThisDrawing;
+    KeptPicture& picture = keep ? this->keptPictures[SoGLCacheContextElement::get(state)]
+                                : forThisDrawing;
+    if (picture.texture == 0) {
+        glGenTextures(1, &picture.texture);
+    }
+    glBindTexture(GL_TEXTURE_2D, picture.texture);
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    const bool upToDate = picture.stamp == this->imageStamp;
+    picture.stamp = this->imageStamp;
+    if (!upToDate) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    }
 
-    if (!npot) {
+    // Copy the text bitmap into it
+    if (upToDate) {
+        // (it is in there)
+    }
+    else if (!npot) {
         QImage imagedata(w, h, QImage::Format_ARGB32_Premultiplied);
         imagedata.fill(0x00000000);
         int sx = (w - srcw) / 2;
@@ -1583,7 +1634,12 @@ void SoDatumLabel::drawText(SoState* state, int srcw, int srch, float angle, con
     // wmayer: see bug report below which is caused by generating but not
     // deleting the texture.
     // #0000721: massive memory leak when dragging an unconstrained model
-    glDeleteTextures(1, &myTexture);
+    if (keep) {
+        glBindTexture(GL_TEXTURE_2D, 0);  // FISSION180: what deleting it left behind
+    }
+    else {
+        glDeleteTextures(1, &picture.texture);
+    }
 }
 
 void SoDatumLabel::setPoints(SbVec3f p1, SbVec3f p2)

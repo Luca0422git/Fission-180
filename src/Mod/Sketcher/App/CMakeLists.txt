@@ -113,6 +113,7 @@ SET(PlaneGCS_SRCS
     planegcs/Geo.h
     planegcs/Constraints.cpp
     planegcs/Constraints.h
+    planegcs/SparsePivQR.h
     planegcs/SubSystem.cpp
     planegcs/SubSystem.h
     planegcs/qp_eq.cpp

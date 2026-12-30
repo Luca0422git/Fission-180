@@ -70,6 +70,9 @@ protected:
 
     void getBoundingBox(SoGetBoundingBoxAction* action) override;
 
+    /// FISSION180: a pick that hits none of the edges is answered at once (core-patches.md #56)
+    void rayPick(SoRayPickAction* action) override;
+
 private:
     struct SelContext;
     using SelContextPtr = std::shared_ptr<SelContext>;
