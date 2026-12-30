@@ -53,6 +53,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **A fillet or a sketch put on a brand-new edge or face** no longer loses it when an earlier step is changed.
 - **A fillet or chamfer that does not fit** no longer damages the step before it, wherever it is tried: also in a design made with FreeCAD's own steps.
+- **Draft is right at once** in a body whose first sketch does not lie on the XY plane itself. Its first computing could fail, or tilt the walls about a
+  wrong height without saying so. If you have such a design, run Compute All once: a draft that was saved wrong becomes right.
 - **Draft on curved walls** (splines, ellipses) could leave a wall upright and still report success. Now it drafts such parts correctly, or says that it
   cannot.
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
