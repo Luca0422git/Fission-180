@@ -19,6 +19,8 @@
                that is not what its original has is computed with all that stands on it
   worked_on    the copy that kept its shapes takes a fillet, its Undo and Redo and a changed size as one that was
                computed
+  still_used   a component on a copied or a derived body of another one: what its copy took along of that body stays
+               when any body is deleted (it went as a leftover: the copy was in error and followed nothing more)
   not_kept     a step of the first one that waits to be computed or is in error is computed in the copy
 
 Prints "paste new ok|BAD <what>", then "paste new done <n>"."""
@@ -539,7 +541,119 @@ def _at_the_end(doc):
     return timeline_core.marker_for_slot(tl, len(tl.items))
 
 
-CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, on_a_face, worked_on, not_kept)
+def _top_face(shape):
+    faces = [(f.CenterOfMass.z, "Face%d" % (i + 1)) for i, f in enumerate(shape.Faces) if f.normalAt(0, 0).z > 0.9]
+    return max(faces)[1]
+
+
+def _lid_on(doc, body):
+    """(a component of its own with a lid 2 thick on the top of `body`, the lid)."""
+    from fission180 import components, timeline_ops
+
+    part = components.new_component(doc, "Lid")
+    lid = components.new_body_in(doc, part, "LidBody")
+    face = components.reference_binder(lid, body.Tip, [_top_face(body.Tip.Shape)])
+    pad = lid.newObject("PartDesign::Pad", "LidPad")
+    pad.Profile, pad.Length = (face, ["Face1"]), 2
+    doc.recompute()
+    timeline_ops.settle(doc)
+    return part, lid
+
+
+def _delete_as_the_browser(doc, body):
+    """Delete, and what bodies_gui.Watch does a moment later."""
+    from fission180 import delete, timeline_ops
+
+    delete.run(doc, {"curves": {}, "faces": {}, "steps": [], "bodies": [body]})
+    delete.remove_orphans(doc)
+    timeline_ops.recompute(doc)
+
+
+def _in_error(doc):
+    return [(o.Label, o.getStatusString()) for o in doc.Objects if not o.isValid()]
+
+
+def _derived_block(doc, folder):
+    """A body derived from another design's block, 20 x 20 x 10."""
+    import os
+
+    from fission180 import components, derive, timeline_ops
+
+    source = App.newDocument("Source")
+    _box(source, components.new_component(source, "Part"), "Block", (20, 20, 10), (0, 0, 0))
+    source.recompute()
+    source.saveAs(os.path.join(folder, "source.FCStd"))
+    data = derive.read_source(source.FileName)
+    App.setActiveDocument(doc.Name)
+    master = derive.derive(doc, data, [k for k in data["items"] if k.startswith("body:")])
+    doc.recompute()
+    timeline_ops.settle(doc)
+    return derive.result_bodies(master)[0]
+
+
+def still_used():
+    import tempfile
+
+    from fission180 import bodies, components, delete, move, timeline_ops
+
+    with tempfile.TemporaryDirectory(prefix="fission180 paste ") as folder:
+        for what in ("copied", "derived"):
+            doc = App.newDocument("StillUsed")
+            holder = components.new_component(doc, "Holder")
+            block = _box(doc, holder, "Block", (20, 20, 10), (0, 0, 0))
+            other = _box(doc, components.new_component(doc, "Far"), "Other", (5, 5, 5), (100, 0, 0))
+            size = doc.addObject("App::VarSet", "Sizes")
+            size.addProperty("App::PropertyLength", "Wide")
+            size.Wide = 20
+            block.Group[0].setExpression("Length", "Sizes.Wide")
+            doc.recompute()
+            if what == "copied":
+                move.build({"bodies": [block], "copy": True, "dz": 30.0})
+                doc.recompute()
+                under = [b for b in components.bodies_in(doc, holder) if b is not block][0]
+            else:
+                under = _derived_block(doc, folder)
+            part, lid = _lid_on(doc, under)
+            check(near(lid.Shape.Volume, 800), "a lid on a %s body" % what, lid.Shape.Volume)
+            copy, _made = _paste(doc, part)
+            timeline_ops.settle(doc)
+            pasted = components.bodies_in(doc, copy)[0]
+            check(near(pasted.Shape.Volume, 800), "... its copy is as big", pasted.Shape.Volume)
+            check(not _in_error(doc), "... with no step in error", _in_error(doc))
+            _delete_as_the_browser(doc, other)
+            check(other not in doc.Objects, "another body is deleted")
+            check(not _in_error(doc), "... no step is in error (%s)" % what, _in_error(doc))
+            check(near(pasted.Shape.Volume, 800), "... the copy stays as big", pasted.Shape.Volume)
+            if what == "copied":
+                for sizes in [o for o in doc.Objects if "Wide" in o.PropertiesList]:
+                    sizes.Wide = 24
+                timeline_ops.recompute(doc)
+                check(near(lid.Shape.Volume, 960), "the block wider: the first lid follows", lid.Shape.Volume)
+                check(near(pasted.Shape.Volume, 960), "... and its copy does", pasted.Shape.Volume)
+
+    for how in ("Delete", "FreeCAD's own Delete"):
+        doc = App.newDocument("Leftover")
+        holder = components.new_component(doc, "Holder")
+        block = _box(doc, holder, "Block", (20, 20, 10), (0, 0, 0))
+        doc.recompute()
+        move.build({"bodies": [block], "copy": True, "dz": 30.0})
+        doc.recompute()
+        copied = [b for b in components.bodies_in(doc, holder) if b is not block][0]
+        steps = [o for o in doc.Objects if move.is_copy(o)]
+        check(len(steps) == 1, "a copied body has one copy step", steps)
+        # (what only has it in its list does not keep it)
+        doc.addObject("App::DocumentObjectGroup", "Folder").addObject(steps[0])
+        if how == "Delete":
+            _delete_as_the_browser(doc, copied)
+        else:
+            bodies.remove_body(copied)
+            delete.remove_orphans(doc)
+        left = [o.Name for o in doc.Objects if move.is_copy(o)]
+        check(not left, "a copied body deleted takes its copy step with it (%s)" % how, left)
+
+
+CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, on_a_face, worked_on)
+CASES += (still_used, not_kept)
 
 
 def main():
