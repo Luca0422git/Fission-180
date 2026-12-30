@@ -24,6 +24,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **The first Create Sketch in a big design** no longer waits for the sizes of all bodies: they are read after opening, while nobody waits.
 - **Change Parameters** opens about a third faster in a big design.
 - **Combine with the bodies picked first:** the dialog opens at once, also in a big design; the preview follows a moment later.
+- **In VR, closing the first sketch in a big design** no longer makes the picture jerk.
 
 ### Fixed
 
