@@ -152,6 +152,8 @@ def d_open():
     st["reads"], work = [], ahead._queue.work
 
     def noted(name, seconds):
+        if not st["reads"]:  # (the dialog hid its step: that marks a design as changed, also when it is cancelled)
+            Gui.getDocument(name).Modified = False
         st["reads"].append(bool(Gui.Control.activeDialog()))
         return work(name, seconds)
 
