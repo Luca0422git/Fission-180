@@ -100,6 +100,36 @@ def once():
             calls.clear()
             whole_mesh.of(shape, 0.05, 0.3)
             check("%s: not made finer" % name, len(calls) <= most and set(calls) == {0.05}, calls)
+        # a face left out: the whole part is made once more at most, and the log says it once
+        part = rod(*RODS[0])
+        whole, said, log = [], [], whole_mesh.log
+        whole_mesh.log = said.append
+
+        def counted_whole(shape, deviation, *more):
+            whole.append(len(shape.Faces) == len(part.Faces))
+            return made(shape, deviation, *more)
+
+        whole_mesh._made = counted_whole
+        try:
+            for _time in range(2):
+                whole.clear()
+                mesh = whole_mesh.of(part, 0.1, 0.5)
+                check(
+                    "mended with one more mesh of the part",
+                    mesh.isSolid() and sum(whole) == 2,
+                    whole,
+                )
+            check("said once", len(said) == 1, said)
+            # no setting helps: the first mesh stays, the part is not made again
+            left_out, whole_mesh._left_out = whole_mesh._left_out, lambda faces, *_more: faces
+            try:
+                whole.clear()
+                mesh = whole_mesh.of(rod(*RODS[0]), 0.1, 0.5)
+                check("nothing helps: made once", not mesh.isSolid() and sum(whole) == 1, whole)
+            finally:
+                whole_mesh._left_out = left_out
+        finally:
+            whole_mesh.log = log
     finally:
         whole_mesh._made = made
 
