@@ -4832,9 +4832,9 @@ TopoShape& TopoShape::makeElementDraft(
         }
     } while (retry && !done);
 
-    // FISSION180: where two round walls meet the program could stand still for good
-    // (docs/fission180/core-patches.md #68)
-    kernelCall([&] { mkDraft.tiltApart(neutralPlane); });
+    // FISSION180: where a round wall meets another one, or a flat one, the program could stand
+    // still for good (docs/fission180/core-patches.md #68)
+    kernelCall([&] { mkDraft.makeCuttable(neutralPlane); });
 
 #if OCC_VERSION_HEX >= 0x070600
     kernelCall([&] { mkDraft.Build(OCCTProgressIndicator::getAppIndicator().Start()); });

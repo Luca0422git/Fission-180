@@ -270,6 +270,21 @@ class Way:
                 self.spent += time.monotonic() - began
         return list(self._lists[which])
 
+    def asking(self, which):
+        """self[which] worked out by a generator that looks at one body at each step: it is there at once afterwards."""
+        from . import components
+
+        if which in self._lists:
+            return
+        question = (self.goes_through, self.touches, self.overlaps)[which]
+        for met in self.near:
+            if which == 1 and not components.may_change(met.body, lead=self.lead):
+                continue
+            began = time.monotonic()
+            self._asked(question, met)
+            self.spent += time.monotonic() - began
+            yield
+
     # -- the lists
     def _through(self):
         return [met.body for met in self.near if self._asked(self.goes_through, met)]
@@ -436,6 +451,11 @@ class Names:
         for met in getattr(self._found, "near", ()):
             self._found._asked(self._found.goes_through, met)
             yield met.body
+
+    def asking(self, which):
+        """The list worked out in steps (Way.asking)."""
+        if isinstance(self._found, Way):
+            yield from self._found.asking(which)
 
     @property
     def spent(self):
@@ -1768,6 +1788,11 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
     all components in the assembly"), whichever component is active. That is told apart
     here from a new part that only overlaps another component's part a little (the book's
     Strandbeest link around a pin of the Pins component: New Body)."""
+    return at_once(inside_others_in_steps(profiles, options, lead, own, names))
+
+
+def inside_others_in_steps(profiles, options, lead=None, own=None, names=None):
+    """inside_others(), as a generator that looks at one body at each step."""
     if own is None:
         return []
     from . import extrude_bodies_core as core
@@ -1786,7 +1811,8 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
         if not candidates:
             return []
         prism = tool_prism(profiles, options, [shape for _body, shape in candidates])
-        shared = Way(candidates, prism, lead).volumes(core.OTHERS_SHARE * prism.Volume)
+        yield
+        shared = yield from Way(candidates, prism, lead).volumes_in_steps(core.OTHERS_SHARE * prism.Volume)
         if not core.mostly_inside([volume for _met, volume in shared], prism.Volume):
             return []
         return [met.body for met, _volume in shared]
@@ -1859,6 +1885,11 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                    or a sketch on it) without being inside one.
 
     inside / on: the names of the bodies that count for each (None: all)."""
+    return at_once(start_state_in_steps(profiles, options, lead, inside, on))
+
+
+def start_state_in_steps(profiles, options, lead=None, inside=None, on=None):
+    """start_state(), as a generator that looks at one body at each step."""
     try:
         profiles = normalize(profiles)
         options = options_with_defaults(options)
@@ -1890,6 +1921,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                 pieces.append(face.extrude(normal * (0.01 * sign)))
                 # points inside the profile, just past it (a quick yes before the boolean)
                 points += [p + normal * (0.005 * sign) for p in _face_samples(face)]
+                yield
             sides.append((pieces, points))
 
         def side_inside(pieces, points):
@@ -1901,9 +1933,13 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                 for piece in pieces:
                     if _overlaps(shape, piece, volume=max(1e-9, piece.Volume * START_SHARE)):
                         return True
+                yield
             return False
 
-        if all(side_inside(pieces, points) for pieces, points in sides):
+        for pieces, points in sides:
+            if not (yield from side_inside(pieces, points)):
+                break
+        else:
             return True, False
         for body, shape in candidates:
             if on is not None and body.Name not in on:
@@ -1918,6 +1954,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
                             return False, True
                     except Exception:
                         continue
+            yield
     except Exception:
         return False, False
     return False, False
@@ -2123,6 +2160,46 @@ def work_ahead(lead, body, operation="Cut"):
             _worked_out(base, lead, operation, refine=True, ahead=True)
         except ExtrudeError:
             pass  # (said by the step itself)
+
+
+def ahead_in_steps(lead):
+    """The lead computed, then work_ahead() for each other body it already has a step in: a generator, one at each
+    step. The recompute after it finds all of that done. Nothing at all where the lead stays in its own body, or is a
+    shape whose steps in other bodies cut for themselves (primitive_bodies.py)."""
+    if not lead_kind(lead):
+        return
+    others = [step for step in followers_of(lead) if not is_merge(step) and not is_pieces(step) and not _off(step)]
+    if not others or not compute_alone(lead):
+        return
+    yield
+    for step in others:
+        body = owner_body(step)
+        if body is not None:
+            work_ahead(lead, body, step.Operation)
+            yield
+
+
+def compute_alone(step):
+    """`step` computed now, what it is made of first (an extrusion's profile), and nothing that hangs on it: that
+    waits, as Document.recompute leaves it on its way through the design. False: something it is made of waits further
+    back, or a step failed (the recompute tells it all)."""
+    from . import preview
+
+    for obj in step.OutList:
+        if "Touched" in obj.State and not compute_alone(obj):
+            return False
+    if any("Touched" in obj.State for obj in step.OutListRecursive):
+        return False
+    if "Touched" not in step.State and not step.MustExecute:
+        return True
+    with preview.quiet():
+        step.recompute()
+    if not step.isValid():
+        return False
+    step.purgeTouched()
+    for user in step.InList:
+        user.enforceRecompute()
+    return True
 
 
 def forget_ahead():

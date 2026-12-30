@@ -15,11 +15,15 @@ namespace Part
 
 /** A draft that does not stand still where round walls meet.
  *
- * A round wall becomes a cone with the draft angle as its half angle. Where two of them meet, two
- * cones of the same half angle are cut with each other, whose lines run side by side: the place
- * where they cross lies endlessly far away, or, by rounding, at a million kilometres, and
- * OpenCASCADE walks there in steps of 0.0001 mm. So the second of two such walls is tilted a hair
- * more (Step, in DraftedWalls.cpp).
+ * A round wall becomes a cone with the draft angle as its half angle, and OpenCASCADE looks where
+ * the line at which the angle of the cone begins crosses the next surface. It never comes back when
+ * the two run side by side: next to a second cone of the same half angle, or next to a flat face
+ * that goes through the axis, as at a half round pocket. Then rounding makes crossings out of
+ * nothing, up to a million kilometres apart, and it looks for more of them in between.
+ *
+ * So each pair of surfaces is asked beforehand, with a limit. Only where one does not come back a
+ * wall gives way: its angle begins a little further on, which leaves the wall itself as it is, or
+ * it is tilted a hair more (Step, in DraftedWalls.cpp).
  *
  * And a draft that makes an edge vanish fails instead of never coming back: OpenCASCADE walks along
  * the edge in steps that are too small to change the place where it stands.
@@ -29,12 +33,12 @@ class DraftedWalls: public BRepOffsetAPI_DraftAngle
 public:
     DraftedWalls();
 
-    /** To be called after the last Add(), before Build(). The first of two walls that meet keeps its
-     * angle, a cone that is there already and is not drafted keeps its own too. Which one is the
-     * second follows from the order of the faces alone, so the same draft always gives the same
-     * shape. A wall that meets no other cone of the same half angle stays exactly as it is.
+    /** To be called after the last Add(), before Build(). A draft whose pairs of surfaces all come
+     * back stays exactly as it is. Which wall gives way otherwise follows from the order of the
+     * faces alone, so the same draft always gives the same shape. Throws
+     * Standard_ConstructionError when nothing helps.
      */
-    void tiltApart(const gp_Pln& neutralPlane);
+    void makeCuttable(const gp_Pln& neutralPlane);
 };
 
 }  // namespace Part

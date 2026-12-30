@@ -1105,6 +1105,8 @@ class _CosmeticThreads:
 
     def schedule(self):
         try:
+            if not App.GuiUp:
+                return  # (nothing is drawn; a timer that never fires crashed PySide at the program's end)
             if self._timer is None:
                 self._timer = QtCore.QTimer()
                 self._timer.setSingleShot(True)

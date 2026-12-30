@@ -18,6 +18,7 @@ import Part
 
 V = App.Vector
 WHY = "The spring cannot be bent like that"
+FLAT = "The spring was bent flat"
 _count = [0]
 runs = {}  # step -> how often it was computed
 
@@ -39,7 +40,7 @@ class Step:
         runs[obj.Name] = runs.get(obj.Name, 0) + 1
         base = obj.BaseFeature.Shape
         if float(obj.Bend) > 90 or base.BoundBox.ZMax > 50:
-            raise ValueError(WHY)
+            raise ValueError(FLAT if float(obj.Bend) > 200 else WHY)
         obj.Shape = base.fuse(Part.makeBox(2, 2, 30, V(obj.At, 2, 0)))
 
 
@@ -289,6 +290,57 @@ def _passes_by_itself(doc):
     _print(wide == [14, 14, 14, 14], "and all of it is as it was: %s" % wide)
 
 
+def _beside_a_dialog(doc):
+    """A dialog opens right after a step failed: the step rests when the dialog's own step does not stand on it. What
+    it is built on changes and only that is computed (a preview leaves out what comes after): it is not taken for
+    tried, and does not rest for a dialog of something else."""
+    from fission180 import failed_steps
+
+    leg = doc.Leg
+    for step, stays in ((doc.After, True), (leg, True), (doc.MoreBox3, False), (None, False)):
+        name = step.Name if step is not None else "a new one"
+        _ran(doc, lambda: setattr(leg, "Bend", 10))
+        _ran(doc, lambda: setattr(leg, "Bend", 120))
+        failed_steps.rest_beside(doc, step)
+        _print(("Touched" in leg.State) == stays, "a dialog of %s: the red step %s" % (
+            name, "is tried in it" if stays else "rests"))  # fmt: skip
+
+    _ran(doc, lambda: setattr(leg, "Bend", 10))
+    _ran(doc, lambda: setattr(leg, "Bend", 120))
+    doc.openTransaction("The step before it")
+    doc.Box.Width = 18
+    doc.recompute([doc.Box])
+    wide = [round(o.Shape.BoundBox.YMax) for o in (doc.Box, leg)]
+    _print(wide[0] == 18 and wide[1] != 18, "only the box is computed: %s" % wide)
+    doc.commitTransaction()
+    failed_steps.rest_beside(doc, doc.MoreBox3)
+    ran = _ran(doc, lambda: None, step=False)
+    wide = [round(o.Shape.BoundBox.YMax) for o in (leg, doc.After, doc.Body, doc.Other)]
+    _print(ran.get("Leg", 0) >= 1 and wide == [18] * 4, "the red step after it does not rest: %s %s" % (ran, wide))
+    _ran(doc, lambda: (setattr(doc.Box, "Width", 12), setattr(leg, "Bend", 10)))
+    _all_there(doc, "put right after the dialogs")
+
+
+def _says_the_reason_it_stands_for(doc):
+    """A red step changed to one that fails for another reason, and Undo: it is not tried again, and says the reason
+    it stands in the design for, not the one FreeCAD heard last."""
+    from fission180 import timeline_ops, undo_fast
+
+    undo_fast.install()
+    _ran(doc, lambda: setattr(doc.Leg, "Bend", 120))
+    _ran(doc, lambda: setattr(doc.Leg, "Bend", 230))
+    said = timeline_ops.problem(doc.Leg)
+    _print(said[0] == "error" and FLAT in said[1], "bent flat: it says so: %s" % (said,))
+    before = dict(runs)
+    doc.undo()
+    fast = undo_fast.settle_without_rebuild(doc)
+    said = timeline_ops.problem(doc.Leg)
+    _print(fast and runs == before, "undone: nothing is tried")
+    _print(said[0] == "error" and WHY in said[1], "and it says what it stands there for: %s" % (said,))
+    _ran(doc, lambda: setattr(doc.Leg, "Bend", 10))
+    _all_there(doc, "put right after that")
+
+
 def _nothing_left(doc):
     """A body whose only step fails has nothing left, which is no fault of the body: FreeCAD does not try
     to compute it (it would tell the person "Tip shape is empty": the unit test looks for it)."""
@@ -445,6 +497,8 @@ def _check(folder):
     _print(ran == {}, "and rest: %s" % ran)
     _ran(doc, lambda: setattr(doc.Box, "Height", 5))
     _all_there(doc, "the box put right")
+    _beside_a_dialog(doc)
+    _says_the_reason_it_stands_for(doc)
     _passes_by_itself(doc)
     _nothing_left(doc)
     App.closeDocument(doc.Name)

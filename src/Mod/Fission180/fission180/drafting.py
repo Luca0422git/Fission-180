@@ -49,10 +49,12 @@ with a message in the Report view only), so check() refuses such faces first and
 undrafted() finds any face the result left untouched.
 """
 
+import functools
 import json
 import math
 from . import flat_faces, merge_faces
 from . import transactions
+from .piecewise import in_pieces
 
 NATIVE = "PartDesign::Draft"
 OWN_TYPE = "PartDesign::FeaturePython"
@@ -74,6 +76,10 @@ class Unfit(DraftError):
     `nearly`: what it gave when only a sliver is off."""
 
     nearly = None
+
+
+class Uncut(DraftError):
+    """A draft slab by slab has no height to cut the part at: it would be the whole part again."""
 
 
 def default_options():
@@ -1289,7 +1295,7 @@ def _inner_point(face):
     u0, u1, v0, v1 = face.ParameterRange
     for fu, fv in ((0.5, 0.5), (0.37, 0.41), (0.61, 0.57), (0.27, 0.71), (0.73, 0.29)):
         point = face.valueAt(u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv)
-        if face.isInside(point, 1e-7, False):
+        if face.isInside(point, 1e-7, False) and not _on_outline(face, point):
             return point
     try:
         points, triangles = face.tessellate(0.1)
@@ -1305,6 +1311,24 @@ def _inner_point(face):
     except Exception:
         pass
     return face.CenterOfMass
+
+
+def _on_outline(face, point):
+    """True when `point` lies on an edge of `face` (isInside may say it is inside): the middle of a
+    wall at the height of a step beside it is a point of the step's top as well, which was then
+    drafted in the wall's place."""
+    import Part
+
+    vertex = None
+    for edge in face.Edges:
+        box = edge.BoundBox
+        box.enlarge(1e-5 + 0.05 * box.DiagonalLength)  # (a drawn edge's box may be a bit small)
+        if not box.isInside(point):
+            continue
+        vertex = vertex or Part.Vertex(point)
+        if edge.distToShape(vertex)[0] < 1e-5:
+            return True
+    return False
 
 
 def _big_plane(point, normal, around):
@@ -1430,6 +1454,7 @@ def _hinge(piece, spec, pull, point):
     return side, (mid, _unit(App.Vector(plane.Axis)))
 
 
+@in_pieces
 def draft_shape(shape, names, spec):
     """`shape` (body coordinates) with faces `names` drafted as `spec` says (build_spec).
     Raises DraftError with the reason.
@@ -1447,12 +1472,28 @@ def draft_shape(shape, names, spec):
                     raise DraftError(str(result))
                 return result
     try:
-        result = _draft_shape(shape, names, spec)
+        result = yield from _draft_shape.pieces(shape, names, spec)
     except DraftError as exc:
         _remember(key, shape, DraftError(str(exc)))
         raise
     _remember(key, shape, result)
     return result
+
+
+def known(shape, names, spec):
+    """True when draft_shape() has this draft, or its refusal, already."""
+    key = _result_key(shape, names, spec)
+    return key is not None and any(k == key and kept.isSame(shape) for k, kept, _r in _RESULTS)
+
+
+def draft_all(drafts):
+    """In pieces (piecewise): draft_shape() of each of `drafts` [(shape, names, spec)], for whoever
+    asks for them next. It ends at the first that is refused."""
+    for draft in drafts:
+        try:
+            yield from draft_shape.pieces(*draft)
+        except DraftError:
+            return
 
 
 def native_shape(shape, names, spec):
@@ -1541,6 +1582,7 @@ def _result_key(shape, names, spec):
         return None
 
 
+@in_pieces
 def _draft_shape(shape, names, spec):
     import Part
 
@@ -1565,9 +1607,9 @@ def _draft_shape(shape, names, spec):
     sides = spec["sides"]
     if spec["type"] == "fixed" and sides == "one":
         point = [_inner_point(f) for f in faces]
-        return _tilted(shape, point, spec, pull, spec["angle"])
+        return (yield from _tilted.pieces(shape, point, spec, pull, spec["angle"]))
     if spec["plane"] is not None and sides in ("two", "symmetric"):
-        return _by_halves(shape, faces, spec, pull)
+        return (yield from _by_halves.pieces(shape, faces, spec, pull))
     split = _split(shape, faces, spec)
     groups = []
     for piece in _pieces(split, faces):
@@ -1596,7 +1638,10 @@ def _draft_shape(shape, names, spec):
         )
     result = split
     for group in groups:
-        result = _scratch(result, group["points"], group["hinge"], group["pull"], group["angle"])
+        yield
+        result = yield from _scratch.pieces(
+            result, group["points"], group["hinge"], group["pull"], group["angle"]
+        )
     if not isinstance(result, Part.Shape) or result.isNull() or not result.Solids:
         raise DraftError("The draft leaves no solid.")
     return result
@@ -1612,6 +1657,7 @@ def _closed_checked(result):
     return result
 
 
+@in_pieces
 def _by_halves(shape, faces, spec, pull):
     """`shape` with the faces drafted on both sides of the plane spec["plane"] (Two Side,
     Symmetric; a Parting Line that is a plane): the part is cut at the plane, the pieces of
@@ -1653,10 +1699,12 @@ def _by_halves(shape, faces, spec, pull):
             direction = -pull
             angle = spec["angle2"] if spec["sides"] == "two" else spec["angle"]
         points = [_inner_point(piece) for piece in pieces]
-        done.append(_tilted(half, points, spec, direction, angle))
+        yield
+        done.append((yield from _tilted.pieces(half, points, spec, direction, angle)))
         drafted = True
     if not drafted:
         raise DraftError("Pick the faces to draft.")
+    yield
     try:
         joined = done[0].fuse(done[1:]) if len(done) > 1 else done[0]
     except Exception as exc:
@@ -1747,15 +1795,17 @@ def shape_key(shape):
     return (shape_id.of(shape), shape.ShapeType)  # (counting its faces costs ~0.5 ms a call)
 
 
+@in_pieces
 def _tilted(shape, points, spec, pull, angle):
     """_scratch() about the plane of `spec`, in its Angle Mode."""
     if not spec.get("relative"):
-        return _scratch(shape, points, spec["plane"], pull, angle)
+        return (yield from _scratch.pieces(shape, points, spec["plane"], pull, angle))
     for total, start, members in _relative_groups(shape, points, pull, angle):
-        shape = _scratch(shape, members, spec["plane"], start, total)
+        shape = yield from _scratch.pieces(shape, members, spec["plane"], start, total)
     return shape
 
 
+@in_pieces
 def _scratch(shape, points, hinge, pull, angle):
     """The faces at `points` of `shape` tilted by `angle` toward `pull` about the hinge plane
     (point, normal): FreeCAD's own Draft for the faces OpenCASCADE can tilt (planes, round
@@ -1775,25 +1825,43 @@ def _scratch(shape, points, hinge, pull, angle):
     native_points = [p for p, name in zip(points, at) if name not in own]
     if native_points:
         shape = _occ_draft(shape, _faces_at(shape, native_points), hinge, pull, angle)
-    return _closed_checked(_walls(shape, _faces_at(shape, own_points), hinge, pull, angle))
+        yield
+    made = yield from _walls.pieces(shape, _faces_at(shape, own_points), hinge, pull, angle)
+    return _closed_checked(made)
 
 
+@in_pieces
 def _walls(shape, names, hinge, pull, angle):
     """draft_walls' draft of the faces `names`; where that is not fitted to the part as a whole (a
     neighbour covers only a piece of a wall's height), slab by slab: there each wall runs from one
-    cut to the other."""
+    cut to the other. The second tries let a wall go on past its end along its own curve (two round
+    walls that cross), the first one along its tangent, as always.
+    The order of the tries stays as it is from 0.1.0-beta.7.1.1 on: another one gives the same draft
+    other faces, and later steps lose the ones they hold on to."""
     from . import draft_walls
 
+    plain = draft_walls.draft.pieces
+    bent = functools.partial(plain, bent=True)
+    of = (shape, names, hinge, pull, angle)
     try:
-        return draft_walls.draft(shape, names, hinge, pull, angle)
+        return (yield from plain(*of))
     except Unfit as exc:
         first = exc
+    # (of the made-up parts the first try leaves, slabs with bent walls make most, with the fewest
+    # faces)
     try:
-        return _sliced(shape, names, hinge, pull, angle, make=draft_walls.draft)
+        for make in (bent, plain):
+            try:
+                return (yield from _sliced.pieces(*of, make=make))
+            except Uncut:
+                return (yield from bent(*of))
+            except Exception:
+                continue
     except Exception:
-        if first.nearly is not None:
-            return first.nearly
-        raise first
+        pass
+    if first.nearly is not None:
+        return first.nearly
+    raise first
 
 
 def _occ_draft(shape, names, hinge, pull, angle):
@@ -1965,6 +2033,7 @@ def slice_levels(heights, low, high, tol=1e-7):
 MAX_SLICES = 64  # more cuts than this: the slab-by-slab draft is not tried (too slow)
 
 
+@in_pieces
 def _sliced(shape, names, hinge, pull, angle, make=None):
     """The faces `names` of `shape` drafted slab by slab, where OpenCASCADE's draft of the whole
     part cannot move a corner off another face's edge. The part is cut across the pull
@@ -1973,7 +2042,8 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     OpenCASCADE (about the same hinge, by the same angle), and the slabs are joined again.
     The cut faces lie across the pull and are not drafted: two neighbouring slabs meet in the
     same outline, drafted alike from both sides, so the joined slabs are the part drafted as a
-    whole, with the edges the corners need (the join makes them)."""
+    whole, with the edges the corners need (the join makes them).
+    `make`: another draft than OpenCASCADE's for each slab, in pieces (piecewise)."""
     import Part
 
     pull = _unit(pull)
@@ -1981,16 +2051,17 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     heights = [v.Point.dot(pull) for face in faces for v in face.Vertexes]
     part = [v.Point.dot(pull) for v in shape.Vertexes]
     if not heights or not part:
-        raise DraftError("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")
     levels = slice_levels(heights, min(part), max(part))
     if not levels or len(levels) > MAX_SLICES:
-        raise DraftError("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")
     if not _slices_meet(shape, faces, pull, levels, need=make is None):
         raise DraftError("Slab by slab does not help here.")
     tools = [_big_plane(pull * h, pull, shape) for h in levels]
     split, _map = shape.generalFuse(tools)
     slabs = []
     for solid in split.Solids:
+        yield
         if solid.Volume <= 1e-12:
             continue
         try:
@@ -2003,9 +2074,10 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
             pass
         slabs.append(solid)
     if len(slabs) < 2:
-        raise DraftError("Nothing to cut the part at.")
+        raise Uncut("Nothing to cut the part at.")
     done = []
     for slab in slabs:
+        yield
         found = _pieces(slab, faces)
         if not found:
             done.append(slab)
@@ -2016,10 +2088,12 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
             if any(face.isSame(piece) for piece in found)
         ]
         if make is not None:
-            done.append(make(slab, slab_names, hinge, pull, angle))
+            done.append((yield from make(slab, slab_names, hinge, pull, angle)))
         else:
             done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
+    yield
     joined = done[0].fuse(done[1:])
+    yield
     try:
         refined = merge_faces.refined(joined)  # each drafted face in one piece again
         if refined.isValid():
@@ -2032,7 +2106,16 @@ def _sliced(shape, names, hinge, pull, angle, make=None):
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if not out.isValid():
         raise DraftError(friendly(""))
+    if make is not None and not _holds(out, done):
+        raise DraftError("A slab was lost while the slabs were joined.")
     return _closed_checked(out)  # (pieces ending at a point, joined through it)
+
+
+def _holds(out, parts):
+    """True when each of `parts` is in `out`: a point well inside it is."""
+    from . import draft_walls
+
+    return all(out.isInside(draft_walls.piece_point(part), 1e-6, True) for part in parts)
 
 
 def _slices_meet(shape, faces, pull, levels, tol=1e-7, need=True):

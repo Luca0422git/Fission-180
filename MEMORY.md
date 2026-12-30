@@ -33,11 +33,24 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     Fission's Python again (`compile_bundle.py`); Shell asks the program beside it before a call OpenCASCADE may crash on (`tries_outside.vetted`);
     Finish Sketch leaves steps alone whose areas are the same (`sketch_same_areas.py`); a paste is no Revert (`doc_opened.on_copied`); Undo after a
     sketch, contact ready ahead (`contact_ahead.py`), drawings, STEP files. Checked through the Quest's OpenGL on Linux, not in a real headset.
-  - [ ] 0.1.0-beta.7.0.6: the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
+  - [x] **0.1.0-beta.7.0.6 is out** (2026-12-30 04:07 UTC, run 52663318335, tag and `Release` on f66c166e41, seven files, checksums right): the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
     Properties and Center of Mass a body at a time, joints' origins as kept lists (`origin_marker.py`), a refused fillet leaves the part as it was
     (`kernel_blend.py`), no old centre marks in reopened drawings (`drawing_added.py`), no hole in exported meshes (`whole_mesh.py`).
-  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 58 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch solver, names right from
-    the first computing, picking, hidden steps) and the Quest's processor levels, on the local branch `speed/full`. It comes to `develop` as one squashed commit.
+  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 63, 65, 67, 68, 70 and 71 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch
+    solver, names right from the first computing, picking, hidden steps, a crash or a hang in the geometry engine becomes a step in error), the Quest's
+    picture that follows the head while Fission computes (`xr_still.cpp` in the Fission180XR module) and its processor levels, Undo and Redo that build only
+    what changed (`undo_fast.py`, `built_from.py`), previews in turns (`proposed_operation.PreviewInTurns`). One squashed commit; the parts' own history
+    stayed local. Not tried on a real Quest.
+  - [ ] 0.1.0-beta.7.1.1 (`speed/next8`): a long Draft in pieces with the window alive (`piecewise.py`), walls that cross (`draft_walls._Bent`), the moments of a
+    big design's safety copy (`recovery_core.py`), temporary folders of crashed runs (`left_folders.py`), the updater's old copies, areas compared with
+    what a step was built from (`built_from.py`; 1e-9 mm), GitHub's test groups made by time (`unit_seconds.json`, `scenario_shares.py --learn`).
+  - **For the next full release:** wrong arguments that end the program (core patch 72: about 150 calls); the first loose curve or projection in a sketch
+    renames all edges of its outline, and every step after it is built again once, 8 to 10 s (`ElementMap::addChildElements`, "exactly 5"); a moved copy keeps
+    its triangles (patterns and pastes of big components); an object computed again to the same bit does not call what stands on it (66); saving
+    only changed shapes; reading shapes by several threads while opening (69, parked: names); Cancel and a time limit for the geometry engine
+    (`docs/fission180/dev/kernel-time-limit.md`); the thread alone talks to the headset.
+  - **Still slow in a big design** (2026-12-30): opening ~10 s, Paste New of a big component 13 s, Automatic Views of all parts ~1 min, OK of a late step 4 to 13 s
+    (half of it OpenCASCADE's booleans), deleting or patterning a big component 4 to 5 s.
 
 **0.1.0-beta.7.0 is out (2026-12-25 06:07 UTC, tag and `Release` on acb5ede82e): `develop` is open.** Put together by
 session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, generative and Partdown.

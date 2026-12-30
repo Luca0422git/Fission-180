@@ -1200,14 +1200,20 @@ def _crescent_volume(angle):
     return (slice_(0) + inner + slice_(10)) / 300
 
 
-def _drafted(part, angle, steps):
-    """The part after a Draft step for each list of faces, tilted about its bottom (z = 0)."""
+def _drafted(part, angle, steps, turn=None):
+    """The part after a Draft step for each list of faces, tilted about its bottom (z = 0). With `turn`: all
+    of it, the part and what it is tilted about, turned before."""
+    turn = turn or App.Rotation()
+    if turn.Angle:
+        # (in the geometry: a part with a place of its own is refused by a new Draft step)
+        part = part.transformed(App.Placement(V(), turn).toMatrix(), True)
     doc, body = _body("CoreDraft")
     last = body.newObject("PartDesign::Feature", "Before")
     last.Shape = part
     plane = body.newObject("PartDesign::Plane", "Plane")
     pull = body.newObject("PartDesign::Line", "Pull")
-    pull.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), V(0, 0, -1)))
+    plane.Placement = App.Placement(V(), turn)
+    pull.Placement = App.Placement(V(), turn.multiply(App.Rotation(V(0, 0, 1), V(0, 0, -1))))
     for faces in steps:
         step = body.newObject("PartDesign::Draft", "Draft")
         step.Base = (last, faces)
@@ -1238,20 +1244,21 @@ def round_walls_that_meet():
     """#68: two round walls that meet, drafted by the same angle, became two cones of exactly the same half
     angle, and the program could stand still for good while it looked for the place where they cross. It
     did so at an edge that vanishes too."""
-    if not built("2026/12/30 02:24"):
+    if not built("2026/12/30 05:04"):
         for number in range(7):
             _print(True, "drafts: not tried, this program could stand still (%d)" % number)
         return
     part = _crescent()
     first, second = _round_faces(part)
-    # (by 3 degrees it comes back without the patch too: this check is to say no, not to stand still)
-    angles = _half_angles(_drafted(part, 3, [[first, second]]))
-    apart = len(angles) == 2 and 5e-12 < abs(angles[0] / angles[1] - 1) < 1e-10
-    _print(apart, "drafts: walls that meet are not tilted alike to the last digit %s" % angles)
-    if not apart:
-        return
-    kept = min(abs(one - math.radians(3)) for one in angles)
-    _print(kept < 1e-15, "drafts: one of them exactly as asked")
+    # (whether the program comes back by itself hangs on the last digit, so on the machine: most of these do)
+    small = [_half_angles(_drafted(part, angle, [[first, second]])) for angle in (1, 3, 5, -1, -3, -5)]
+    asked = [math.radians(angle) for angle in (1, 3, 5, 1, 3, 5)]
+    as_asked = sum(len(got) == 2 and got[0] == got[1] == one for got, one in zip(small, asked))
+    _print(as_asked >= 3, "drafts: walls that come back by themselves stay as asked: %d of 6" % as_asked)
+    angles = _half_angles(_drafted(part, 10, [[first, second]]))
+    off = sorted(abs(one / math.radians(10) - 1) for one in angles)
+    right = len(off) == 2 and off[0] < 1e-15 and off[1] < 1e-10
+    _print(right, "drafts: at most one of them gives way, by a hair %s" % angles)
     for steps, how in (
         ([[first, second]], "together"),
         ([[second], [first]], "one after the other"),
@@ -1276,6 +1283,32 @@ def round_walls_that_meet():
     walls = [name for name in _round_faces(part) if part.getElement(name).Surface.Axis.z > 0.5]
     refused = [_drafted(part, angle, [walls]).isNull() for angle in (1, 2, 7, 10)]
     _print(len(walls) == 2, "drafts: an edge that vanishes: back, %d of 4 refused" % sum(refused))
+
+
+def what_is_no_shape_is_refused():
+    """#71: Part.Shape and Part.Compound of something that is no shape let the error through to the program's
+    end: "Application unexpectedly terminated", from a slip in a script."""
+    if not built("2026/12/30 05:20"):
+        for number in range(6):
+            _print(True, "what is no shape: not tried, it ends this program (%d)" % number)
+        return
+    for what, wrong in (("nothing", None), ("a number", 5), ("a text", "box"), ("a list of numbers", [1, 2])):
+        try:
+            said = "%r" % Part.Shape(wrong)
+        except TypeError as exc:
+            said = "refused: %s" % exc
+        _print(said.startswith("refused: expect shape"), "Part.Shape of %s: %s" % (what, said))
+    try:
+        said = "%r" % Part.Compound(5)
+    except TypeError as exc:
+        said = "refused: %s" % exc
+    _print(said.startswith("refused"), "Part.Compound of a number: %s" % said)
+    one = Part.makeBox(1, 2, 3)
+    _print(
+        Part.Shape(one).isSame(one) and len(Part.Shape([one, Part.makeBox(4, 5, 6)]).Solids) == 1
+        and len(Part.Compound([one, one.copy()]).Solids) == 2 and Part.Shape().isNull(),
+        "Part.Shape and Part.Compound of shapes are as before",
+    )
 
 
 def drafts_know_their_place():
@@ -1321,6 +1354,38 @@ def drafts_know_their_place():
         App.closeDocument(doc.Name)
 
 
+def round_walls_of_a_turned_part():
+    """#68: a half round wall that ends at a flat face through its axis. The line where the angle of the wall
+    begins lies in that face, and in a part that does not lie straight the program took rounding for places
+    where the two cross, and walked from one to the next for good."""
+    if not built("2026/12/30 05:04"):
+        for number in range(6):
+            _print(True, "turned drafts: not tried, this program could stand still (%d)" % number)
+        return
+    half = Part.makeCylinder(8, 10, V(), V(0, 0, 1), 180)
+    crescent = _crescent()
+    turns = ((V(0, 0, 1), 0), (V(0, 0, 1), 53.1), (V(1, 2, 3), 37.3), (V(1, 2, 3), 71.7))
+    straight = None
+    for axis, degrees in turns:
+        turn = App.Rotation(axis, degrees)
+        how = "turned by %g about (%g, %g, %g)" % ((degrees,) + tuple(axis))
+        parts = [_drafted(half, angle, [_round_faces(half)], turn) for angle in (10, -10)]
+        tops = [8 + 10 * math.tan(math.radians(angle)) for angle in (10, -10)]
+        wanted = [math.pi * 10 / 6 * (64 + 8 * top + top * top) for top in tops]
+        right = all(got.isValid() and near(got.Volume, v, 1e-6) for got, v in zip(parts, wanted))
+        text = " and ".join("%.6f" % got.Volume for got in parts if not got.isNull())
+        _print(right, "turned drafts: half round, %s: %s mm3" % (how, text))
+        got = _drafted(crescent, 10, [_round_faces(crescent)], turn)
+        volume = got.Volume if not got.isNull() else 0.0
+        straight = straight or volume
+        if degrees == 71.7:
+            right = volume > 0 and got.isValid() and near(volume, straight, 1e-6)
+            _print(right, "turned drafts: a crescent, %s: %.6f mm3" % (how, volume))
+            other = _drafted(half, -10, [_round_faces(half)], turn)
+            same = _as_text(parts[1]) == _as_text(other)
+            _print(same, "turned drafts: the same draft twice is the same shape")
+
+
 CASES = (
     identity,
     straight_splines,
@@ -1342,7 +1407,9 @@ CASES = (
     observers_name_their_properties,
     blends_leave_the_part_whole,
     round_walls_that_meet,
+    round_walls_of_a_turned_part,
     drafts_know_their_place,
+    what_is_no_shape_is_refused,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

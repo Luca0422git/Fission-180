@@ -19,6 +19,14 @@ def check(what, ok, more=""):
     print("[Fission 180] blend harm %s %s %s" % ("OK" if ok else "BAD", what, more), flush=True)
 
 
+def _harms():
+    """The running program is one without core patch #67, in which a size that does not fit damages the shape it is
+    tried on (kernel_blend mends it there)."""
+    from Fission180Tests.headless.core_patches_check import built
+
+    return not built("2026/12/30 01:11")
+
+
 def _one(shape):
     return shape.removeSplitter().Solids[0]
 
@@ -233,11 +241,11 @@ def harm():
     before = _volume(solid)
     solid.makeFillet(2.0, [solid.Edges[short[0] - 1]])
     hurt = _volume(solid)
-    check(
-        "OpenCASCADE alone damages the part",
-        abs(hurt - before) > 1 and not solid.isValid(),
-        "%.2f, was %.2f" % (hurt, before),
-    )
+    numbers = "%.2f, was %.2f" % (hurt, before)
+    if _harms():
+        check("OpenCASCADE alone damages the part", abs(hurt - before) > 1 and not solid.isValid(), numbers)
+    else:
+        check("OpenCASCADE alone leaves the part as it was", abs(hurt - before) < 1e-6 and solid.isValid(), numbers)
     names = ["Edge%d" % short[0]]
     right = _step(oval(), "chamfer", names, chamfer_type="equal", distance=0.5)
     for how, build in (("dialog", _dialog), ("step", _step)):
@@ -313,7 +321,10 @@ def native_step():
         up_to_date = "Invalid" not in step.State and not step.Shape.isValid()
         check("FreeCAD calls a result that is not valid up to date", up_to_date, step.State)
         hurt = not base.Shape.isValid()
-        check("FreeCAD's own step damages the step before it", hurt)
+        if _harms():
+            check("FreeCAD's own step damages the step before it", hurt)
+        else:
+            check("FreeCAD's own step leaves the step before it as it was", not hurt)
         check("2 mm is not taken", not kernel_blend.step_ended(step))
         after = base.Shape
         check(

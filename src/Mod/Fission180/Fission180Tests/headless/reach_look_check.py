@@ -385,7 +385,7 @@ def a_washer_is_cut():
             left = bar[0].Shape.Volume
             _print(abs(left - (12000.0 - 0.01 * 40 * 5)) < 1e-6, "a shallow notch: %.9g" % left)
             _print(not note(bar[0]), "the cut reaches it: %r" % note(bar[0]))
-            _print(measured.whole == wanted, "measured whole for that %d times, not %d" % (measured.whole, wanted))
+            _print(measured.whole == wanted, "measured whole for that %d times, expected %d" % (measured.whole, wanted))
     finally:
         App.closeDocument(doc.Name)
 

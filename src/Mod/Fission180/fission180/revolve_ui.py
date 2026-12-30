@@ -2266,6 +2266,8 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                     return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
+            if self._others_wait():
+                return
             preview.recompute(self.doc)
             if self._closed:
                 return  # finished or cancelled while the recompute ran

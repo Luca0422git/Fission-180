@@ -38,6 +38,7 @@ import FreeCADGui as Gui
 from . import log, warn
 from . import transactions
 from . import sketch_infer_core as icore
+from . import sketch_solved
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
 from . import typed_number
@@ -1845,7 +1846,7 @@ class DrawTool:
                     sketch.recompute()
             except Exception as exc:
                 warn("%s: the typed formula was not kept: %s" % (self.title, exc))
-            sketch.solve()
+            sketch_solved.solve(sketch)
             from . import sketch_twice
 
             twice = not self.absorbs_twins and sketch_twice.drawn_twice(sketch, count, 1e-6)
