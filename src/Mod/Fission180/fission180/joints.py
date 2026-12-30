@@ -2168,8 +2168,8 @@ _IN_TURN = {}  # {design's name: the joints whose references got other names whi
 
 
 def computed_late(doc):
-    """A design was computed. When a body gets another shape, FreeCAD gives the faces picked on it their new names, in the
-    joints too: each joint was computed at that moment, and again in its turn (every joint of the body twice, in each
+    """A design was computed. When a body gets another shape, FreeCAD gives the faces picked on it their new names, in
+    the joints too: each joint was computed at that moment, and again in its turn (every joint of the body twice, in each
     preview). Now it waits for its turn, and what had none (only a part of the design was computed, or something the
     joint stands on failed) is computed here."""
     for name in sorted(_IN_TURN.pop(doc.Name, ())):
