@@ -67,6 +67,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
 #include <TopoDS_Shape.hxx>
+#include <TopoDS_Solid.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopTools_DataMapIteratorOfDataMapOfIntegerListOfShape.hxx>
@@ -79,6 +80,7 @@
 
 #include <Base/Console.h>
 
+#include "InsideOut.h"
 #include "modelRefine.h"
 
 
@@ -1579,6 +1581,40 @@ bool FaceUniter::process()
     return true;
 }
 
+// FISSION180: core-patches.md #86
+namespace
+{
+
+bool isClosedShell(const TopoDS_Shell& shell)
+{
+    ShapeAnalysis_Shell check;
+    check.LoadShells(shell);
+    return !check.HasFreeEdges();
+}
+
+/// Is the material outside of this closed shell? (As it is for the wall of a hollow in a solid.)
+bool isMaterialOutside(const TopoDS_Shell& shell)
+{
+    BRep_Builder builder;
+    TopoDS_Solid solid;
+    builder.MakeSolid(solid);
+    builder.Add(solid, shell);
+    return Part::isInsideOut(solid);
+}
+
+}  // namespace
+
+bool FaceUniter::keepSide(const TopoDS_Shell& shell)
+{
+    if (!isClosedShell(shell) || !isClosedShell(workShell)) {
+        return false;
+    }
+    if (isMaterialOutside(shell) != isMaterialOutside(workShell)) {
+        workShell.Reverse();
+    }
+    return true;
+}
+
 void FaceUniter::fixOrientation(const TopoDS_Shell& shell)
 {
     if (shell.Orientation() != workShell.Orientation()) {
@@ -1610,11 +1646,21 @@ void Part::BRepBuilderAPI_RefineModel::Build()
         const TopoDS_Solid& solid = TopoDS::Solid(myShape);
         BRepBuilderAPI_MakeSolid mkSolid;
         TopExp_Explorer it;
+        // FISSION180: process() turns each shell so that its volume is positive. The wall of a hollow has to stay as
+        // it is: the hollow was filled (core-patches.md #86)
+        it.Init(solid, TopAbs_SHELL);
+        if (it.More()) {
+            it.Next();
+        }
+        const bool hollow = it.More();
         for (it.Init(solid, TopAbs_SHELL); it.More(); it.Next()) {
             const TopoDS_Shell& currentShell = TopoDS::Shell(it.Current());
             ModelRefine::FaceUniter uniter(currentShell);
             if (uniter.process()) {
                 if (uniter.isModified()) {
+                    if (hollow) {
+                        uniter.keepSide(currentShell);
+                    }
                     const TopoDS_Shell& newShell = uniter.getShell();
                     mkSolid.Add(newShell);
                     LogModifications(uniter);
@@ -1652,6 +1698,11 @@ void Part::BRepBuilderAPI_RefineModel::Build()
             const TopoDS_Solid& solid = TopoDS::Solid(xp.Current());
             BRepTools_ReShape reshape;
             TopExp_Explorer it;
+            it.Init(solid, TopAbs_SHELL);
+            if (it.More()) {
+                it.Next();
+            }
+            const bool hollow = it.More();  // FISSION180: core-patches.md #86
             int countShells = 0;
             for (it.Init(solid, TopAbs_SHELL); it.More(); it.Next()) {
                 countShells++;
@@ -1659,7 +1710,10 @@ void Part::BRepBuilderAPI_RefineModel::Build()
                 ModelRefine::FaceUniter uniter(currentShell);
                 if (uniter.process()) {
                     if (uniter.isModified()) {
-                        if (countShells > 1) {
+                        if (hollow && uniter.keepSide(currentShell)) {
+                            // (fixOrientation() looks at the flags only)
+                        }
+                        else if (countShells > 1) {
                             uniter.fixOrientation(currentShell);
                         }
                         const TopoDS_Shell& newShell = uniter.getShell();

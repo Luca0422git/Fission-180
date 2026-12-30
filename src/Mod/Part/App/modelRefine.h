@@ -199,6 +199,9 @@ public:
         return workShell;
     }
     void fixOrientation(const TopoDS_Shell& shell);
+    /// FISSION180: turns getShell() so that the material lies on the same side of it as of `shell`, which it was
+    /// made from. False, and nothing done, if one of them is open (core-patches.md #86)
+    bool keepSide(const TopoDS_Shell& shell);
     bool isModified()
     {
         return modifiedSignal;

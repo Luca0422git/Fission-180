@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #84), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #84, #86), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -2104,6 +2104,28 @@ def _view(page, source, direction):
     return view
 
 
+def refine_keeps_a_hollow():
+    """#86: "Refine" turned the wall of a hollow inside a solid when it joined faces of it: the hollow was filled."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "refine with a hollow: not tried, not in this program (%d)" % number)
+        return
+    outside = Part.makeBox(30, 30, 30)
+    pieces = Part.makeBox(5, 10, 10, V(5, 5, 5)).fuse(Part.makeBox(5, 10, 10, V(10, 5, 5)))
+    cut = outside.cut(pieces).Solids[0]
+    wall = pieces.Shells[0]
+    wall.reverse()
+    by_hand = Part.makeSolid(Part.makeCompound([outside.Shells[0], wall]))  # (this wall has another flag)
+    tries = (("a solid", cut), ("a solid made by hand", by_hand), ("in a compound", Part.makeCompound([by_hand])))
+    for what, shape in tries:
+        refined = shape.removeSplitter()
+        right = near(shape.Volume, 26000, 1e-6) and near(refined.Volume, 26000, 1e-6) and refined.isValid()
+        what = (what, len(shape.Faces), len(refined.Faces), refined.Volume)
+        _print(right and len(refined.Faces) == 12, "refine with a hollow: %s, %d faces, then %d, volume %.3f" % what)
+
+
 def one_part_does_not_empty_a_view():
     """#84: when OpenCASCADE did not find the outline of one part (here a ring), all others were gone with it: no line
     at all, and no word about it."""
@@ -2250,6 +2272,7 @@ CASES = (
     walls_that_end_at_a_seam,
     walls_with_more_knots_one_way,
     curved_walls_say_how_far_off,
+    refine_keeps_a_hollow,
     one_part_does_not_empty_a_view,
     views_at_the_same_time,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
