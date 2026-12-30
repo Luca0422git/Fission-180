@@ -16,6 +16,10 @@ H  A value typed while that goes on ends it; it begins anew, and all three follo
 I  OK while that goes on: all three are cut.
 J  Cancel while that goes on: nothing is cut, nothing worked out is kept.
 K  The dialog open first, then the click on the face: as in G.
+R  Started from a face, and the hole's place typed at the second piece: as when it is typed with nothing waiting.
+S  The same with a value that leaves nothing of the plate.
+T  The same with the face cleared: the hole goes, the plates are whole.
+U  The face cleared after the last piece, while the mouse still moves and the preview waits for it to rest.
 L  A value typed once all is there: the hole itself first, then each other plate, then all that hangs on them.
 M  Typed over between two of those: it begins anew, and all three follow the last value.
 N  A value that leaves nothing of the plate says the same, and leaves the same, as where all is done at once;
@@ -26,6 +30,7 @@ Q  Edited, a value typed, Cancel between two pieces: as before the edit.
 """
 
 import math
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -245,8 +250,9 @@ def g_done():
     cut("G undone", 0, 0, 0)
 
 
-def typed(panel, text="6.0"):
-    edit = panel.diameter.widget.findChild(QtWidgets.QLineEdit) or panel.diameter.widget
+def typed(panel, text="6.0", field="diameter"):
+    widget = getattr(panel, field).widget
+    edit = widget.findChild(QtWidgets.QLineEdit) or widget
     edit.selectAll()
     QtTest.QTest.keyClicks(edit, text)
 
@@ -307,6 +313,65 @@ def k_clicked_in_the_dialog():
     b.say_nothing_wrong("K")
 
 
+def what_there_is():
+    left = [round(o.Shape.Volume, 3) for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body"]
+    return b.panel().message.text(), left, sorted(map(str, b.broken()))
+
+
+def done_at_the_start(letter, change, meanwhile=None):
+    """`change` at the second piece of a dialog that starts from a face (or when `meanwhile` does it): as when nothing
+    waits any more."""
+    on_the_top()
+    before = what_there_is()
+    change(b.panel())
+    h.settle()
+    at_once = what_there_is()
+    h.check(letter + " it changes the plates", at_once[1] != before[1], (before, at_once))
+    b.panel().reject()
+    h.settle()
+    with Watched(meanwhile or change) as seen:
+        on_the_top()
+        h.settle()
+        h.check(letter + " it came at the second piece", seen.pieces >= 2, seen.pieces)
+        meanwhile = what_there_is()
+        b.panel().reject()
+        h.settle()
+    h.check(letter + " the same as when nothing waits", meanwhile == at_once, (meanwhile, at_once))
+    cut(letter + " cancelled", 0, 0, 0)
+    b.say_nothing_wrong(letter)
+
+
+def r_place_at_the_start():
+    done_at_the_start("R", lambda panel: typed(panel, "20", "pos_x"))  # (half of the hole is beside the plates then)
+
+
+def s_too_wide_at_the_start():
+    done_at_the_start("S", lambda panel: typed(panel, "100"))
+
+
+def t_face_cleared_at_the_start():
+    done_at_the_start("T", lambda panel: panel.clear_field("face"))
+
+
+def u_face_cleared_while_the_mouse_moves():
+    put_off = []
+
+    def moves(panel):
+        tick = panel._tick
+
+        def ticked():  # (the last piece calls it)
+            panel._tick = tick
+            panel._waits_rest, panel._last_motion = True, time.perf_counter()
+            tick()
+            put_off.append(panel._timer.isActive() and panel.target is not None)
+            panel.clear_field("face")
+
+        panel._tick = ticked
+
+    done_at_the_start("U", lambda panel: panel.clear_field("face"), moves)
+    h.check("U the preview waited for the mouse", put_off == [True], put_off)
+
+
 def l_typed_later():
     from fission180 import extrude_bodies
 
@@ -336,8 +401,7 @@ def n_too_wide():
     def tried():
         typed(b.panel(), "100")
         h.settle()
-        left = [round(o.Shape.Volume, 3) for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body"]
-        found = b.panel().message.text(), left, sorted(map(str, b.broken()))
+        found = what_there_is()
         typed(b.panel(), "6.0")
         h.settle()
         return found
@@ -393,7 +457,7 @@ def q_cancelled_edit():
 h.run(
     "hole_through_bodies",
     [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone, g_from_a_face, g_done, h_typed_meanwhile,
-     i_ok_meanwhile, j_cancelled_meanwhile, k_clicked_in_the_dialog, l_typed_later, m_typed_over, n_too_wide,
-     o_button_down, p_ok_meanwhile, q_cancelled_edit],
+     i_ok_meanwhile, j_cancelled_meanwhile, k_clicked_in_the_dialog, r_place_at_the_start, s_too_wide_at_the_start,
+     t_face_cleared_at_the_start, u_face_cleared_while_the_mouse_moves, l_typed_later, m_typed_over, n_too_wide, o_button_down, p_ok_meanwhile, q_cancelled_edit],
     paced_by="state",
 )

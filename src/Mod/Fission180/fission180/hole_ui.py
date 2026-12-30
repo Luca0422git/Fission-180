@@ -1256,6 +1256,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         if self.target is None or self.editing:
             return
         target, self.target = self.target, None
+        self._told = False  # (a preview put off after the last piece: worked out for the hole that goes)
         self._remove_draggers()
         try:
             hole.remove(target)
@@ -1602,7 +1603,8 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
                 # (a face clicked in the open dialog: as when it starts from one, see _start)
                 later = extrude_bodies.stored_bodies(self.target) is None and self._many_bodies()
                 others = not later
-            built, self._others_wait = self._others_wait and not self.dirty and not alone, not others
+            # (told: only then is the hole there and the rest of it waits; else something changed in between)
+            built, self._others_wait = told and self._others_wait and not alone, not others
             if self.dirty:
                 self.dirty = False
                 self._apply()
