@@ -2628,9 +2628,13 @@ def recover_entry(entry):
         except Exception:
             pass
         log("recovered %s from %s" % (doc.Label, entry["copy"]))
+        from . import design_insert
+
+        # (the designs linked in it are as their files say, before a first save of it, and in one message with this one)
+        linked = design_insert.bring_up(doc)
         commands.tell(
-            "%s recovered. Press Ctrl+S to save it%s."
-            % (doc.Label, " back into its file" if original else "")
+            "%s recovered. Press Ctrl+S to save it%s.%s"
+            % (doc.Label, " back into its file" if original else "", " " + linked if linked else "")
         )
         return doc
     except Exception as exc:
