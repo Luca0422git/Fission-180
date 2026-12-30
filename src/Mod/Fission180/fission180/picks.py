@@ -52,7 +52,7 @@ import re
 
 import FreeCAD as App
 
-from . import change_log, curves, doc_epoch, failed_steps, lineage, log, params_recompute, pattern_copies
+from . import change_log, curves, doc_epoch, failed_steps, in_pieces, lineage, log, params_recompute, pattern_copies
 from . import projected_curves, revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
@@ -1459,6 +1459,7 @@ class Keeper:
         self._undone = set()  # documents whose last change was an Undo or a Redo
         self._whole = set()  # (document, body) whose _never_noted were gone through in this recompute
         self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
+        self._stopped = _Stopped(self)  # what was noted when a person stopped a recompute
 
     def _hush(self, obj):
         """The Shape of `obj` is set next: FreeCAD writes a red "missing element reference" about each
@@ -1478,8 +1479,12 @@ class Keeper:
 
     def slotUndoDocument(self, doc):
         self._undone.add(doc.Name)
+        self._stopped.taken_back(doc)
 
     slotRedoDocument = slotUndoDocument
+
+    def slotAbortTransaction(self, doc):
+        self._stopped.taken_back(doc)
 
     def slotOpenTransaction(self, doc, _name):
         self._undone.discard(doc.Name)
@@ -1487,6 +1492,7 @@ class Keeper:
     def slotCreatedObject(self, obj):
         if not _busy(obj.Document):
             _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (one of that name that was deleted)
+            self._stopped.another(obj)
 
     def slotBeforeChangeObject(self, obj, prop):
         if doc_epoch.reading(obj):
@@ -1600,6 +1606,7 @@ class Keeper:
             if obj.Document.HasPendingTransaction:
                 if not (computing(obj.Document) or operating(obj.Document)):
                     _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (picked anew, by a person)
+                    self._renamed.discard((obj.Document.Name, obj.Name, prop))
             if prop == "AttachmentSupport" and not operating(obj.Document):
                 sketch_kept.picked(obj)
             if _lost(_picks(obj, prop)):
@@ -1707,6 +1714,13 @@ class Keeper:
             _ONE[doc.Name] = True  # (what was noted is for the pieces to come: one_recompute)
             return
         try:
+            for kept in (self._before, self._were_lost):
+                for key in [key for key in kept if key[0] == doc.Name]:
+                    del kept[key]
+            pattern_copies.settled(doc.Name)
+            lineage.recomputed(doc.Name)
+            if self._stopped.goes_on(doc):
+                return
             for key in [key for key in self._numbered if key[0] == doc.Name]:
                 del self._numbered[key]
             for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
@@ -1717,17 +1731,14 @@ class Keeper:
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._patterned.discard(doc.Name)
             self._whole = {key for key in self._whole if key[0] != doc.Name}
-            for kept in (self._before, self._were_lost):
-                for key in [key for key in kept if key[0] == doc.Name]:
-                    del kept[key]
-            pattern_copies.settled(doc.Name)
-            lineage.recomputed(doc.Name)
         except Exception:
             pass
 
     def slotDeletedDocument(self, doc):
         try:
             _ONE.pop(doc.Name, None)
+            in_pieces.forget_stop(doc)  # (its own watch may hear of it after this one)
+            self._stopped.forget(doc.Name)
             self.slotRecomputedDocument(doc)
             from . import refind as finder, sketch_auto_project, timeline_ops
 
@@ -1781,6 +1792,89 @@ def _to_come(target, prop, just_computed):
     return any(o is not just_computed and "Touched" in o.State for o in steps if o is not None)
 
 
+class _Stopped:
+    """A person stopped a recompute that went in pieces (in_pieces.stopped): the steps that were not computed wait, and
+    what was noted while the others were is what these need to know, whenever they are computed: with the next change
+    or with Compute All. (Forgotten at the Stop, a chamfer computed later went to another edge without a word.)
+
+    A dialog that is cancelled then, and Undo and Redo, can bring the design back as it was at a Stop. It is when the
+    steps noted and those that waited have the very shapes they had: what was noted then holds again. Else nothing
+    noted holds."""
+
+    MOST = 8  # so many Stops of a design are kept
+
+    def __init__(self, keeper):
+        self.keeper = keeper
+        self.waiting = set()  # designs with steps that wait since a Stop, and with what was noted for them
+        self._at = {}  # design -> [(what was noted, {step: its shape})] at its last Stops
+
+    def goes_on(self, doc):
+        """A recompute has ended (the pieces of one, when a person stopped it). True: steps wait for what is noted."""
+        name = doc.Name
+        stopped = name not in self.waiting and in_pieces.stopped(doc)
+        if not stopped and name not in self.waiting:
+            return False
+        left = in_pieces.waiting(doc)
+        if not left:
+            self.waiting.discard(name)
+            return False
+        self.waiting.add(name)
+        if stopped:
+            noted = self._noted(name)
+            steps = {key[1] for key in noted[0]}.union(left)
+            shapes = {step: getattr(doc.getObject(step), "Shape", None) for step in steps}
+            self._at[name] = self._at.get(name, [])[1 - self.MOST :] + [(noted, shapes)]
+        return True
+
+    def taken_back(self, doc):
+        """A dialog was cancelled, or Undo, or Redo."""
+        name = doc.Name
+        if name not in self._at:
+            return
+        try:
+            noted = next((n for n, shapes in reversed(self._at[name]) if self._is_as_then(doc, shapes)), None)
+            if noted is not None:
+                self.waiting.add(name)
+            else:
+                self.waiting.discard(name)
+            self._note(name, noted or ({}, set(), set(), set(), set()))
+        except Exception as exc:
+            log("the picks after a stop: %s" % exc)
+
+    def another(self, obj):
+        """`obj` is new, and may have the name of one that was deleted."""
+        key = (obj.Document.Name, obj.Name)
+        if key[0] in self.waiting:
+            self.keeper._numbered.pop(key, None)
+            self.keeper._renamed = {pick for pick in self.keeper._renamed if pick[:2] != key}
+
+    def forget(self, name):
+        self.waiting.discard(name)
+        self._at.pop(name, None)
+
+    def _noted(self, name):
+        keeper = self.keeper
+        numbered = {key: same for key, same in keeper._numbered.items() if key[0] == name}
+        picks = [{key for key in kept if key[0] == name} for kept in (keeper._renamed, keeper._pending, keeper._whole)]
+        return (numbered, *picks, keeper._patterned & {name})
+
+    def _note(self, name, noted):
+        keeper, (numbered, renamed, pending, whole, patterned) = self.keeper, noted
+        keeper._numbered = {**{key: same for key, same in keeper._numbered.items() if key[0] != name}, **numbered}
+        keeper._renamed = {key for key in keeper._renamed if key[0] != name} | renamed
+        keeper._pending = {key for key in keeper._pending if key[0] != name} | pending
+        keeper._whole = {key for key in keeper._whole if key[0] != name} | whole
+        keeper._patterned = keeper._patterned - {name} | patterned
+
+    @staticmethod
+    def _is_as_then(doc, shapes):
+        for name, then in shapes.items():
+            now = getattr(doc.getObject(name), "Shape", None)
+            if (now is None) != (then is None) or now is not None and not now.isSame(then):
+                return False
+        return True
+
+
 _ONE = {}  # design whose recompute goes in several pieces -> True once one of them has ended
 
 
@@ -1789,7 +1883,8 @@ def one_recompute(doc):
     """The calls of doc.recompute() in this block are the pieces of ONE recompute. A step is told what happened to the
     ones before it by what was noted while these were computed (that their edges were numbered anew, which picks were
     given another name); all of it was forgotten at the end of a piece, and a chamfer computed in the next piece went to
-    another edge without a word. Nested blocks: the outer one counts. It ends however the block is left."""
+    another edge without a word. Nested blocks: the outer one counts. It ends however the block is left; when a person
+    stopped it, what was noted stays for the steps that wait (_Stopped)."""
     name = doc.Name
     if name in _ONE:
         yield

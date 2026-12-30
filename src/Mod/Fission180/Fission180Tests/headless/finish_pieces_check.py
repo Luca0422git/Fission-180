@@ -4,6 +4,8 @@ window: the steps are computed a few at a time, and the design is the one FreeCA
 an Undo after it, and what goes wrong in the middle. The window, its Stop button and what it holds back:
 gui/scenarios/sketch_finish_pieces.py. Prints "finish pieces BAD <what>" for every failed check."""
 
+import contextlib
+
 import FreeCAD as App
 
 V = App.Vector
@@ -61,6 +63,38 @@ class Points:
         return True
 
 
+class Ticks:
+    """In place of the clock: a second goes by each time it is looked at."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        self.now += 1.0
+        return self.now
+
+
+def one_length():
+    """The pieces of a recompute take as long as they do together: is it one that Esc must be able to stop?"""
+    from fission180 import in_pieces, recompute_keys
+
+    class Design:
+        Name = "Long"
+
+    kept, recompute_keys.time, watch = recompute_keys.time, Ticks(), recompute_keys._Watch()
+    try:
+        for piece in range(4):
+            watch.slotBeforeRecomputeDocument(Design)
+            with in_pieces.piece(Design) if piece < 3 else contextlib.nullcontext():
+                watch.slotRecomputedDocument(Design)
+            check("the length of a recompute in pieces", recompute_keys.is_long(Design) is False, "")
+        took = list(recompute_keys._took.get("Long", ()))
+        check("... is that of all pieces", took == [4.0], took)
+    finally:
+        recompute_keys.time = kept
+        watch.slotDeletedDocument(Design)
+
+
 def doc_step(doc):
     return bool(doc.HasPendingTransaction)
 
@@ -80,7 +114,7 @@ def undo_all(doc, names):
 
 
 def main():
-    from fission180 import in_pieces, in_pieces_ui, picks, sketch_put_back
+    from fission180 import edit_rollback, in_pieces, in_pieces_ui, picks, sketch_put_back, timeline_core, timeline_ops
     from Fission180Tests.headless.look_cost_check import _stacked
 
     doc, _first, joint = _stacked(16)
@@ -102,6 +136,7 @@ def main():
             doc.commitTransaction()
         return whole
 
+    one_length()
     try:
         undo, start = list(doc.UndoNames), state(doc)
 
@@ -140,6 +175,22 @@ def main():
         check("... and has its old shape", all(state(doc)[n] == start[n] for n in late), "")
         check("... the design knows it", in_pieces.stopped(doc) and not in_pieces.going(), "")
         check("... no undo step is open", not doc.HasPendingTransaction and not doc.RecomputesFrozen, "")
+        del seen.computed[:]
+        timeline_ops.settle(doc)
+        check("... what mends a design lets it be", not seen.computed and in_pieces.stopped(doc), seen.computed)
+        timeline = timeline_ops.timeline(doc, deps=False)
+        count = timeline_core.active_count(timeline)
+        edit_rollback._marker_again(doc, timeline, (count - 3, timeline.before))
+        now = timeline_core.active_count(timeline_ops.timeline(doc, deps=False))
+        check("... the marker on its way back too", now == count - 3 and not seen.computed, (now, seen.computed))
+        check("... it still waits", in_pieces.stopped(doc) and set(late) <= set(in_pieces.waiting(doc)), "")
+        timeline_ops.roll_to_end(doc)
+        check("... until the marker is moved by hand", state(doc) == whole[1], differ(whole[1], state(doc)))
+        undo_all(doc, undo)
+        check("... Undo of it: the design as before", state(doc) == start, differ(state(doc), start))
+
+        # Stop, then the next change
+        check("Stop again", finish() is False and in_pieces.stopped(doc), "")
         doc.recompute()
         check("the next recompute builds the rest", state(doc) == whole[1], differ(whole[1], state(doc)))
         check("... and nothing waits", not in_pieces.stopped(doc) and not in_pieces.waiting(doc), in_pieces.waiting(doc))
