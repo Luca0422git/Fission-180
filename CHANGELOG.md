@@ -25,6 +25,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.
+- **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
   the surface it has until you edit it and press OK.
