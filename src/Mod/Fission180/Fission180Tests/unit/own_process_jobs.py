@@ -26,6 +26,10 @@ def sums(count, scale=1.0, progress=None):
     return {"x": x, "sum": float(x.sum()), "pid": os.getpid()}
 
 
+def threads(progress=None):
+    return os.environ.get("OPENBLAS_NUM_THREADS")
+
+
 def slow(seconds, progress=None):
     import numpy as np
 
