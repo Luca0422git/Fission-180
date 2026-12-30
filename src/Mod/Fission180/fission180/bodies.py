@@ -435,6 +435,9 @@ def baked(shape):
     return out
 
 
+AT_ORIGIN = "Fission180AtOrigin"  # hidden mark of a step whose part jumped when an older program made it
+
+
 def set_shape(obj, shape):
     """Give the step `obj` its shape (in its body's coordinates), where it is. While a step is computed FreeCAD puts
     the step's own Placement in the place of the one the shape carries, and a solid that a boolean hands back whole
@@ -442,10 +445,59 @@ def set_shape(obj, shape):
     inside the part. The part jumped to its origin (2026-12-30)."""
     place = obj.Placement
     if not (shape.Placement.isIdentity() and place.isIdentity()):
-        from . import timeline_ops
+        jumped = _with_place(shape, place)
+        if _jumped_before(obj, shape, jumped):
+            shape = jumped
+        else:
+            from . import timeline_ops
 
-        shape = timeline_ops.shape_at(shape, place)
+            shape = timeline_ops.shape_at(shape, place)
     obj.Shape = shape
+
+
+def shape_before(obj):
+    """A copy of the shape before the step `obj`, where it is, no Placement on it: what the step is made from."""
+    shape = obj.BaseFeature.Shape
+    if shape.Placement.isIdentity():
+        return shape.copy()
+    dropped = _with_place(shape, App.Placement())
+    return dropped if _jumped_before(obj, shape, dropped) else baked(shape)
+
+
+def _with_place(shape, place):
+    out = shape.copy()
+    out.Placement = place
+    return out
+
+
+def _jumped_before(obj, there, jumped):
+    """True for a step that an older program computed with its part jumped (`jumped`, not `there`). It stays so: what
+    was made on the part since, a hole or a sketch, stands where the part was seen, and would be left in the air."""
+    if AT_ORIGIN in obj.PropertiesList:
+        return True
+    try:
+        was = obj.Shape
+        if was.isNull() or not was.Solids or not _apart(was, jumped) < _apart(was, there):
+            return False
+        obj.addProperty("App::PropertyBool", AT_ORIGIN, "Fission180", "Made where an older program put it", 4 | 8)
+        log("%s: its part stays where an earlier version put it" % obj.Label)
+        return True
+    except Exception:
+        return False
+
+
+def _apart(one, other):
+    """How far two solids are from standing in the same place: their ends, middles and how they are turned (mm)."""
+    ends = []
+    for shape in (one, other):
+        box, solid = shape.BoundBox, shape.Solids[0]
+        turned = list(solid.MatrixOfInertia.A)[:11]
+        size = max(solid.Volume * max(box.DiagonalLength, 1e-9), 1e-9)
+        ends.append(
+            [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax, *solid.CenterOfMass]
+            + [value / size for value in turned]
+        )
+    return sum(abs(a - b) for a, b in zip(*ends))
 
 
 def global_shape(obj, copy=True):

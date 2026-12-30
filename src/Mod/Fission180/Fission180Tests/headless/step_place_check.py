@@ -11,6 +11,7 @@ starts with a Box, at its first Hem, Bend or rounded corner.
   inside   the tool of an Intersect lies all in the part: what is left is the tool, where it was drawn
   over     the part lies all in the tool: the part stays where it is (the part starts with a Box or a Cylinder
            that was put away from the origin, and turned)
+  older    a design that an older program saved with its part jumped, and more steps on it since: it stays as it is
   on       a step on such a Box is the step on the same Box at the origin, carried along (Draft is not among them:
            FreeCAD's own is wrong at its first computing there, cured by core patch 70)"""
 
@@ -378,8 +379,125 @@ def on():
         _say(told, off < 1e-4, "%.6f" % off)
 
 
+# -- designs of older programs -----------------------------------------------------------------
+def _as_before(make):
+    """`make` in a program that let the part jump."""
+    from fission180 import bodies
+
+    ask = bodies._jumped_before
+    bodies._jumped_before = lambda *_a: True
+    try:
+        return make()
+    finally:
+        bodies._jumped_before = ask
+
+
+def _go_on(body):
+    """A Fillet and a Hole on the part as it is seen."""
+    from fission180 import hole
+
+    _fillet(body, body.Tip, body.Tip.Shape, (0, 0, 0))
+    body.Document.recompute()
+    flat = [f for f in enumerate(body.Tip.Shape.Faces, 1) if f[1].Surface.TypeId == "Part::GeomPlane"]
+    number, face = max(flat, key=lambda one: one[1].Area)
+    options = {"diameter": 2.0, "extent": "distance", "depth": 3.0}
+    hole.make_single(body, body.Tip, "Face%d" % number, face.CenterOfMass, options)
+    body.Document.recompute()
+
+
+def _reopened(doc):
+    import os
+    import tempfile
+
+    path = os.path.join(tempfile.mkdtemp(), "older.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    return App.openDocument(path)
+
+
+def _all_again(doc):
+    for obj in doc.Objects:
+        obj.touch()
+    doc.recompute()
+
+
+def older():
+    from fission180 import bodies
+
+    inner = _primitive("box", 30, length=20, width=16, height=12, x=50, y=50)
+    cases = [
+        ("an Extrude round it", (30, 24, 14), AWAY, _extrude(-10, (0, 0), 100, 100.0)),
+        ("a Loft round it", (30, 24, 14), AWAY, _loft(-10, (0, 0), 100, 90)),
+        ("a Box inside it", (100, 100, 100), App.Placement(), inner),
+        ("a Hem", (40, 30, 12), AWAY, None),
+    ]
+    for what, size, place, make in cases:
+        doc, body, first = _part(size, place)
+        if make is None:
+            first.Height = _sheet(body)
+            doc.recompute()
+            thick = (40.0, 30.0, first.Height.Value)
+            plain = first.Shape.copy()
+            plain.Placement = App.Placement()
+            _as_before(lambda: (_hem(body, first, plain, thick), doc.recompute()))
+        else:
+            _as_before(lambda: (make(body), doc.recompute()))
+        step = body.Tip.Name
+        _as_before(lambda: _go_on(body))
+        tip = body.Tip.Name
+        held = _as_before(lambda: _off(doc.getObject(step).Shape, first.Shape)) if place is AWAY else 50.0
+        faces = len(body.Tip.Shape.Faces)
+        doc = _reopened(doc)
+        try:
+            was = doc.getObject(tip).Shape.copy()
+            _say("%s, in an older design: the part had jumped" % what, held > 10 and len(was.Faces) == faces)
+            for time in ("computed", "computed once more"):
+                _all_again(doc)
+                now, good = doc.getObject(tip).Shape, all(o.isValid() for o in doc.Objects)
+                off = _off(now, was)
+                ok = good and off < 1e-5 and len(now.Faces) == faces
+                _say("%s: %s, everything on it is as it was saved" % (what, time), ok, "%.6f" % off)
+            first = doc.getObject("First")
+            first.Length = first.Length.Value + 1.0
+            doc.recompute()
+            low = doc.getObject(step).Shape.BoundBox
+            _say("%s: an earlier step changed, and it stays there" % what, abs(low.XMin) < 5 and abs(low.ZMin) < 5)
+            _say("%s: which step it is, is noted" % what, bodies.AT_ORIGIN in doc.getObject(step).PropertiesList)
+            noted = [o.Name for o in doc.Objects if bodies.AT_ORIGIN in o.PropertiesList]
+            _say("%s: and no other" % what, noted == [step], noted)
+        finally:
+            App.closeDocument(doc.Name)
+
+
+def older_and_right():
+    """An Intersect of an older design that cut the part, and nothing jumped: its tool is made bigger now."""
+    from fission180 import bodies
+
+    doc, body, first = _part((30, 24, 14), AWAY)
+    whole = first.Shape.copy()
+    _as_before(lambda: (_extrude(-10, (0, 0), 55, 100.0)(body), doc.recompute()))
+    name, sketch = body.Tip.Name, next(o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject").Name
+    doc = _reopened(doc)
+    try:
+        step = doc.getObject(name)
+        cut = step.Shape.Volume
+        geometry = doc.getObject(sketch)
+        import Part
+
+        geometry.deleteAllGeometry()
+        p = [V(0, 0, 0), V(100, 0, 0), V(100, 100, 0), V(0, 100, 0)]
+        for i in range(4):
+            geometry.addGeometry(Part.LineSegment(p[i], p[(i + 1) % 4]), False)
+        doc.recompute()
+        ok = cut < whole.Volume - 1.0 and _off(step.Shape, whole) < 1e-5 and step.isValid()
+        _say("an older Intersect that was right, now round the whole part: it stays where it is", ok, cut)
+        _say("(nothing is noted on it)", bodies.AT_ORIGIN not in step.PropertiesList)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main(*only):
-    for case in (inside, over, over_an_extrude, on):
+    for case in (inside, over, over_an_extrude, on, older, older_and_right):
         if only and case.__name__ not in only:
             continue
         try:

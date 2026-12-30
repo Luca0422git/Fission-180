@@ -971,7 +971,7 @@ def build(obj):
     d, s = obj.DominantEdge, obj.SubmissiveEdge
     if not d or not d[1] or not s or not s[1]:
         raise sb.SheetMetalError("Pick the Dominant Edge and the Submissive Edge.")
-    shape = bodies.baked(base.Shape)  # (a sheet that starts with a Box away from the origin stays there)
+    shape = bodies.shape_before(obj)
     shape, d, s = _without_flange_reliefs(obj, body, shape, d, s, thickness)
     opts = rule_relief(options_of(obj), rule)
     size = opts.get("relief_size")

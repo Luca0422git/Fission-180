@@ -181,7 +181,7 @@ def build(obj):
         raise sb.SheetMetalError("There is no sheet before this step.")
     body = bodies.body_of(obj)
     thickness = sb.rule_values(body)[0]
-    shape = bodies.baked(base.Shape)  # (a sheet that starts with a Box away from the origin stays there)
+    shape = bodies.shape_before(obj)
     sets = sets_of(obj)
     kept = bodies.load_meta(obj, META).get("sets") or []
     if any(s.get("edges") for s in kept) and not any(s["edges"] for s in sets):

@@ -21,7 +21,8 @@ def _command():
 
 class EveryStep(unittest.TestCase):
     def test_no_step_drops_a_place(self):
-        """A step gives its result by bodies.set_shape (or to_local, baked), and takes the shape before it by baked."""
+        """A step gives its result by bodies.set_shape (or to_local, baked), and takes the shape before it by
+        bodies.shape_before (or baked)."""
         bare = re.compile(
             r"obj\.Shape = result\.Solids\[0\]"
             r"|base\.Shape\.copy\(\)\n\s+\w+\.Placement = App\.Placement\(\)"
@@ -47,7 +48,7 @@ class StepPlace(unittest.TestCase):
     def test_every_check_ran(self):
         done = re.search(r"step place done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 65, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 91, self.output[-2000:])
 
     def test_all_good(self):
         bad = re.findall(r"step place BAD .*", self.output)
