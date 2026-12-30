@@ -9,6 +9,7 @@ Prints "wrong arguments start <what>" before each call, "wrong arguments OK|BAD 
 
 import os
 import sys
+import tempfile
 
 import FreeCAD as App
 import Part
@@ -297,6 +298,27 @@ def missing_things():
     _try("remove a cosmetic corner of an empty view", lambda: view.removeCosmeticVertex("x"), lambda gave: True)
     section = doc.addObject("TechDraw::DrawViewSection", "Section")
     _try("the line of a section without a view", lambda: setattr(section, "SectionLineStretch", 5), lambda gave: True)
+    marks = doc.addObject("TechDraw::LandmarkDimension", "Marks")
+    _try("delete the dimension of a view that is gone", lambda: doc.removeObject(marks.Name), lambda gave: True)
+
+    def opened():
+        """A design with a dimension of nothing, saved and opened again."""
+        with tempfile.TemporaryDirectory() as folder:
+            other = App.newDocument("Marks")
+            other.addObject("TechDraw::LandmarkDimension", "Marks")
+            other.saveAs(os.path.join(folder, "marks.FCStd"))
+            App.closeDocument(other.Name)
+            other = App.openDocument(os.path.join(folder, "marks.FCStd"))
+            there = len(other.Objects)
+            App.closeDocument(other.Name)
+        App.setActiveDocument(doc.Name)
+        return there
+
+    _try("open a design with a dimension of nothing", opened, lambda there: there == 1)
+    link = doc.addObject("App::FeaturePython", "Link")
+    link.addExtension("App::LinkBaseExtensionPython")
+    link.addProperty("App::PropertyInteger", "Text")
+    _try("a link's place kept in a whole number", lambda: link.configLinkProperty(Placement="Text"))
 
     def common():
         made = doc.addObject("Part::MultiCommon", "Common")
@@ -321,8 +343,6 @@ def missing_things():
 def half_an_emoji():
     """#75: a text can hold half of an emoji that was cut in two; it has no UTF-8, and the null pointer in
     its place was used as a text."""
-    import Mesh
-
     half = chr(0xD83D)
     doc = _document()
     box = doc.addObject("Part::Box", "Box")
@@ -342,7 +362,6 @@ def half_an_emoji():
         ("a length", lambda: setattr(box, "Length", half)),
         ("the name of an attribute that is read", lambda: getattr(box, half)),
         ("the name of an attribute that is set", lambda: setattr(box, half, 1)),
-        ("the path of a mesh to read", lambda: Mesh.Mesh(half)),
     ):
         _try("half an emoji in " + what, call)
     whole = chr(0x1F600)

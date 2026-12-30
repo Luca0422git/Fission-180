@@ -85,6 +85,7 @@ static bool getProperty(PropTmpMap& props,
             str << "expect property '" << keyStr << "(" << valStr << ") to be derived from '"
                 << info.type.getName() << "', instead of '" << prop->getTypeId().getName() << "'";
             PyErr_SetString(PyExc_TypeError, str.str().c_str());
+            return false;  // FISSION180: it went on and used the property (core patch 74)
         }
     }
     props[keyStr] = std::make_pair(info.index, prop);

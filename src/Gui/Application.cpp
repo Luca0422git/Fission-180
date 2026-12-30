@@ -276,6 +276,9 @@ static PyObject* FreeCADGui_subgraphFromObject(PyObject* /*self*/, PyObject* arg
             if (!modes.empty()) {
                 vp->setDisplayMode(modes.front().c_str());
             }
+            if (!vp->getRoot()) {  // FISSION180: as for Mesh::Export, which is not drawn (core patch 74)
+                Py_RETURN_NONE;
+            }
             node = vp->getRoot()->copy();
             node->ref();
             std::string prefix = "So";
@@ -2088,7 +2091,11 @@ QStringList Application::workbenches() const
     // insert all items
     while (PyDict_Next(_pcWorkbenchDictionary, &pos, &key, &value)) {
         /* do something interesting with the values... */
-        const char* wbName = Base::textOf(key);  // FISSION180: core patch 75
+        const char* wbName = PyUnicode_AsUTF8(key);
+        if (!wbName) {  // FISSION180: half an emoji: no name to choose it by (core patch 75)
+            PyErr_Clear();
+            continue;
+        }
         // add only allowed workbenches
         bool ok = true;
         if (!extra.isEmpty() && ok) {

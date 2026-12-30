@@ -463,9 +463,12 @@ void Command::_invoke(int id, bool disablelog)
             // FISSION180: some seventy commands with a list of tools read their action here and take
             // tool number id out of it. Run by its name, from a script, the command search or a
             // shortcut, before it stood in any menu there was no action, and a wrong number was read
-            // from beyond the list: both ended the program (core-patches.md #74)
+            // from beyond the list: both ended the program (core-patches.md #74). A GroupCommand looks
+            // at the number itself, and may have more tools than actions: an action that stands in two
+            // groups belongs to the last one only
             initAction();
-            if (auto group = qobject_cast<Gui::ActionGroup*>(_pcAction)) {
+            auto group = qobject_cast<Gui::ActionGroup*>(_pcAction);
+            if (group && !dynamic_cast<GroupCommand*>(this)) {
                 const auto count = group->actions().size();
                 if (id < 0 || id >= (count > 0 ? count : 1)) {
                     Base::Console().warning("The command %s has no tool number %d\n", sName, id);
