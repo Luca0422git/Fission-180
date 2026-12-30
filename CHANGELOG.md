@@ -55,6 +55,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   says how to put it right.
 - **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
   other for this, so a sheet with several of them takes about a third longer; the next full version works them out side by side again.
+- **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
+  The first piece became the whole body again and lay over the others. A design saved in that state needs its tool picked once more.
 - **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
   materials, a simulation and what the AI is told.
 - **The halves of a split body** no longer change places when their component is moved and the design is computed again.
