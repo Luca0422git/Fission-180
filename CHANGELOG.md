@@ -24,7 +24,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
-- **When an AI app looks at a big design for the first time**, the window keeps responding and Stop works.
+- **When an AI app looks at a big design for the first time**, or changes an early step of it, the window keeps responding and Stop works at once.
+- **Draft:** the window no longer freezes while a steep draft of a round or flat wall is worked out, and Cancel stops it.
 
 ### Fixed
 
@@ -40,6 +41,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
 - **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
   edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
+- **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
+- **Deleting a body** no longer breaks a component made with Paste New that stands on a copied or derived body of another component. Where that has happened
+  in a saved design, delete the pasted component and use Paste New again.
+- **A safety copy written right after a change** has the jointed parts where they belong.
 - **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
 
 ## 0.1.0-beta.7.1
