@@ -917,9 +917,10 @@ def _list(name):
 
 def main():
     from Fission180Tests.headless import hard_parts, hard_parts_more
-    from fission180 import picks, undo_fast
+    from fission180 import doc_epoch, picks, undo_fast
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     undo_fast.install()  # (as in the window: an Undo that FreeCAD did right builds nothing again)
     quick = {**hard_parts.QUICK, **hard_parts_more.QUICK}
     count, since = Count(), time.time()

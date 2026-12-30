@@ -306,6 +306,13 @@ def marker_back_at_the_end():
     check("marker: at the end all joints work", off() == [False] * 4, off())
     timeline_ops.roll(doc, {}, before=made[2].Name)
     check("marker: before the third, two of them", off() == [False, False, True, True], off())
+    marked = [j.Label for j in made if "Touched" in j.State]
+    joints.moving_side(made[0])
+    asked = [j.Label for j in made if "Touched" in j.State]
+    check("marker: a question marks no joint", asked == marked == [], (marked, asked))
+    joints._solve_joints(doc)
+    left = [j.Label for j in made[2:] if "Touched" in j.State]
+    check("marker: ... nor the solver one it does not see", left == [], left)
     timeline_ops.roll(doc, {}, before=made[1].Name)
     check("marker: before the second, one", off() == [False, True, True, True], off())
     timeline_ops.roll_to_end(doc)
@@ -378,6 +385,71 @@ def menus_ask():
         joints.last_positions = was
 
 
+def held_by_rigid_joints():
+    """A hinge between two parts that rigid joints hold to each other as well cannot turn: that is known at once.
+    FreeCAD's solver was asked for ever smaller steps, each with all the joints of the design (2026-12-29: Animate
+    and the dialog of a second joint on a part stood still in a big design). Asked all the same, it says the same."""
+    from fission180 import joints, joints_reach, mechanism
+
+    asked = []
+    was, limit, known = joints._run_solver, joints.SOLVER_LINKS, joints_reach._stiff
+    joints._run_solver = lambda *args: asked.append(1) or was(*args)
+    try:
+        for name, quick in (("known", True), ("asked", False)):
+            doc, (base, arm, plate, _other) = boxes(4)
+            joints.ground(base)
+            joined(doc, "rigid", arm, base)
+            joined(doc, "rigid", plate, arm, "Face5", "Face2")
+            hinge = joints.create_as_built_joint(doc, "revolute", plate, base, *pick(plate, "Face5"))
+            doc.recompute()
+            stood = [App.Placement(p.Placement) for p in (arm, plate)]
+            check("stiff, %s: a loop, and every joint holds" % name, joints.in_loop(hinge) and not joints.broken_joints(doc))
+            joints_reach._stiff = known if quick else lambda _joint: False
+            touched = [o.Name for o in doc.Objects if "Touched" in o.State]
+            check("stiff, %s" % name, known(hinge) and mechanism.stiff(hinge) and not touched, touched)
+            del asked[:]
+            path = joints_reach.LoopPath(hinge)
+            got = [path.go(angle=a)[0] for a in (40.0, -40.0, 90.0)] + [joints.drive(hinge, angle=30.0)[0]]
+            here = [App.Placement(p.Placement) for p in (arm, plate)]
+            # (asked, the solver leaves the parts crooked by what it takes for exact: 0.04 degrees, 0.003 mm)
+            most = (1e-9, 1e-9) if quick else (0.05, 0.01)
+            still = all((a.Base - b.Base).Length < most[1] for a, b in zip(stood, here))
+            check("stiff, %s: it stays where it is" % name, max(map(abs, got)) < most[0] and still, (got, here))
+            check("stiff, %s: %s" % (name, "FreeCAD's solver is not asked" if quick else "it was"), bool(asked) != quick, len(asked))
+            # with one of the rigid joints off, it turns again
+            joints.joints(doc)[0].Suppressed = True
+            got = joints.drive(hinge, angle=30.0)[0]
+            check("stiff, %s: one rigid joint off, it turns" % name, abs(got - 30.0) < most[0] + 1e-3, got)
+            App.closeDocument(doc.Name)
+        # two rigid joints that want the part in two places, in a design with many joints
+        for name, many in (("ours", 0), ("FreeCAD's", 100)):
+            joints.SOLVER_LINKS = many
+            doc, (base, arm) = boxes(2)
+            joints.ground(base)
+            for kind in ("rigid", "revolute"):
+                doc, (base, arm) = boxes(2)
+                joints.ground(base)
+                first = joined(doc, kind, arm, base)
+                second = joined(doc, "rigid", arm, base, "Face5", "Face2")
+                doc.recompute()
+                stood = App.Placement(arm.Placement)
+                for held in (None, first):
+                    del asked[:]
+                    code = joints.solve(doc, hold=held, quiet=True)
+                    what = "two places (%s%s), %s solver" % (kind, ", held" if held else "", name)
+                    check(what + ": no", code == -2 and arm.Placement.isSame(stood, 1e-9), (code, arm.Placement))
+                    check(what + ": asked or not", bool(asked) == bool(many), len(asked))
+                left = [j.Label for j in joints.broken_joints(doc)]
+                check("two places (%s), %s solver: one does not hold" % (kind, name), left == [second.Label], left)
+                arm.Placement.Base.x += 3  # (an old design, where the solver left it between the two)
+                here = App.Placement(arm.Placement)
+                code = joints.solve(doc, quiet=True)
+                check("between two places (%s), %s solver: no" % (kind, name), code == -2 and arm.Placement.isSame(here, 1e-9), (code, arm.Placement))
+                App.closeDocument(doc.Name)
+    finally:
+        joints._run_solver, joints.SOLVER_LINKS, joints_reach._stiff = was, limit, known
+
+
 def ties_kept():
     """Which joints work and what hangs on what (joints._TIED): worked out once while only places change (a drag,
     an animation), and after each other change what a fresh look says."""
@@ -392,7 +464,7 @@ def ties_kept():
         bars[-1].addObject(bar_)
     doc.recompute()
     looked = []
-    was = {name: getattr(joints, name) for name in ("_active_links", "_connected", "_downstream", "_graph_now", "is_part")}
+    was = {name: getattr(joints, name) for name in ("_active_links", "_held_now", "_downstream", "_graph_now", "is_part")}
     for name, fn in was.items():
         setattr(joints, name, lambda *args, _n=name, _f=fn: looked.append(_n) or _f(*args))
 
@@ -473,6 +545,7 @@ CASES = (
     no_view_yet,
     marker_back_at_the_end,
     menus_ask,
+    held_by_rigid_joints,
     ties_kept,
     rocker_past_its_reach,
     there_and_back_one_way,
@@ -486,6 +559,9 @@ CASES = (
 
 
 def main(only=None):
+    from fission180 import joints
+
+    joints.own_solver_off()  # (as in Fission itself; a fresh profile has it on)
     for case in CASES:
         if only and case.__name__ not in only:
             continue

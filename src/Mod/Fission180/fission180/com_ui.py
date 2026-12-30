@@ -7,10 +7,12 @@ seen through the part) and its X / Y / Z are shown in the dialog. OK keeps it in
 browser's Analysis folder (eye to show / hide); it follows the model when it changes. Select
 it in the browser and run Center of Mass again to change it. Cancel / Esc leave nothing.
 """
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import analysis, bodypick, commands, hole_common, log, measure, preview, warn
+from . import analysis, bodypick, busy, commands, hole_common, log, measure, preview, turns, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 
@@ -25,6 +27,19 @@ def _units(doc):
 
 
 _FOLLOW = {"observer": None, "docs": set(), "armed": False}
+# (seconds of this thread, so that a machine busy with something else does not cut small designs in pieces)
+FIRST_S = 0.2  # bodies are measured so long at once when they are asked for (most designs are done then)
+PIECE_S = 0.04  # ... and so long in each turn after that, the window lives in between
+
+
+def _read_on(steps, seconds=None):
+    """Goes on with analysis.measure_ahead for about so long (None: to the end): how many bodies are done, or None
+    when all are."""
+    until = None if seconds is None else time.thread_time() + seconds
+    for done in steps:
+        if until is not None and time.thread_time() > until:
+            return done
+    return None
 
 
 def _follow_now():
@@ -39,9 +54,25 @@ def _follow_now():
             if doc.Recomputing:
                 _follow_later(doc)
                 continue
-            analysis.follow(doc)
+            _follow_on(name, _changed_bodies(doc), FIRST_S)
         except Exception as exc:
             warn("Center of Mass: %s" % exc)
+
+
+def _changed_bodies(doc):
+    """What the "all visible bodies" analyses of `doc` still have to measure, in short pieces."""
+    for obj in analysis.of_kind(doc, analysis.COM_KIND):
+        if analysis.all_bodies(obj):
+            yield from analysis.measure_ahead(analysis.visible_bodies(doc), obj)
+
+
+def _follow_on(name, steps, seconds=PIECE_S):
+    if App.getDocument(name).Recomputing:
+        _follow_later(App.getDocument(name))
+    elif _read_on(steps, seconds) is None:
+        analysis.follow(App.getDocument(name))
+    else:
+        turns.soon(lambda: _follow_on(name, steps), key=("center of mass", name), doc=name)
 
 
 def _follow_later(doc):
@@ -236,6 +267,7 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
         CenterOfMassPanel.last = self
         self.target = target
         self.editing = target is not None
+        self._ahead = None  # what is still to be measured: analysis.measure_ahead
         self.unit = _units(doc)
         if target is not None:
             self.picked = [o for o in target.Bodies if o is not None]
@@ -283,11 +315,35 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
     def _preview(self):
         self._apply_now()
 
-    def _apply_now(self):
+    def _apply_now(self, whole=False):
+        """`whole`: with everything measured on return, else a big design's bodies follow while the window lives."""
         if self._closed:
             return
         try:
             self.box.set_text(self.picked_text("All visible bodies"))
+            targets = self.picked or analysis.visible_bodies(self.doc)
+            made = self.target if hole_common.alive(self.target) else None
+            self._ahead, self._count = analysis.measure_ahead(targets, made), len(targets)
+            self._measure_on(None if whole else FIRST_S)
+        except Exception as exc:
+            warn("Center of Mass: %s" % exc)
+            self.say("⚠ %s" % exc)
+
+    def _measure_on(self, seconds=PIECE_S):
+        if self._closed or self._ahead is None:
+            return
+        done = _read_on(self._ahead, seconds)
+        if done is None:
+            self._ahead = None
+            self._show()
+            return
+        for label in self.coords.values():
+            label.setText("")  # (what stood there was measured for something else)
+        self.hint("Measuring: %d of %d bodies." % (done, self._count))
+        turns.soon(self._measure_on, key=("center of mass", id(self)), shows=True, doc=self.doc.Name)
+
+    def _show(self):
+        try:
             if self.target is None or not hole_common.alive(self.target):
                 self.target = analysis.make_com(self.doc, self.picked)
                 make_view(self.target)
@@ -316,7 +372,8 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
             return True
         try:
             self._timer.stop()
-            self._apply_now()
+            with busy.doing("Measuring"):
+                self._apply_now(whole=True)
             problem = (
                 (analysis.problem(self.target) or preview.failure(self.target))
                 if self.target is not None

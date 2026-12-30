@@ -898,6 +898,18 @@ def check_for_updates():
         warn("update: %s" % exc)
 
 
+def add_help_entry(help_menu):
+    """Check for Updates... in FreeCAD's Help menu as the application menu shows it. It is there while our own workbench is
+    the active one only (workbench.build): in a sketch, for one, it was missing."""
+    try:
+        if not any("Fission180_CheckForUpdates" in (a.objectName(), a.data()) for a in help_menu.actions()):
+            entry = help_menu.addAction(CheckForUpdatesCommand().GetResources()["MenuText"])
+            entry.setObjectName("Fission180_CheckForUpdates")
+            entry.triggered.connect(lambda *_: check_for_updates())
+    except Exception as exc:
+        warn("update: Help menu: %s" % exc)
+
+
 class CheckForUpdatesCommand:
     def GetResources(self):
         return {

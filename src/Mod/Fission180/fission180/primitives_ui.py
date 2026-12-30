@@ -903,6 +903,8 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
+        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
+        self._to_propose = False  # the operation, for the change that waits
         self.state = "plane"
         self.points = []
         self.handles = {}
@@ -1712,11 +1714,15 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         the body the shape is pushed into), else the plane's or face's body."""
         return primitives.work_body(self._home_body(), self.options, self.doc)
 
+    def _tested(self):
+        """_tool(), once for each change."""
+        return self._solid.of(self.ref, self.options, self._tool)
+
     def _into(self):
         """(the operation the rule proposes, [bodies the step goes into, most first],
         [bodies of the active component it touches]) for the step as the dialog shows it
         (extrude_bodies.auto_into); None when it cannot be told yet. Subclasses."""
-        tool = self._tool()
+        tool = self._tested()
         if tool is None:
             return None
         return extrude_bodies.auto_into(self.doc, tool, self.target)
@@ -1755,8 +1761,9 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self._collect()
         self._hold_collected()
         self.options["operation"] = self.operation.currentData()
-        self._auto_operation()
-        self.dirty = True
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
+        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
+        self._to_propose = self.dirty = True
         if new_geometry:
             self._geometry_changed = True
         self.schedule()
@@ -1782,6 +1789,15 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
             self.message.setText("⚠ %s" % exc)
 
     def _apply(self):
+        """The change worked in: the operation proposed for it (once: a value held at the largest that works
+        keeps it), then the step."""
+        with self._solid:
+            if self._to_propose:
+                self._to_propose = False
+                self._auto_operation()
+            self._apply_now()
+
+    def _apply_now(self):
         """Build the step; a value just dragged or typed past what fits is held at the
         largest that works and built again (value_limits). One value is held per refusal;
         while the build of it is refused too (two sizes typed past what fits before the
@@ -1841,7 +1857,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         options["bodies"] for that build only."""
         operation = self.options["operation"]
         built, refusal, self.hidden_note = bodies_row_ui.hidden_work_body(
-            self, self._work_body(), operation, self._tool
+            self, self._work_body(), operation, self._tested
         )
         if refusal:
             raise PrimitiveError(refusal)
@@ -1860,7 +1876,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         """Which bodies the shape is in, as it is now (the row follows every drag)."""
         if self.options.get("operation") not in primitive_bodies.OPERATIONS:
             return
-        self.bodies_row.update(self._tool, self.target)
+        self.bodies_row.update(self._tested, self.target)
 
     def _start_bodies_row(self):
         """Editing: the row starts from the bodies the step was saved with, as Revolve's

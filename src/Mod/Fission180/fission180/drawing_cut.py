@@ -28,7 +28,7 @@ import math
 
 import FreeCAD as App
 
-from . import drawing, drawing_bent
+from . import drawing, drawing_added, drawing_bent
 from . import drawing_core as core
 from . import drawing_depth as depth
 from . import log, shape_id
@@ -544,7 +544,7 @@ def hatch_tags(view):
         lines = json.loads(drawing._get(view, KEY, "") or "[]")
     except ValueError:
         return set()
-    tags = list(drawing._get(view, TAGS, []) or [])
+    tags = drawing_added.names_now(view, drawing._get(view, TAGS, []))
     return {t for t, line in zip(tags, lines) if abs(line[4] - core_weight()) < 1e-6}
 
 

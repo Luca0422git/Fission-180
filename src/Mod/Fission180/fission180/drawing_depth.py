@@ -41,7 +41,7 @@ import math
 
 import FreeCAD as App
 
-from . import drawing
+from . import drawing, drawing_added
 from . import kept_shape, log, seam_edges, shape_box, shape_print, shape_read, warn
 
 V = App.Vector
@@ -516,14 +516,7 @@ def section_lines(section):
 
 def take_off(view, tags):
     """Remove added lines of a view. True when there were any (draw_again then)."""
-    gone = False
-    for tag in tags:
-        try:
-            view.removeCosmeticEdge(tag)
-            gone = True
-        except Exception:
-            pass
-    return gone
+    return drawing_added.erase(view, tags)
 
 
 def draw_again(view, gone):
