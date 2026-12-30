@@ -403,6 +403,14 @@ void DrawViewPart::onHlrFinished()
                               getNameInDocument(), Label.getValue());
     }
 
+    // FISSION180: core-patches.md #84
+    for (const Base::Vector3d& middle : geometryObject->partsLeftOut()) {
+        Base::Console().warning(
+            "[Fission 180] %s is drawn without one part, because its outline is not found from this direction. "
+            "On the page the part is %.0f mm to the right of the middle of the view and %.0f mm above it.\n",
+            Label.getValue(), middle.x, middle.y);
+    }
+
     //the last hlr related task is to make a bbox of the results
     bbox = geometryObject->calcBoundingBox();
 

@@ -167,6 +167,8 @@ SET(Geometry_SRCS
     Geometry.h
     GeometryObject.cpp
     GeometryObject.h
+    HiddenLines.cpp
+    HiddenLines.h
     ShapeUtils.cpp
     ShapeUtils.h
     CenterLine.cpp

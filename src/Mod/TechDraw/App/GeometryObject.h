@@ -98,6 +98,9 @@ public:
     void setFocus(double f) { m_focus = f; }
     double getFocus() { return m_focus; }
     void setScrubCount(int count) { m_scrubCount = count; }
+    // FISSION180: the middle, on the page and from the middle of the view, of each part that is not drawn because its
+    // outline was not found (core-patches.md #84)
+    const std::vector<Base::Vector3d>& partsLeftOut() const { return m_leftOut; }
 
 
     void pruneVertexGeom(Base::Vector3d center, double radius);
@@ -165,6 +168,7 @@ protected:
     double m_focus;
     bool m_usePolygonHLR;
     int m_scrubCount;
+    std::vector<Base::Vector3d> m_leftOut;
 };
 
 using GeometryObjectPtr = std::shared_ptr<GeometryObject>;

@@ -100,6 +100,7 @@
 #include <Mod/Part/App/PartPyCXX.h>
 #include <Mod/Part/App/DatumFeature.h>
 #include <Mod/Part/App/GeometryMigrationExtension.h>
+#include <Mod/Part/App/HlrUpdate.h>
 #include <Mod/Part/App/TopoShapeOpCode.h>
 #include <Mod/Part/App/WireJoiner.h>
 
@@ -9085,7 +9086,7 @@ std::vector<TopoDS_Shape> projectShape(const TopoDS_Shape& inShape, const gp_Ax3
         HLRAlgo_Projector projector(aTrsf, false, 1);
 
         brep_hlr->Projector(projector);
-        brep_hlr->Update();
+        Part::updateHlr(*brep_hlr);  // FISSION180: core-patches.md #84
         brep_hlr->Hide();
     }
     catch (const Standard_Failure& e) {

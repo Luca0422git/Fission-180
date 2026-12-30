@@ -38,6 +38,7 @@
 
 #include "HLRBRep/HLRBRep_AlgoPy.h"
 #include "HLRBRep/HLRBRep_AlgoPy.cpp"
+#include "HlrUpdate.h"
 #include "TopoShapePy.h"
 #include "Tools.h"
 
@@ -292,7 +293,7 @@ PyObject* HLRBRep_AlgoPy::update(PyObject* args)
         return nullptr;
     }
 
-    getHLRBRep_AlgoPtr()->Update();
+    updateHlr(*getHLRBRep_AlgoPtr());  // FISSION180: core-patches.md #84
     Py_Return;
 }
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79 and #81), in real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
+#67 to #71, #77 to #79, #81 to #84), in real FreeCAD without a window
+(Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
 ... stock program": two of them would end or freeze it. Which program this is, is asked without any
@@ -2084,6 +2085,136 @@ def round_walls_of_a_turned_part():
             _print(same, "turned drafts: the same draft twice is the same shape")
 
 
+# -- 84 ------------------------------------------------------------------------------------------
+def _page(name):
+    doc = App.newDocument(name)
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    page.Template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    page.Template.Template = App.getResourceDir() + "Mod/TechDraw/Templates/Default_Template_A4_Landscape.svg"
+    return doc, page
+
+
+def _view(page, source, direction):
+    view = page.Document.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [source]
+    view.Direction = direction
+    view.XDirection = V(-direction.y, direction.x, 0) if direction.x or direction.y else V(1, 0, 0)
+    view.ScaleType, view.Scale = "Custom", 1.0
+    return view
+
+
+def one_part_does_not_empty_a_view():
+    """#84: when OpenCASCADE did not find the outline of one part (here a ring), all others were gone with it: no line
+    at all, and no word about it."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "a part without an outline: not tried, not in this program (%d)" % number)
+        return
+    import TechDraw
+
+    ring = Part.makeTorus(5, 1.1, V(8, 7, 12), V(2, 1, 3))
+    ring.translate(V(40, 18, 3))
+    front = V(0, -1, 0)
+    lines = Part.makeCompound([part for part in TechDraw.projectEx(ring, front) if not part.isNull()])
+    _print(len(lines.Edges) > 0, "a part without an outline: a ring from the front has %d lines" % len(lines.Edges))
+    if lines.Edges:
+        seen, real = lines.optimalBoundingBox(False), ring.optimalBoundingBox(False)
+        sizes = (sorted((seen.XLength, seen.YLength)), sorted((real.XLength, real.ZLength)))
+        right = all(near(a, b, 1e-4) for a, b in zip(*sizes))
+        _print(right, "a part without an outline: %.4f x %.4f, the ring is %.4f x %.4f" % (*sizes[0], *sizes[1]))
+    else:
+        _print(False, "a part without an outline: no size to compare")
+    doc, page = _page("CoreRing")
+    several = doc.addObject("Part::Feature", "Several")
+    several.Shape = Part.makeCompound([Part.makeBox(9, 9, 9), ring])
+    view = _view(page, several, front)
+    doc.recompute()
+    count = len(view.getVisibleEdges())
+    _print(count > 4, "a part without an outline: a view of a box and the ring has %d lines" % count)
+    App.closeDocument(doc.Name)
+
+
+def views_at_the_same_time():
+    """#84: OpenCASCADE keeps the face whose outline it looks for in variables of the whole program. With several
+    views at the same time some had lines missing, without a word, and some had none at all."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "views at the same time: not tried, not in this program (%d)" % number)
+        return
+    asked = getattr(Part.HLRBRep, "SideBySide", False)
+    _print(asked is True, "views at the same time: a script can ask whether they may be: %s" % asked)
+    import threading
+    import time
+
+    from PySide6 import QtCore, QtWidgets
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"  # (the AppImage's start script says xcb)
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["check"])
+    _checks["app"] = app  # (with it views are computed on threads; it must live until the end)
+    doc, page = _page("CoreViews")
+    wavy, count, step = [], 36, 11.0 / 35
+    for number in range(4):
+        rows = [
+            [V(x * step, y * step, math.sin(0.5 * x * step + number) * math.cos(0.4 * y * step)) for y in range(count)]
+            for x in range(count)
+        ]
+        surface = Part.BSplineSurface()
+        surface.interpolate(rows)
+        size = 10.0**number  # (each with other parameters: one is far outside of another's)
+        surface.scaleKnotsToBounds(0, size, 0, size)
+        plate = surface.toShape().extrude(V(0, 0, -3))
+        plate.translate(V(13 * (number % 2), 13 * (number // 2), number))
+        wavy.append(plate)
+    plates = doc.addObject("Part::Feature", "Plates")
+    plates.Shape = Part.makeCompound(wavy)
+    pool = QtCore.QThreadPool.globalInstance()
+
+    class Held(QtCore.QRunnable):
+        """Keeps a thread busy, so that the views wait for each other and start in the same moment."""
+
+        go = threading.Event()
+
+        def run(self):
+            self.go.wait(300)
+
+    def lines(number):
+        """How many lines each of so many views has that are computed at the same time."""
+        views = [_view(page, plates, V(1, 0, 0)) for _again in range(number)]
+        for view in views:
+            view.HardHidden = True
+        Held.go.clear()
+        for _again in range(4):
+            pool.start(Held())
+        try:
+            doc.recompute()
+        finally:
+            Held.go.set()
+        for _again in range(3):  # (the held ones and the lines, then the faces between the lines)
+            while pool.activeThreadCount():
+                time.sleep(0.01)
+            app.processEvents()
+        found = [(len(view.getVisibleEdges()), len(view.getHiddenEdges())) for view in views]
+        for view in views:
+            doc.removeObject(view.Name)
+        return found
+
+    threads = pool.maxThreadCount()
+    pool.setMaxThreadCount(4)  # (also on a computer with fewer: they take turns)
+    try:
+        alone = lines(1)
+        together = [lines(4) for _round in range(4)]
+    finally:
+        pool.setMaxThreadCount(threads)
+    _print(min(alone[0]) > 40, "views at the same time: one alone has %s lines" % alone)
+    _print(together == [alone * 4] * 4, "views at the same time: the same lines: %s" % together)
+    App.closeDocument(doc.Name)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -2119,6 +2250,8 @@ CASES = (
     walls_that_end_at_a_seam,
     walls_with_more_knots_one_way,
     curved_walls_say_how_far_off,
+    one_part_does_not_empty_a_view,
+    views_at_the_same_time,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
