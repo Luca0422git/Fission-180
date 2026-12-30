@@ -157,6 +157,136 @@ def group_looked_at():
     check("group: switched off: its locks as well", all(off), (before, after))
 
 
+class _Computed:
+    """Names of what is computed in the block, in order."""
+
+    def __enter__(self):
+        self.names = []
+        App.addDocumentObserver(self)
+        return self
+
+    def __exit__(self, *_exc):
+        App.removeDocumentObserver(self)
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+
+def joints_computed_in_their_turn():
+    """A body whose faces are numbered anew (a corner cut off, or a whole side) under two joints: FreeCAD renames the
+    faces in the joints while it computes the body, and each joint was computed then, and once more in its turn."""
+    from fission180 import components, joints
+
+    doc = App.newDocument("AssemblyHunt")
+    doc.UndoMode = 1
+    parts, bodies = [], []
+    for name in ("Plate", "Arm", "Knob"):
+        parts.append(components.new_component(doc, name))
+        bodies.append(components.new_body_in(doc, parts[-1], name + "Body"))
+        box = bodies[-1].newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length, box.Width, box.Height = 30, 20, 5
+        parts[-1].Placement.Base = App.Vector(0, 0, 10 * len(parts))
+        doc.recompute()
+    corner = bodies[0].newObject("PartDesign::SubtractiveBox", "Corner")
+    corner.Length, corner.Width, corner.Height = 5, 5, 20
+    doc.recompute()
+    joints.ground(parts[0])
+
+    def far_side():
+        """The plate's face at its far end, by the name it has now."""
+        faces = bodies[0].Shape.Faces
+        return "Face%d" % next(i for i, f in enumerate(faces, 1) if abs(f.CenterOfMass.x - 30) < 1e-6)
+
+    made = []
+    for part, body in zip(parts[1:], bodies[1:]):
+        sides = [joints.Pick(part, body, "Face6"), joints.Pick(parts[0], bodies[0], far_side())]
+        picks = [x for side in sides for x in (side, joints.snap_candidates(side)[0])]
+        made.append(joints.create_joint(doc, "revolute", *picks))
+    doc.recompute()
+
+    def named():
+        return [joints.element_name(j.Reference2[1][0]) for j in made]
+
+    def places():
+        return [(at.Base, at.Rotation.Q) for j in made for at in (j.Placement1, j.Placement2)]
+
+    def once(what, compute):
+        """The change is computed: each joint has the face's new name, was computed once, and as it is now."""
+        before = named()
+        with _Computed() as computed:
+            compute()
+        times = [computed.names.count(j.Name) for j in made]
+        check("joints: %s: the face has another name in them" % what, named() != before, before)
+        check("joints: %s: each is computed once" % what, times == [1, 1], times)
+        now = places()
+        for joint in made:
+            joint.recompute()
+            joint.purgeTouched()
+        check("joints: %s: computed again, they are the same" % what, places() == now, (now, places()))
+
+    corner.Length = 30
+    once("a side cut off", doc.recompute)
+    corner.Length = 5
+    once("a corner cut off", doc.recompute)
+    at = made[0].Placement2.Base
+    check("joints: they stand on the far side", named() == [far_side()] * 2 and abs(at.x - 30) < 1e-6, (named(), at))
+    corner.Length = 30
+    once("only the plate computed", lambda: doc.recompute([bodies[0]]))
+
+
+def cancel_gives_the_whole_reference():
+    """A dialog puts the marker at its step and Cancel takes that back: a joint on the body holds what it held before,
+    the longer name included by which FreeCAD finds the element when the body changes."""
+    from fission180 import components, joints, preview, still_saved, taskui
+
+    doc = App.newDocument("AssemblyHunt")
+    doc.UndoMode = 1
+    parts, bodies = [], []
+    for name in ("Plate", "Arm"):
+        parts.append(components.new_component(doc, name))
+        bodies.append(components.new_body_in(doc, parts[-1], name + "Body"))
+        box = bodies[-1].newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length, box.Width, box.Height = 30, 20, 5
+        doc.recompute()
+    first = bodies[0].Tip
+    corner = bodies[0].newObject("PartDesign::SubtractiveBox", "Corner")
+    corner.Length, corner.Width, corner.Height = 5, 5, 20
+    corner.Placement.Base = App.Vector(27, 17, 0)  # (far from the corner the joint names, Vertex1 with it and without)
+    doc.recompute()
+    joints.ground(parts[0])
+    side = joints.Pick(parts[0], bodies[0], "Face6")
+    arm = joints.Pick(parts[1], bodies[1], "Face6")
+    picks = [x for one in (arm, side) for x in (one, joints.snap_candidates(one)[0])]
+    joint = joints.create_joint(doc, "rigid", *picks)
+    doc.recompute()
+    built = joints.create_as_built_joint(doc, "rigid", parts[1], parts[0])
+    doc.recompute()
+    both = (joint, built)
+
+    def held():
+        return [still_saved.content(j, prop) for j in both for prop in ("Reference1", "Reference2")]
+
+    def finds():
+        """Each reference's longer name is one of the body's."""
+        return [
+            obj.getSubObject(subs[0]) is not None and all("?" not in sub for sub in subs)
+            for obj, subs in (getattr(j, prop) for j in both for prop in ("Reference1", "Reference2"))
+        ]
+
+    before, tip = held(), bodies[0].Tip
+    for end in (preview.end_transaction, taskui._end_transaction):  # (the two that end the step of a dialog)
+        doc.openTransaction("Edit")
+        bodies[0].Tip = first
+        bodies[0].recompute()
+        check("cancel: the joints name their elements by the body at the marker", held() != before, before)
+        end(doc, abort=True)
+        check("cancel: the body has its last step again", bodies[0].Tip is tip)
+        check("cancel: each joint holds what it held before", held() == before, (end.__module__, before, held()))
+    corner.Length = 6
+    doc.recompute()
+    check("cancel: and finds its elements when the body changes", all(finds()), [j.Reference2 for j in both])
+
+
 def listed_twice():
     from fission180 import joints
 
@@ -898,6 +1028,8 @@ CASES = (
     loose_solids_land_right,
     group_first_member_deleted,
     group_looked_at,
+    joints_computed_in_their_turn,
+    cancel_gives_the_whole_reference,
     listed_twice,
     linked_part_deleted,
     study_forgets_deleted_joint,

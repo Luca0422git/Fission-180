@@ -2164,6 +2164,41 @@ class _only_active:
 
 
 _RENAMED = []  # (references_wait)
+_IN_TURN = {}  # {design's name: the joints whose references got other names while FreeCAD computes it (computed_late)}
+
+
+def computed_late(doc):
+    """A design was computed. When a body gets another shape, FreeCAD gives the faces picked on it their new names, in
+    the joints too: each joint was computed at that moment, and again in its turn (every joint of the body twice, in each
+    preview). Now it waits for its turn, and what had none (only a part of the design was computed, or something the
+    joint stands on failed) is computed here."""
+    for name in sorted(_IN_TURN.pop(doc.Name, ())):
+        joint = doc.getObject(name)
+        if joint is not None and "Touched" in joint.State:
+            joint.recompute()
+
+
+_WRITTEN = {}  # {design's name: {(joint, reference) written in the undo step that is open}}
+
+
+def before_taken_back(doc):
+    """The open undo step is about to be taken back (Cancel). Beside the element's name a reference holds a longer name
+    of it, by which FreeCAD finds it when the body changes. FreeCAD puts a reference back only when the short one is
+    another now: the long one of a joint stayed as it was with the marker at an earlier step, and the next change of the
+    body did not find it (each such joint was repaired and computed three times in every later preview, and the design
+    was not as it was). With one of its two elements less it is put back whole."""
+    written = _WRITTEN.pop(doc.Name, None)
+    if not written or not doc.HasPendingTransaction:  # (what is written outside an undo step stays)
+        return
+    try:
+        with references_wait():
+            for name, prop in sorted(written):
+                joint = doc.getObject(name)
+                ref = getattr(joint, prop, None) if joint is not None else None
+                if ref and ref[0] is not None and len(ref[1]) > 1:
+                    setattr(joint, prop, [ref[0], list(ref[1])[:1]])
+    except Exception as exc:
+        warn("the joints' references as they were: %s" % exc)
 
 
 @contextlib.contextmanager
@@ -2212,10 +2247,15 @@ class JointProxy(_JointBase):
             # wrong and stayed so: after Undo and Redo the pin no longer slid in its slot
             return
         if prop in ("Reference1", "Reference2"):
+            if joint.Document.HasPendingTransaction:
+                _WRITTEN.setdefault(joint.Document.Name, set()).add((joint.Name, prop))
             if (joint.Document.Name, joint.Name) in _GOING:
                 return
             if _RENAMED:
                 _RENAMED[-1].add(joint.Name)
+                return
+            if joint.Document.Recomputing and _DELETE_WATCH["observer"] is not None:
+                _IN_TURN.setdefault(joint.Document.Name, set()).add(joint.Name)
                 return
             try:
                 joint.recompute()
@@ -6246,8 +6286,19 @@ class _DeleteWatch:
         self.closing.discard(doc.Name)
         forget_marker(doc)
 
+    def slotRecomputedDocument(self, doc):
+        try:
+            computed_late(doc)
+        except Exception as exc:
+            warn("joints: %s" % exc)
+
+    def slotOpenTransaction(self, doc, _name):
+        _WRITTEN.pop(doc.Name, None)
+
     def slotDeletedDocument(self, doc):
         self.closing.add(doc.Name)
+        _IN_TURN.pop(doc.Name, None)
+        _WRITTEN.pop(doc.Name, None)
         forget_marker(doc)
         _GOING.difference_update([going for going in _GOING if going[0] == doc.Name])
 

@@ -136,10 +136,11 @@ def code_part(ctx, args):
     text, read = _program(args, now["code"])
     given = dict(args.get("values") or {})
 
-    # a first run tells which values there are; a second one has the values given
+    # a first run tells which values there are, and ends once it has met those given; a second one has them. (It went to
+    # its end, so a program of 10 s took 20 with one value given.)
     options = _options(ctx, args, step, now)
     seen = code_step.view(doc, step, options, components.active_component(doc))
-    result = code_run.run(text, now["values"], design=seen)
+    result = code_run.run(text, now["values"], design=seen, learn=given)
     values = dict(now["values"])
     formulas = dict(now["formulas"])
     if given:

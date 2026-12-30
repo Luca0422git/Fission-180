@@ -14,7 +14,9 @@ Part that is being edited.
   F  that Join, an older step now, opened with the design active: another number, Cut and Join again, everything
      computed anew: it stays in Block
   G  a face of Stand extruded until it touches Block: joined to Stand, not a word of Block, which only stands there
-  H  the other way round: Part active, a face of Stand picked: it belongs to the design itself"""
+  H  the other way round: Part active, a face of Stand picked: it belongs to the design itself
+  A again, shorter, with the other tools that follow the same rule: Box, Sphere, Torus and Gear on Block's top; Sweep, Loft
+     and Pipe of sketches kept in Block; Code, whose part runs into Block and picks nothing of it"""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -77,7 +79,7 @@ def side(name, at):
     return next("Face%d" % i for i, f in enumerate(shape.Faces, 1) if f.CenterOfMass.distanceToPoint(V(*at)) < 1e-6)
 
 
-def opened(command, name, at, axis=None):
+def opened(command, name, at, axis=None, points=((20.0, 20.0), (26.0, 20.0))):  # (the middle of the top, a circle there)
     def step():
         Gui.Selection.clearSelection()
         s["bodies"] = [o.Name for o in doc().Objects if o.TypeId == "PartDesign::Body"]
@@ -88,12 +90,57 @@ def opened(command, name, at, axis=None):
             Gui.Selection.addSelection(doc().Name, s[name], "Edge%d" % edge)
         Gui.runCommand("Fission180_" + command)
         p = panel()
-        if h.check("%s: the dialog is open" % command, p is not None) and command in ("Cylinder", "Coil"):
-            for point in ((20.0, 20.0), (26.0, 20.0)):  # (the middle of the top, a circle there)
+        if h.check("%s: the dialog is open" % command, p is not None) and command not in ("Extrude", "Revolve"):
+            for point in points[: p.clicks]:
                 p._clicked(point)
 
     step.__name__ = "open_" + command.lower()
     return step
+
+
+def sketches():
+    """In Block: a circle on its top, a smaller one 10 below it, and a line straight down from the top."""
+    import Part
+
+    for name, shape, place in (
+        ("Round", Part.Circle(V(0, 0, 0), V(0, 0, 1), 4.0), App.Placement(V(20, 20, 20), App.Rotation())),
+        ("Small", Part.Circle(V(0, 0, 0), V(0, 0, 1), 3.0), App.Placement(V(20, 20, 10), App.Rotation())),
+        ("Down", Part.LineSegment(V(0, 0, 0), V(0, -10, 0)), App.Placement(V(20, 20, 20), App.Rotation(V(1, 0, 0), 90))),
+    ):
+        sketch = body("Block").newObject("Sketcher::SketchObject", name)
+        sketch.addGeometry(shape, False)
+        sketch.Placement = place
+        s[name] = sketch.Name
+    doc().recompute()
+
+
+def opened_with(command, *picks):
+    def step():
+        Gui.Selection.clearSelection()
+        s["bodies"] = [o.Name for o in doc().Objects if o.TypeId == "PartDesign::Body"]
+        for name in picks:
+            Gui.Selection.addSelection(doc().Name, s[name], "Edge1" if name == "Down" else "")
+        Gui.runCommand("Fission180_" + command)
+        h.check("%s: the dialog is open" % command, panel() is not None)
+
+    step.__name__ = "open_" + command.lower()
+    return step
+
+
+def program_ran():
+    p = panel()
+    return p.job is None and not p.dirty and not p._typed_timer.isActive() and not p._timer.isActive()
+
+
+def block_program():
+    """(10 x 10 x 10 round the design's origin: a corner of Block)"""
+    box = panel().editor
+    box.setFocus()
+    QtTest.QTest.keyClick(box, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
+    QtTest.QTest.keyClicks(box, "make(box(10, 10, 10))")
+
+
+block_program.done = program_ran
 
 
 def typed(text, key="distance"):
@@ -140,7 +187,7 @@ def words():
 SAID = "Block is in the component Part. Activate it to join to it."
 
 
-def apart(letter):
+def apart(letter, picked=True):
     """The preview, and then the step made: a body of its own in the design, and Block as it was."""
 
     def shown(when):
@@ -160,10 +207,11 @@ def apart(letter):
         h.caught_up(p)
         h.check("%s: Join stays picked" % letter, p.options["operation"] == "join", p.options["operation"])
         volume = shown("in the dialog")
-        h.check("%s: the dialog says why" % letter, SAID in words() and "Touches no body" not in words(), words())
+        told = SAID in words(), "Touches no body" in words()
+        h.check("%s: the dialog says why" % letter, told == ((True, False) if picked else (False, True)), words())
         h.check("%s: OK" % letter, p.accept() is not False, getattr(p, "error", ""))
         h.check("%s: the same when it is made" % letter, shown("made") == volume and panel() is None, volume)
-        s.setdefault(letter[0], []).append(volume)
+        s.setdefault(letter.split(",")[0], []).append(volume)
 
     step.__name__ = "apart_" + letter.split(",")[0].lower()
     return step
@@ -171,7 +219,8 @@ def apart(letter):
 
 def same(letter):
     def step():
-        h.check("%s: the same step both ways" % letter, len(set(s[letter])) == 1 and len(s[letter]) == 2, s[letter])
+        one, other = s[letter]
+        h.check("%s: the same step both ways" % letter, one is not None and one == other, s[letter])
 
     step.__name__ = "same_" + letter.lower()
     return step
@@ -201,6 +250,15 @@ def both_ways(letter, command, key, out, into, axis=None, at=(20, 20, 20)):
         start, typed(out, key), pick("Join"), apart(letter + ", Join at once"), undo,
         start, typed(into, key), pick("Cut"), in_block(letter), pick("Join"), typed(out, key),
         apart(letter + ", Join after a Cut"), undo, same(letter),
+    ]  # fmt: skip
+
+
+def short(letter, start, *more, picked=True, into=()):
+    """both_ways() without a value typed over, but `into`: what makes it go into Block. `more`: steps after `start`."""
+    return [
+        start, *more, pick("Join"), apart(letter + ", Join at once", picked), undo,
+        start, *more, *into[:1], pick("Cut"), in_block(letter), pick("Join"), *into[1:],
+        apart(letter + ", Join after a Cut", picked), undo, same(letter),
     ]  # fmt: skip
 
 
@@ -257,6 +315,7 @@ def h_words():
     panel().reject()
 
 
+top = (20, 20, 20)
 h.run(
     "join_other_component",
     [
@@ -302,6 +361,18 @@ h.run(
         typed("5"),
         pick("Join"),
         h_words,
+        active(None),
+        *short("Box", opened("Box", "Block", top, points=((10.0, 10.0), (20.0, 20.0))), typed("4", "height"),
+               into=(typed("-4", "height"), typed("4", "height"))),
+        *short("Sphere", opened("Sphere", "Block", top), typed("10", "diameter")),
+        *short("Torus", opened("Torus", "Block", top)),
+        *short("Gear", opened("Gear", "Block", top), typed("1", "module"), typed("4", "thickness"),  # (small: not to Stand)
+               into=(typed("-4", "thickness"), typed("4", "thickness"))),
+        sketches,
+        *short("Sweep", opened_with("Sweep", "Round", "Down")),
+        *short("Loft", opened_with("Loft", "Round", "Small")),
+        *short("Pipe", opened_with("Pipe", "Down")),
+        *short("Code", opened_with("Code"), block_program, picked=False),
     ],
     paced_by="state",
 )
