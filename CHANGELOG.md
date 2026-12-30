@@ -38,6 +38,8 @@ releases published under the old name (their tags are `sciforge-v...`).
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
   the surface it has until you edit it and press OK.
 - **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
+- **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
+  edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
 - **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
 
 ## 0.1.0-beta.7.1.1
