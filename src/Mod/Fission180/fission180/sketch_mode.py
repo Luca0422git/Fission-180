@@ -1949,7 +1949,7 @@ class SketchSession:
         finally:
             _merging["busy"] = False
         self._uses = self._dimension_uses()
-        commands.tell("%s: %s" % (title or step, said))
+        commands.tell_before_restart("%s: %s" % (title or step, said))  # (restart_tool, from the Undo)
 
     def _count_undo(self, kind):
         """How many steps of the design's undo list were made in this sketch since it
