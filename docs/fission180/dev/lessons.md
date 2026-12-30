@@ -1552,3 +1552,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The unit tests on GitHub run in plain FreeCAD 1.1.4, without our core patches.** A check of something a patch does (a step's shape stays the same
   shape, #29) is red there in every run, and a run cancelled half way does not say so: `voxel_form_check` cost 7.1 a second build (2026-12-30). Such a
   check asks the running program first (`voxel_form_check.same_again()`, `core_patches_check.built()`), and a new headless check is run once in both.
+- **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
+  `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
+  scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.

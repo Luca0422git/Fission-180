@@ -99,12 +99,13 @@ def changed_checks():
 
 
 def long_work():
-    """The interval is taken to be half over; the work began 5 s ago."""
+    """The interval is taken to be over far enough; the work began 5 s ago."""
     from fission180 import busy, recovery_core
 
     change_a()
     r = rec()
-    S["early"], recovery_core.EARLY = recovery_core.EARLY, 0.0
+    # (below 0: Qt sets so long a timer to the full second, so up to half a second MORE may be left of it than all)
+    S["early"], recovery_core.EARLY = recovery_core.EARLY, -1.0
     r._took[S["a"].Name] = 3.0
     r.timer.start(10**8)
     S["written"] = r.written
