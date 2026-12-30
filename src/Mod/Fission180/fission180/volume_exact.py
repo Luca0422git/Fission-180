@@ -66,7 +66,7 @@ class Measured:
     def __init__(self, sums, origin, sane=False):
         self.sane = sane  # (each face's area is that of FreeCAD's own number, nearly: _sane)
         volume, area = float(sums[0]), float(sums[1])
-        self.apart = float(np.abs(sums[ALONG] - volume).max()) / volume  # (0 for a solid: see APART)
+        self.apart = float(np.abs(sums[ALONG] - volume).max()) / abs(volume)  # (0 for a solid: see APART)
         middle = sums[2:5] / volume
         square, mixed = sums[5:8], sums[8:11]  # (x2, y2, z2; xy, yz, zx)
         second = np.array([[square[0], mixed[0], mixed[2]], [mixed[0], square[1], mixed[1]],
@@ -76,7 +76,9 @@ class Measured:
         self.inertia = (np.eye(3) * np.trace(second) - second).tolist()
 
 
-def measure(solid):
+def measure(solid, either_way=False):
+    """Measured, or None: a face cannot be read, or they do not close. A solid that is inside out has a volume below 0:
+    None too, but for `either_way`."""
     try:
         faces = solid.Faces
         origin = _origin(solid, faces)
@@ -94,7 +96,7 @@ def measure(solid):
         off = (np.array([middle.x, middle.y, middle.z]) - origin) * total[WAY]
         total[0] -= float(off.sum()) / 3.0
         total[ALONG] -= off
-        good = np.isfinite(total).all() and total[0] > 0 and np.linalg.norm(total[WAY]) < _open(solid, total[1])
+        good = np.isfinite(total).all() and (total[0] > 0 or either_way and total[0] < 0) and np.linalg.norm(total[WAY]) < _open(solid, total[1])
         return Measured(total, origin, sane) if good else None
     except Exception:
         return None

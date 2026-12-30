@@ -152,6 +152,28 @@ def _in_halves():
         check("%s in two (%d and %d faces)" % (name, *(len(p.Faces) for p in parts)), all(p.Solids for p in parts) and abs(got / want - 1) < 1e-3, got / want)
 
 
+def _asked_again():
+    """Each boolean asks for the volumes of what goes in: read once, also a hose that cannot be read (its cap is gone)."""
+    from fission180 import face_facts, mass_exact, volume_exact
+
+    solid = tube(line(wave(31, 0.7, 0.3, 1.5)), 0.4, False)
+    no_cap = Part.Solid(Part.Shell(sorted(solid.Faces, key=lambda f: -f.Area)[:-1]))
+    asked, real = [], volume_exact.measure
+    volume_exact.measure = lambda *a, **k: (asked.append(1), real(*a, **k))[1]
+    try:
+        for what, shape in (("a hose", solid), ("a hose inside out", solid.reversed()), ("a hose without a cap", no_cap)):
+            face_facts.forget()
+            del asked[:]
+            first = mass_exact.signed(shape)
+            moved = Part.Shape(shape)
+            moved.Placement = App.Placement(V(5, 6, 7), App.Rotation(V(0, 0, 1), 30)).multiply(moved.Placement)
+            again = mass_exact.signed(Part.Shape(shape).Solids[0]), mass_exact.signed(moved.Solids[0])
+            check("%s is read once" % what, len(asked) == 1 and set(again) == {first}, (len(asked), first, again))
+        check("what cannot be read has FreeCAD's number", mass_exact.signed(no_cap) == no_cap.Volume, no_cap.Volume)
+    finally:
+        volume_exact.measure = real
+
+
 def _weights():
     """What shows a weight or uses one: the same, and right."""
     from fission180 import material, properties_ui, simulation
@@ -215,7 +237,7 @@ def _by_coil():
 
 
 def main():
-    for part in (_tubes, _turned_over, _in_halves, _weights, _by_coil):
+    for part in (_tubes, _turned_over, _in_halves, _asked_again, _weights, _by_coil):
         try:
             part()
         except Exception as exc:

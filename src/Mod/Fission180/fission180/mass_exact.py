@@ -335,14 +335,14 @@ def plain_numbers(shape, name):
     return total
 
 
-def _by_knots(solid, plain=None):
+def _by_knots(solid, plain=None, either_way=False):
     """volume_exact's numbers for a solid, or None; kept for the one asked last (volume, area and mass
-    are asked one after another)."""
+    are asked one after another). either_way: also those of a solid that is inside out."""
     from . import volume_exact
 
     last = _KNOTS.get("solid")
     if last is None or not last.isSame(solid) or last.Orientation != solid.Orientation:
-        found = volume_exact.measure(solid)
+        found = volume_exact.measure(solid, either_way=True)
         # (FreeCAD's number is no judge of a long bent tube: it was 8 times too small for one, and twice too large for
         # another. Who sums up to the same volume along x, y and z has read all of the faces, each once)
         if found is not None and not found.sane and found.apart > volume_exact.APART:
@@ -350,7 +350,8 @@ def _by_knots(solid, plain=None):
             if abs(found.volume - plain) > OWN_SANE * abs(plain):
                 found = None
         _KNOTS.update(solid=solid, found=found)
-    return _KNOTS["found"]
+    found = _KNOTS["found"]
+    return found if found is None or either_way or found.volume > 0 else None
 
 
 def signed(solid):
@@ -359,11 +360,12 @@ def signed(solid):
     is one face came out at anything from a ninth to twice its volume (2026-12-30)."""
     if not any(_doubtful(face) for face in solid.Faces):
         return solid.Volume
-    own = _by_knots(solid)
-    if own is not None:
-        return own.volume
-    turned = _by_knots(solid.reversed())
-    return solid.Volume if turned is None else -turned.volume
+    return _kept(solid, "signed", _signed_of)  # (also when it cannot be read: each boolean asks again)
+
+
+def _signed_of(solid):
+    own = _by_knots(solid, either_way=True)
+    return solid.Volume if own is None else own.volume
 
 
 def _doubtful(face):

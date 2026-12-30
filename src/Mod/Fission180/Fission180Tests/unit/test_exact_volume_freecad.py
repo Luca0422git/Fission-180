@@ -41,7 +41,7 @@ class ExactVolume(unittest.TestCase):
 
 
 class LongVolume(ExactVolume):
-    check, words, least = "long_volume_check", "long volume", 155
+    check, words, least = "long_volume_check", "long volume", 159
 
 
 if __name__ == "__main__":
