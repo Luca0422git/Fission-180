@@ -62,7 +62,8 @@ class PointLevel:
         face = Part.makePlane(side, side, middle - (x + y) * (side / 2), normal, x)
         body = extrude.owner_body(obj)
         if body is not None:
-            face.transformShape(body.getGlobalPlacement().inverse().toMatrix())
+            # (built into the face: FreeCAD drops the place of a shape that is set while it computes)
+            face.transformShape(body.getGlobalPlacement().inverse().toMatrix(), True)
         obj.Shape = face
         curves.remember(obj, ("Point",))
 
