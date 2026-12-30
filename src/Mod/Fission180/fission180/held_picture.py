@@ -8,7 +8,7 @@ puts a copy of what a body shows in its place, under the display root it has; wh
 and does not ask for a new picture either. release() puts FreeCAD's own nodes back.
 
 A click in the view would find the face it points at in the old picture and look it up in the new shape: `finish` is called
-before it (it brings all to its end and releases).
+before it (it brings all to its end and releases). VR's laser calls finish_now() itself, before it works out what it hits.
 
 Never lets an exception out: without the copy a step is drawn as soon as it is computed, as ever."""
 
@@ -16,10 +16,21 @@ import functools
 
 from . import bodies, warn
 
+_holding = []  # the Held that hold a picture now
+
+
+def finish_now():
+    """Something is about to be picked in the 3D view: every picture held is brought to its end first. Never raises."""
+    for held in list(_holding):
+        try:
+            held.finish()
+        except Exception as exc:
+            warn("what waits for its picture: %s" % exc)
+
 
 class Held:
     def __init__(self, finish):
-        self._finish = finish
+        self.finish = finish
         self._still = {}  # name of the body (or of a step in none) -> _Still
         self._clicks = None
 
@@ -46,7 +57,8 @@ class Held:
             except Exception as exc:
                 warn("the picture of %s: %s" % (name, exc))
         if self._still and self._clicks is None:
-            self._clicks = _click_filter()(self._finish)
+            self._clicks = _click_filter()()
+            _holding.append(self)
 
     def release(self):
         still, self._still = self._still, {}
@@ -56,6 +68,8 @@ class Held:
             except Exception as exc:
                 warn("the picture of a body: %s" % exc)
         clicks, self._clicks = self._clicks, None
+        if self in _holding:
+            _holding.remove(self)
         if clicks is not None:
             clicks.remove()
 
@@ -146,20 +160,19 @@ def _click_filter():
     from .compat import QtCore, QtWidgets
 
     class Clicks(QtCore.QObject):
-        def __init__(self, finish):
+        def __init__(self):
             super().__init__()
-            self.finish = finish
-            self.press = QtCore.QEvent.MouseButtonPress
+            # (the second press of a double click has a name of its own)
+            self.presses = QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick
             QtWidgets.QApplication.instance().installEventFilter(self)
 
         def remove(self):
             QtWidgets.QApplication.instance().removeEventFilter(self)
-            self.finish = None
 
         def eventFilter(self, obj, event):
             try:
-                if event.type() == self.press and event.button() == QtCore.Qt.LeftButton and _in_a_view(obj):
-                    self.finish()
+                if event.type() in self.presses and event.button() == QtCore.Qt.LeftButton and _in_a_view(obj):
+                    finish_now()
             except Exception as exc:
                 warn("a click while a preview is computed: %s" % exc)
             return False
@@ -172,5 +185,8 @@ def _in_a_view(obj):
 
     from .compat import QtWidgets
 
+    if not isinstance(obj, QtWidgets.QWidget):
+        return False
     views = Gui.getMainWindow().centralWidget()
-    return isinstance(obj, QtWidgets.QWidget) and views is not None and views.isAncestorOf(obj)
+    # (a view in a window of its own, "Undocked", is not among them)
+    return obj.inherits("QOpenGLWidget") or views is not None and views.isAncestorOf(obj)
