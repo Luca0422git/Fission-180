@@ -1246,9 +1246,14 @@ class Follower:
                 pass
         imported = None
         if "Fission180PartdownSketch" in sketch.PropertiesList:
-            from .partdown import follow as imported
+            from .partdown import follow as partdown
 
-            meant = imported.takes_all(sketch)
+            try:
+                meant, imported = partdown.takes_all(sketch), partdown
+            except Exception as exc:  # (a note that cannot be read: its areas are followed as in any other sketch)
+                from . import warn
+
+                warn("%s does not follow the parameters: %s" % (sketch.Label, exc))
         carriers = sketch_profile_keep.sketch_computed(sketch)
         for user, areas in keep_whole(sketch):
             if areas is None:

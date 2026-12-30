@@ -220,6 +220,14 @@ class Meshes(unittest.TestCase):
         self.assertEqual(core.items("STEP", {"open_meshes": 1}), [])
         self.assertEqual(keys(core.items("STL", {"open_meshes": 1}, "print")), ["open_meshes"])
 
+    def test_gaps_in_solids(self):
+        items = core.items("STL", {"gaps": [("Bracket", "near its top")]}, "print")
+        self.assertEqual([i["text"] for i in items], ["the closed surface of Bracket: a small gap in its triangles near its top. A slicer may complain; a finer refinement may close it"])
+        many = core.items("3MF", {"gaps": [("A", "near its top"), ("B", ""), ("C", "in its middle"), ("D", "")]})
+        self.assertIn("of 4 bodies: small gaps in their triangles (A near its top; B; C in its middle; ...)", many[0]["text"])
+        self.assertIn("may close them", many[0]["text"])
+        self.assertEqual(core.items("STEP", {"gaps": [("A", "")]}) + core.items("STL", {"gaps": []}), [])
+
     def test_components_flattened(self):
         self.assertIn("components", keys(core.items("3MF", {"components": 2})))
 

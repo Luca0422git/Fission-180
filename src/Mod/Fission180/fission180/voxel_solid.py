@@ -15,6 +15,7 @@ import Part
 
 from . import merge_faces, mesh_distance_core, mesh_region_core
 from . import voxel_body_core as core
+from .ai import geometry_facts
 from .voxel_core import VoxelError
 
 FACES = 2500  # facets of the free surface, about
@@ -463,12 +464,23 @@ def _common(free, shape, volumes, pieces, bubble=0.0):
         out = out.fuse(volumes) if out.Solids else volumes[0].fuse(volumes[1:]) if volumes[1:] else volumes[0].copy()
         # (a hole that a kept volume and the original share is one round face again, not a piece from each)
         whole = merge_faces.refined(out, what="optimized body")
-        if whole.isValid() and abs(whole.Volume - out.Volume) < 1e-6 * abs(out.Volume):
+        if whole.isValid() and abs(_volume(whole) - out.Volume) < 1e-6 * abs(out.Volume):
             out = whole
-    solids = [_without_bubbles(s, bubble) for s in sorted(out.Solids, key=lambda s: -s.Volume)[: max(1, pieces)]]
+    solids = [_without_bubbles(s, bubble) for s in _biggest_first(out)[: max(1, pieces)]]
     if not solids:
         raise VoxelError("Nothing is left of the body.")
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+
+
+def _volume(shape):
+    """Its solids' volumes, kept: a form's takes FreeCAD a second."""
+    return sum(geometry_facts.as_given(solid, "Volume") for solid in shape.Solids)
+
+
+def _biggest_first(shape):
+    """Its solids. (A form's volume takes FreeCAD a second: one alone needs none.)"""
+    solids = shape.Solids
+    return sorted(solids, key=lambda s: -geometry_facts.as_given(s, "Volume")) if len(solids) > 1 else solids
 
 
 def _without_bubbles(solid, bubble):
@@ -546,7 +558,7 @@ def form(made, faces=800, progress=None):
         turn += 1
         say(0.98 * done)
         try:
-            cage, _far = laid_on(cage, points, triangles, tick=lambda d=done: say(0.98 * (d + 0.03)))
+            cage = laid_on(cage, points, triangles, tick=lambda d=done: say(0.98 * (d + 0.03)))
             if form_check.note(cage):
                 continue  # (it crosses itself: other cubes may not)
             clay = form_brep.shape(cage)
@@ -672,7 +684,7 @@ def _through(triangles):
 
 
 def laid_on(cage, points, triangles, rounds=10, tick=None):
-    """(the cage pulled onto the mesh, form_wrap.Distance). Each point keeps to the side of a rib it is on: it only goes
+    """The cage pulled onto the mesh. Each point keeps to the side of a rib it is on: it only goes
     to places that look the same way."""
     from . import form_wrap
 
@@ -692,5 +704,4 @@ def laid_on(cage, points, triangles, rounds=10, tick=None):
         for _ in range(3):
             at = at + 0.8 * (goal - net.surface(at)[: net.count])
     at = form_wrap._fit(net, scan, at, form_wrap.FITS, tick)
-    cage = cage.copy(at)
-    return cage, form_wrap.Distance(cage, scan)
+    return cage.copy(at)

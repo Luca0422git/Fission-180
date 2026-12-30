@@ -26,6 +26,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - **Pasting or inserting a component that has a colour** is one step to undo again, not two.
+- **A drawing's tab** keeps its sheet's name after Save As or the first Save. With two sheets open, Fission could show the wrong one.
 
 ## 0.1.0-beta.7.0.6
 

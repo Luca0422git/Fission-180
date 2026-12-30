@@ -88,6 +88,7 @@ PRINT_KEYS = (
     "undone",
     "copies_without",
     "open_meshes",
+    "gaps",
     "looks",
     "merged",
     "unit",
@@ -103,6 +104,7 @@ ORDER = (
     "undone",
     "copies_without",
     "open_meshes",
+    "gaps",
     "timeline",
     "sketches",
     "construction",
@@ -270,6 +272,18 @@ def _mesh_gaps(facts, out):
         )
 
 
+def _solid_gaps(gaps, out):
+    """[(a body, where)]: solids whose triangles are not closed, a fault of the program that makes them."""
+    if not gaps:
+        return
+    n, told = len(gaps), [" ".join(part for part in row if part) for row in gaps]
+    if n == 1:
+        text = "the closed surface of %s: a small gap in its triangles %s" % gaps[0]
+    else:
+        text = "the closed surface of %d bodies: small gaps in their triangles (%s)" % (n, "; ".join(told[:3] + (["..."] if n > 3 else [])))
+    out.append(_item("gaps", n, text.rstrip() + ". A slicer may complain; a finer refinement may close %s" % _them(n)))
+
+
 def _history(facts, out, design_wide=True):
     """What no 3D exchange file holds: how the design was made."""
     n = _n(facts, "timeline")
@@ -431,6 +445,7 @@ def items(fmt, facts, purpose="file"):
                         % plural(n, "mesh body", "mesh bodies"),
                     )
                 )
+            _solid_gaps(facts.get("gaps") or [], out)
             n = _n(facts, "curved")
             if n:
                 dev = facts.get("deviation")

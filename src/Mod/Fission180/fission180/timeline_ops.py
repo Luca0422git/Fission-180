@@ -14,6 +14,7 @@ import contextlib
 import functools
 import json
 import re
+import time
 
 import FreeCAD as App
 
@@ -2298,6 +2299,27 @@ def snapshot(doc, deps=True):
         tip = _step_at_or_before(body, getattr(body, "Tip", None))
         tips[body.Name] = tip.Name if tip is not None else None
     return features, tips
+
+
+def read_some(doc, seconds):
+    """What the steps of the design say of themselves is read again, where it is not known, for so long at a time:
+    True when all of it is there, and the timeline is put together from it. (All the steps of a big design in one go
+    held the window half a second when it was opened or computed as a whole.) Never raises: snapshot() meets the same
+    trouble and says so."""
+    try:
+        from . import extrude_bodies, modify_bodies
+
+        if change_log.number(doc, eyes=False) is None:
+            return True  # (nothing is kept of this design: read in one go)
+        end, kept, explain = time.perf_counter() + seconds, _STEPS.values(doc), []
+        due = [(obj, body) for obj, body in steps(doc) if obj.Name not in kept]
+        for i, (obj, body) in enumerate(due):
+            if i and time.perf_counter() >= end:  # (one at least each time, or it would never end)
+                return False
+            kept[obj.Name] = _read_step(obj, body, extrude_bodies, modify_bodies, explain)
+    except Exception:
+        pass
+    return True
 
 
 _GIVEN = change_log.Same()  # each step's row as last given out

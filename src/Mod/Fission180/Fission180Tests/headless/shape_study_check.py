@@ -1351,9 +1351,25 @@ def _new_on_round():
         skin = _meshed(whole, setup) if shape is whole else checking.creases.Skin(shape, shape, _one_tet())
         rows = [row for row in skin.round if all(skin.normals[n] is None for n in row["faces"])]
         turns = [skin._turns(row["edge"], row["faces"]) for row in rows]
-        asked = [skin._inside_corner(row["edge"], row["faces"]) for row in rows]
-        check("inside corners of %s" % name, rows and all((max(t) > 0.0) == (a > 0.0) for t, a in zip(turns, asked)), (turns, asked))
+        asked = [_ask_the_body(shape, skin, row) for row in rows]
+        check("inside corners of %s" % name, rows and all((max(t) > 0.0) == a for t, a in zip(turns, asked)), (turns, asked))
+        skin.shape = None  # (nobody asks it: 0.1 s an edge in a form of 250 faces)
+        told = [skin._inside_corner(row["edge"], row["faces"]) for row in skin.round]
+        asked = [_ask_the_body(shape, skin, row) for row in skin.round]
+        check("... with a flat face too", [t > 0.0 for t in told] == asked, (told, asked))
     App.closeDocument(doc.Name)
+
+
+def _ask_the_body(shape, skin, row):
+    """Whether an edge beside a round face is an inside corner: there is material on the other side of its faces."""
+    from fission180 import shape_study_creases as creases
+
+    edge = row["edge"]
+    middle = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+    one, two = (skin.faces[n].normalAt(*skin.faces[n].Surface.parameter(middle)) for n in row["faces"])
+    across = one - two
+    turn = 2.0 * math.degrees(math.asin(min(0.5 * across.Length, 1.0)))
+    return turn >= creases.FLAT and shape.isInside(middle + across * (0.02 / across.Length), 1e-7, False)
 
 
 def _one_tet():
