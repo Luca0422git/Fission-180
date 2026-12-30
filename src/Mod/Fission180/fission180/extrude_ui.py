@@ -3577,7 +3577,8 @@ class ExtrudePanel(
             return self.refuse(self.error)
         if self.target is None:
             return self.refuse(NO_PROFILE)
-        self._others_now()
+        if not self._others_now("Computing the extrusion"):
+            return self.refuse(proposed_operation.STOPPED)
         preview.recompute(self.doc)
         self._settle_limits()
         text = _plain(preview.failure(self.target)) or self._followers_failure()

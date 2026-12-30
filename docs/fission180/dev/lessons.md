@@ -1586,6 +1586,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   volume(fuse) + volume(common) is the sum of both.
 - **`isValid()` does not see two faces of a solid that run through each other** when they have no corner in common; the volume then counts what
   they share twice (two bosses drafted until they meet: `draft_cells.crossing`). A step that moves faces has to ask whether they met.
+- **Holding back a new body's picture needs the whole body, not its steps.** A step that is made shows nothing until it is computed, and the body
+  that shows it is gone from the view meanwhile (`held_picture.py`, 2026-12-30). A step in error keeps its last good shape, so two ways to the
+  same design may differ there: a check compares what is not in error.
+- **"A click comes" is two kinds of event:** the second press of a double click is `MouseButtonDblClick`, not `MouseButtonPress`, for the mouse and for
+  VR's trigger alike (`vr_pointer.py` sends the view real mouse events). And a 3D view in a window of its own is not under `centralWidget()`.
+- **Dialogs that work in turns: a test that sets the time of a turn to 0 finds the endless loop** (`AT_ONCE = 0.0` in `preview_picture`): "it took
+  long, so once more" has to end when nothing is left to do.
+- **Still slow after a typed number in a big design, in one block each (2026-12-30, for later):** `timeline_ops.settle_now` after every preview (0.13 to
+  0.2 s, though a preview seldom needs it), `extrude_bodies._shares` where the triangles cannot tell (use `common_volume.pieces`), and one step or one
+  boolean by itself, which cannot be divided.
 - **A new rule in code that puts parts together: compare all made-up parts with the code before it, not only the checks written for the rule.**
   A rule for walls that meet passed its 50 checks, the scenarios and the golden models, and refused about 40 of 1500 drafts that had been right
   (one more never ended): each of its own checks had upright neighbours only. The full comparison found one more gap after
