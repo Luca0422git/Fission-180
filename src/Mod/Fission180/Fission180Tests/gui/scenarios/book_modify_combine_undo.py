@@ -224,8 +224,16 @@ def c_closed():
     t.redo()
 
 
+def thick():
+    """The strips' thickness when only finished steps are redone. A dialog that is given up takes nothing off the Redo
+    list since core patch 79 (docs/fission180/core-patches.md): the Ctrl+Y after C brings the 4 mm of B back."""
+    return 4.0 if hasattr(doc(), "clearRedos") else T
+
+
 def c_redo():
     h.check("Ctrl+Y brings no half-made Combine back as a red step", not red(), red())
+    if not combines():
+        h.check("Ctrl+Y: the strips are %g thick" % thick(), volumes() == [20 * 60 * thick()] * 5, volumes())
     for combine in combines():
         h.check("a Combine that is there is valid", "Invalid" not in combine.State, combine.State)
     h.shot("end")
@@ -268,7 +276,7 @@ def d_both_undone():
 
 def d_both_redone():
     h.check("both are back and valid", len(combines()) == 1 and not red(), (combines(), red()))
-    h.check("one body of five solids", volumes() == [5 * STRIP], volumes())
+    h.check("one body of five solids", volumes() == [5 * 20 * 60 * thick()], volumes())
     t.undo()
 
 
