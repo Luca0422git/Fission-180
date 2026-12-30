@@ -11,6 +11,7 @@ check and "point done <n>" at the end. Volumes are area x height, worked out by 
 5 Edited: read() gives the point back, changed to a face and back to a point: one helper.
 6 Two Sides, one side to a point below.
 7 Saved and opened: still follows. The point gone: it says so.
+8 The extruded part stands higher, or turned over, in the design: level with the corner all the same.
 """
 
 import os
@@ -186,3 +187,27 @@ def _main():
     check("7 the point gone: it says so", not body.Tip.isValid() or any(
         not o.isValid() for o in body.Group), [o.State for o in body.Group])
     App.closeDocument(doc.Name)
+    _other_heights()
+
+
+def _other_heights():
+    from fission180 import extrude
+
+    for name, place in (
+        ("5 higher", App.Placement(V(40, 0, 5), App.Rotation())),
+        ("7 lower", App.Placement(V(40, 0, -7), App.Rotation())),
+        ("turned over, 70 up", App.Placement(V(40, 0, 70), App.Rotation(V(1, 0, 0), 180))),
+    ):
+        doc = App.newDocument("Point")
+        box = doc.addObject("Part::Box", "Block")
+        box.Height = 30
+        body = doc.addObject("PartDesign::Body", "Eight")
+        body.Placement = place
+        sketch = square(doc, body, 0, 0)
+        end = {"extent": "to_object", "extent_object": (box, corner(box, 10, 10, 30))}
+        extrude.make(body, [(sketch, "")], end)
+        doc.recompute()
+        found = body.Shape.copy()
+        height = abs(30 - place.Base.z)
+        check("8 %s: up to the corner" % name, near(found.Volume, 100 * height), (found.Volume, 100 * height))
+        App.closeDocument(doc.Name)

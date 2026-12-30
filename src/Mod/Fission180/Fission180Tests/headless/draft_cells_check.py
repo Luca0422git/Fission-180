@@ -14,6 +14,12 @@ Prints "draft cells ok|BAD <what>" and at the end "draft cells done <n> checks, 
             along, are seen (they were given as done)
   ledge     a wall that ends at a chamfer goes on down to it: no narrow step is left at its old end
   parted    a wall round the corner from the picked one, parted by a bore, is drafted on both its sides
+  met       two walls drafted out until they meet (two bosses, a slot through a post): what they share counts once
+  many      the search for walls that meet stays quick with many walls round one floor
+  beside    walls next to a sloping floor, and ones that move back while the one next to them grows
+  barred    a wall that runs along a bar as well grows there no further than the bar's round wall
+  rim       the sides of a block go in through a chamfered hole, until its round corners come to a point
+  met step  the same in a Draft step of FreeCAD's whose angle a formula raises: it becomes Fission 180's own
   no more   where OpenCASCADE's draft is good nothing else is built; what has no answer is refused still
 """
 
@@ -89,7 +95,8 @@ def _right(made, why, exact, what):
     if made is None:
         return _say(False, "%s: refused: %s" % (what, why))
     off = _apart(made, exact)
-    fine = off < 1e-3 and abs(made.Volume - exact.Volume) < 1e-2 and made.getTolerance(1) < 0.1
+    near = max(1e-2, 1e-6 * exact.Volume)  # (Volume itself is a little off on a large cone)
+    fine = off < 1e-3 and abs(made.Volume - exact.Volume) < near and made.getTolerance(1) < 0.1
     return _say(
         fine and made.isValid(),
         "%s: %.4f, exact %.4f, apart %.5f, corners %.2g loose"
@@ -286,6 +293,249 @@ def parted():
         _right(made, why, block(angle), "a wall parted by a bore, %d deg" % angle)
 
 
+def _leaning(y0, y1, angle, x0=0.0, x1=20.0, low=0.0, high=10.0):
+    """A block from y0 to y1 at z 0, both sides leaning out by `angle`."""
+    t = math.tan(math.radians(angle))
+    end = [(y0 - low * t, low), (y1 + low * t, low), (y1 + high * t, high), (y0 - high * t, high)]
+    end = [V(x0, y, z) for y, z in end]
+    return Part.Face(Part.makePolygon(end + end[:1])).extrude(V(x1 - x0, 0, 0))
+
+
+def met():
+    """Two walls drafted out until they meet: what they share is there once, not twice and not missing."""
+    base = Part.makeBox(30, 30, 10, V(-5, -5, -10))
+
+    def bosses(angle=0.0):
+        return base.fuse([_leaning(0, 6, angle), _leaning(10, 16, angle)]).removeSplitter().Solids[0]
+
+    shape = bosses()
+    sides = _flat(shape, lambda f: abs(f.normalAt(0, 0).y) > 0.9 and f.BoundBox.ZMax > 1)
+    _say(len(sides) == 4, "the long sides of two bosses: %s" % sides)
+    for angle in (8, 15, 30):  # (they meet at the top at 11.3)
+        made, why = _drafted(shape, sides, angle)
+        _right(made, why, bosses(angle), "two bosses at %d deg" % angle)
+
+    def post(angle=0.0):
+        """A round post with a slot from 2.5 up, its walls 4 apart at the floor plane."""
+        rod = Part.makeCylinder(5, 10, V(10, 0, 0))
+        far = 60.0  # (the outer side of each half, clear of the rod)
+        halves = [_leaning(2, far, angle, low=2.5), _leaning(-far, -2, angle, low=2.5)]
+        whole = rod.common(Part.makeBox(30, 30, 2.5, V(-5, -15, 0)))
+        for half in halves:
+            whole = whole.fuse(rod.copy().common(half))
+        return whole.removeSplitter().Solids[0]
+
+    shape = post()
+    sides = _flat(shape, lambda f: abs(f.normalAt(0, 0).y) > 0.9)
+    _say(len(sides) == 2, "a slot through a round post: %s" % sides)
+    for angle in (10, 15, 30):  # (they meet at the top at 11.3)
+        made, why = _drafted(shape, sides, angle)
+        _right(made, why, post(angle), "the slot at %d deg" % angle)
+
+
+def many():
+    """The search for walls that meet reads the corners of each face once: with 1000 walls round one floor it read the
+    floor's for every wall, 7 s after each recompute."""
+    from fission180 import draft_cells, shape_checks
+
+    class Read:
+        """A face that counts how often its corners are asked."""
+
+        times = 0
+
+        def __init__(self, face):
+            self.face = face
+
+        def __getattr__(self, name):
+            Read.times += name == "Vertexes"
+            return getattr(self.face, name)
+
+        def distToShape(self, other):
+            return self.face.distToShape(getattr(other, "face", other))
+
+    posts = [_leaning(y, y + 6, 3) for y in range(0, 100, 10)]
+    shape = Part.makeBox(30, 110, 10, V(-5, -5, -10)).fuse(posts).removeSplitter().Solids[0]
+    real = shape_checks.face_boxes
+    shape_checks.face_boxes = lambda s: [(Read(face), box) for face, box in real(s)]
+    try:
+        met = draft_cells.crossing(shape, DOWN, 3)
+    finally:
+        shape_checks.face_boxes = real
+    faces = len(shape.Faces)
+    _say(met is None and 0 < Read.times <= faces, "ten bosses: the corners of %d faces read %d times" % (faces, Read.times))
+
+
+def beside():
+    """What counts as gone over by another wall, and what does not: a sloping floor goes on where a wall moves back from
+    it, a groove across a post where the post grows; a groove or a notch in a leaning cone moves back while the cone
+    grows. (Taken for gone over, about 40 drafts of 1500 made-up ones were refused.) Asked of draft_cells itself."""
+    from fission180 import draft_cells
+
+    def drafted(shape, names, angle):
+        return draft_cells.draft(shape, names, FLOOR, DOWN, angle)
+
+    def on_slope(angle=0.0):
+        outline = Part.makePolygon([V(-20, -20, 0), V(20, -20, 0), V(20, -20, 9), V(-20, -20, 1), V(-20, -20, 0)])
+        return Part.Face(outline).extrude(V(0, 40, 0)).fuse(_cone(8, 30, angle)).removeSplitter().Solids[0]
+
+    shape = on_slope()
+    for angle in (-10, -4, 6):
+        _right(drafted(shape, _round(shape, 8), angle), "None", on_slope(angle), "a post on a sloping floor at %d deg" % angle)
+
+    def across(angle=0.0):
+        return _cone(6, 20, angle).cut(Part.makeCylinder(4, 40, V(-20, 6, 10), V(1, 0, 0))).Solids[0]
+
+    shape = across()
+    for angle in (5, 10):
+        _right(drafted(shape, _round(shape, 6), angle), "None", across(angle), "a post with a groove across it at %d deg" % angle)
+
+    def grooved(cone, angle=0.0):
+        step = math.tan(math.radians(angle))
+        tool = Part.makeCone(5 + step, 5 - 21 * step, 22, V(-10, 0, -1)) if angle else Part.makeCylinder(5, 22, V(-10, 0, -1))
+        return cone.cut(tool).Solids[0]
+
+    shape = grooved(Part.makeCone(10, 7.5, 20))
+    names = ["Face%d" % i for i, f in enumerate(shape.Faces, 1) if f.Surface.TypeId != "Part::GeomPlane"]
+    for angle in (-3, -5):
+        _right(drafted(shape, names, angle), "None", grooved(_cone(10, 20, angle), angle), "a groove in a cone at %d deg" % angle)
+
+    def notched(cone, angle=0.0):
+        step = math.tan(math.radians(angle))
+        outline = [V(5 * step, 0, 5), V(30, 0, 5), V(30, 0, 11), V(11 * step, 0, 11), V(5 * step, 0, 5)]
+        return cone.cut(Part.Face(Part.makePolygon(outline)).extrude(V(0, 30, 0))).Solids[0]
+
+    shape = notched(Part.makeCone(10, 4, 10))
+    names = _flat(shape, lambda f: abs(f.normalAt(0, 0).x) > 0.9)
+    names += ["Face%d" % i for i, f in enumerate(shape.Faces, 1) if f.Surface.TypeId == "Part::GeomCone"]
+    for angle in (-5, 5):
+        _right(drafted(shape, names, angle), "None", notched(_cone(10, 10, angle), angle), "a notch in a cone at %d deg" % angle)
+
+
+def barred():
+    """The wall of a step in a post runs along a bar as well: there it only grows as far as the bar's round wall."""
+    from fission180 import draft_cells
+
+    def block(outline, x, depth):
+        return Part.Face(Part.makePolygon(outline + outline[:1])).extrude(V(depth, 0, 0) if x is None else V(0, depth, 0))
+
+    def made(step=0.0):
+        """The post r 8 with a step from 15 up and a bar r 3 out to 20, its walls tilted by atan(`step`)."""
+        post = Part.makeCone(8, 8 + 30 * step, 30) if step else Part.makeCylinder(8, 30)
+        cut = [V(-90, 15 * step, 15), V(-90, 90, 15), V(-90, 90, 31), V(-90, 31 * step, 31)]
+        past = [V(20, -9, 0), V(20 + 40 * step, -9, 40), V(90, -9, 40), V(90, -9, 0)]
+        bar = Part.makeCylinder(3, 60, V(0, 0, 15), V(1, 0, 0)).cut(block(past, 0, 18))
+        if step:  # (what the step's wall adds along the bar fills the bar's own round)
+            return post.cut(block(cut, None, 180)).fuse(bar).removeSplitter().Solids[0]
+        return post.fuse(bar).cut(block(cut, None, 180)).removeSplitter().Solids[0]
+
+    shape = made()
+    names = _round(shape, 8) + _flat(shape, lambda f: abs(f.normalAt(0, 0).z) < 0.1)
+    _say(len(names) == 3, "a post with a step and a bar: %s" % names)
+    for angle in (20, 45):  # (45: the post grows round the bar)
+        exact = made(math.tan(math.radians(angle)))
+        _right(draft_cells.draft(shape, names, FLOOR, DOWN, angle), "None", exact, "its three walls at %d deg" % angle)
+
+
+def rim():
+    """The sides of a block drafted in past the chamfered rim of a hole near them, until the block's round corners come
+    to a point: the same as the part without draft, cut to a block that tapers. A boss on top stays as it is. Asked of
+    Fission 180's own ways only: OpenCASCADE's draft never ends at 9 deg in FreeCAD 1.1.4 (our core cures that)."""
+    from fission180 import drafting
+
+    high, turn = 30.0, 6.0  # (the point: atan(6 / 30) = 11.31 deg)
+
+    def block(angle=0.0):
+        """40 x 40 with corners r 6, its sides leaning in by `angle` from the floor plane."""
+        lean = math.tan(math.radians(angle))
+        inner = [V(6, 6, 0), V(34, 6, 0), V(34, 34, 0), V(6, 34, 0)]
+        out = Part.makePolygon(inner + inner[:1])
+        out = Part.Face(out).extrude(V(0, 0, high))
+        for at in inner:
+            post = Part.makeCone(turn, turn - high * lean, high, at) if angle else Part.makeCylinder(turn, high, at)
+            out = out.fuse(post)
+        for k in range(4):  # (the strip between two corners)
+            a, b = inner[k], inner[(k + 1) % 4]
+            away = (b - a).cross(UP).normalize()
+            top = V(0, 0, high)
+            strip = Part.makePolygon([a, a + away * turn, a + away * (turn - high * lean) + top, a + top, a])
+            out = out.fuse(Part.Face(strip).extrude(b - a))
+        return out.removeSplitter().Solids[0]
+
+    hole = Part.makeCylinder(3, 60, V(20, 8, -10)).fuse(Part.makeCone(3, 4.8, 1.8, V(20, 8, high - 0.8)))
+    shape = block().fuse(Part.makeCylinder(5, 8, V(20, 24, high))).cut(hole).removeSplitter().Solids[0]
+    names = [
+        "Face%d" % i
+        for i, f in enumerate(shape.Faces, 1)
+        if (f.BoundBox.ZLength > 29.9 and f.Surface.TypeId == "Part::GeomPlane")
+        or (f.Surface.TypeId == "Part::GeomCylinder" and abs(f.Surface.Radius - turn) < 1e-6)
+    ]
+    _say(len(names) == 8, "the sides of a block: %s" % names)
+    over = Part.makeBox(60, 60, 20, V(-10, -10, high))
+    for angle in (7, 9, 11, 11.3):  # (past the chamfer from 7.97 on, into the hole itself from 9.7 on)
+        exact = shape.common(block(angle)).fuse(shape.common(over)).removeSplitter().Solids[0]
+        made = drafting._anew(shape, names, FLOOR, UP, float(angle))
+        _right(made, "", exact, "the block's sides at %s deg, past a hole's rim" % angle)
+    try:
+        made, why = drafting._anew(shape, names, FLOOR, UP, 11.5), ""
+    except drafting.DraftError as exc:
+        made, why = None, str(exc)
+    _say(made is None, "past the corners' point (11.31 deg) it is refused: %s" % (why or made.Volume))
+
+
+def met_step():
+    """The angle of FreeCAD's Draft step raised by a formula until the walls meet: no dialog looks."""
+    from fission180 import drafting
+    from fission180.ai.ops.core import Builder
+
+    import fission180.ai.ops  # noqa: F401
+
+    doc = App.newDocument("DraftMet")
+    try:
+        doc.UndoMode = 1
+        b = Builder(doc)
+        for one in (
+            {"op": "sketch", "id": "s3", "plane": "XY", "geometry": [{"rect": [-5, -10, 25, 26]}]},
+            {"op": "extrude", "id": "e3", "profile": "s3", "distance": -5},
+            {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 20, 6]}]},
+            {"op": "extrude", "id": "e1", "profile": "s1", "distance": 10},
+            {"op": "sketch", "id": "s2", "plane": "XY", "geometry": [{"rect": [0, 10, 20, 16]}]},
+            {"op": "extrude", "id": "e2", "profile": "s2", "distance": 10},
+        ):
+            b.run(one)
+        doc.recompute()
+        base = b.body.Tip
+        _say(abs(base.Shape.Volume - 7800) < 1e-3, "one body with two bosses: %.3f" % base.Shape.Volume)
+        floor = [o for o in b.body.Origin.OriginFeatures if o.Role == "XY_Plane"][0]
+        sides = _flat(base.Shape, lambda f: abs(f.normalAt(0, 0).y) > 0.9 and f.BoundBox.ZMax > 1)
+        options = dict(drafting.default_options(), angle=8.0, flip=True)
+        feature = drafting.make(b.body, base, (floor, ""), sides, options)
+        name = feature.Name
+        doc.recompute()
+        _say(feature.TypeId == drafting.NATIVE, "FreeCAD's Draft builds it: %s" % feature.TypeId)
+        plain = base.Shape.Volume - 2 * 20 * 6 * 10  # (without the bosses)
+
+        def due(angle):  # each boss 20 long; what both cover is counted once
+            t = math.tan(math.radians(angle))
+            shared = max(0.0, 10 * t - 2) ** 2 / t
+            return plain + 20 * (2 * (6 * 10 + 100 * t) - shared)
+
+        got = b.body.Shape.Volume
+        _say(abs(got - due(8)) < 1e-2, "apart at 8 deg: %.4f, exact %.4f" % (got, due(8)))
+        doc.openTransaction("The angle")
+        feature.Angle = 20.0
+        doc.recompute()
+        if drafting.mend(doc):
+            doc.recompute()
+        doc.commitTransaction()
+        got = b.body.Shape.Volume
+        _say(abs(got - due(20)) < 1e-2, "met at 20 deg: %.4f, exact %.4f" % (got, due(20)))
+        new = doc.getObject(name)
+        _say(new is not None and drafting.is_own(new), "it is Fission 180's own draft now")
+        _say(drafting.mend(doc) == [], "nothing more to mend")
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def no_more():
     from fission180 import draft_cells
 
@@ -316,7 +566,7 @@ def no_more():
 
 
 def main():
-    for part in (broken_and_post, bores, step, walls, ledge, parted, no_more):
+    for part in (broken_and_post, bores, step, walls, ledge, parted, met, many, beside, barred, rim, met_step, no_more):
         try:
             part()
         except Exception as exc:

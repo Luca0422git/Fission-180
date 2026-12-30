@@ -22,6 +22,7 @@ from . import busy, failed_steps, in_pieces, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 from . import change_log
+from .bodies import at_origin_words, keeps_pieces
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -713,7 +714,10 @@ def _same_geometry(a, b):
 def _passed_already(obj):
     """True when a step that cannot be computed has the shape before it already: what stands on it
     was computed on that. (Giving it again draws the step again and computes everything after
-    it: a design with one red step stood still for that after every change of anything.)"""
+    it: a design with one red step stood still for that after every change of anything.)
+    A split in error keeps its pieces, all of them: there is nothing to give it."""
+    if keeps_pieces(obj):
+        return True
     try:
         base, now = getattr(obj, "BaseFeature", None), obj.Shape
         kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
@@ -1664,7 +1668,7 @@ def problem(obj, broken_before=None):
         broken = shell_rescue.went_wrong(obj)
         if broken:
             return "error", broken
-    note = getattr(obj, WARNING, "")
+    note = getattr(obj, WARNING, "") or at_origin_words(obj)
     if not note and getattr(obj, "ToolBodies", None):
         from . import stray_tools
 
@@ -1708,9 +1712,9 @@ def problem(obj, broken_before=None):
                 "Edit the sketch, delete %s and project the edge again." % ((what,) + words)
             )
         try:
-            from . import sketch_auto_project
+            from . import sketch_auto_project, sketch_spun
 
-            gone = sketch_auto_project.sizes_gone(obj)
+            gone = sketch_auto_project.sizes_gone(obj) or sketch_spun.words(obj)
         except Exception:
             gone = ""
         if gone:
@@ -1775,8 +1779,8 @@ def _lost_across(sketch):
     from . import components
 
     for ref in sketch.OutList:
-        if not components.is_reference(ref):
-            continue
+        if not components.is_reference(ref) or "Source" not in ref.PropertiesList:
+            continue  # (a Spun Profile is hidden like one, and copies nothing)
         source, subs = components.reference_source(ref)
         lost = [s.lstrip("?") for s in subs if s.startswith("?")]
         if lost or source is None or not components.alive(source):

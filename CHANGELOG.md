@@ -44,8 +44,21 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
   edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
 - **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
+- **Draft:** walls tilted so far that they meet each other or another face are joined. They ran through each other, and the part counted as done with a
+  wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
+- **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
+  had moved along the extrude; a saved design gets the right length the next time that step is computed.
+- **Spun Profile** in a part that was moved is drawn on the part's axis; it lay beside the part. An outline made before stays where it is, for what was built
+  on it, and the timeline says so: make the profile again to have it on its axis. A sketch with a Spun Profile no longer stays yellow without a reason.
+- **Intersect** no longer moves a part to its origin when the whole part, or the whole tool, is what is left. **Bend, Hem, Lofted Flange and the corners of a
+  sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
+  says how to put it right.
+- **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
+  other for this, so a sheet with several of them takes somewhat longer; the next full version works them out side by side again.
+- **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
+  The first piece became the whole body again and lay over the others. A design saved in that state needs its tool picked once more.
 - **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
   materials, a simulation and what the AI is told.
 - **The halves of a split body** no longer change places when their component is moved and the design is computed again.

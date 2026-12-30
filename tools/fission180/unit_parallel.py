@@ -28,12 +28,13 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MODULE = os.path.join(ROOT, "src", "Mod", "Fission180")
 UNIT = os.path.join(MODULE, "Fission180Tests", "unit")
-LIMIT = 3600  # seconds one file may take (for one that hangs: cooling took 25 minutes on a slow machine of GitHub)
+LIMIT = 7200  # seconds one file may take (for one that hangs: cooling took 41 minutes on Luca's server, 2026-12-30)
 _ALONE = re.compile(r"^ALONE = True\b", re.M)
 _PYTEST = re.compile(r"^(?:import pytest|from pytest import|(?:async )?def test_)", re.M)  # (unittest passes such functions over)
 _RAN = re.compile(r"^Ran (\d+) tests? in", re.M)
@@ -126,6 +127,49 @@ def surroundings(jobs):
     return env
 
 
+def memory_left(path="/proc/meminfo"):
+    """How many MB of the machine's memory are free, None where that is not told."""
+    try:
+        with open(path, "r", encoding="ascii") as handle:
+            return int(re.search(r"^MemAvailable:\s+(\d+) kB", handle.read(), re.M).group(1)) // 1024
+    except (OSError, AttributeError):
+        return None
+
+
+class Diary:
+    """Says every few minutes which files run and how much memory is left: when GitHub's machine is taken away in the
+    middle, the log on the page is all there is (7.1.1's trial, 2026-12-30: 47 minutes, and not a word in it)."""
+
+    def __init__(self, every=180.0, say=print):
+        self.every, self.say, self.began = every, say, time.monotonic()
+        self.now, self.done, self._over = {}, 0, threading.Event()
+
+    def __enter__(self):
+        threading.Thread(target=self._keep, daemon=True).start()
+        return self
+
+    def __exit__(self, *_exc):
+        self._over.set()
+
+    def _keep(self):
+        while not self._over.wait(self.every):
+            self.say(self.line(), flush=True)
+
+    def line(self):
+        now, free = time.monotonic(), memory_left()
+        running = ", ".join("%s %d s" % (name, now - since) for name, since in sorted(dict(self.now).items()))
+        return "%3d min: %d files done, %s MB of memory left; running: %s" % (
+            (now - self.began) / 60, self.done, "?" if free is None else free, running or "nothing")
+
+    def run(self, path, env=None):
+        self.now[short(path)] = time.monotonic()
+        try:
+            return run(path, env)
+        finally:
+            self.now.pop(short(path), None)
+            self.done += 1
+
+
 def run(path, env=None):
     """(file, passed, output, tests, skipped, seconds)"""
     began = time.monotonic()
@@ -192,13 +236,14 @@ def main(argv):
             log.write("%s\n== %s (%.0f s)\n%s\n" % ("=" * 8, result[0], result[5], result[2]))
             log.flush()
 
-    with concurrent.futures.ThreadPoolExecutor(max(args.jobs, 1)) as pool:
-        env = surroundings(args.jobs)
-        waiting = [pool.submit(run, p, env) for p in order(p for p in paths if p not in apart)]
-        for one in concurrent.futures.as_completed(waiting):
-            keep(one.result())
-    for path in apart:
-        keep(run(path))
+    with Diary() as diary:
+        with concurrent.futures.ThreadPoolExecutor(max(args.jobs, 1)) as pool:
+            env = surroundings(args.jobs)
+            waiting = [pool.submit(diary.run, p, env) for p in order(p for p in paths if p not in apart)]
+            for one in concurrent.futures.as_completed(waiting):
+                keep(one.result())
+        for path in apart:
+            keep(diary.run(path))
     if log:
         log.close()
     bad = sorted(r for r in results if not r[1])

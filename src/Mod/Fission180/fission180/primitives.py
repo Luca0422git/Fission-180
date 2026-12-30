@@ -993,6 +993,7 @@ class PrimitiveFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, lambda: self.tool(obj))
 
     def execute(self, obj):
         kind = KIND_OF_TYPE.get(obj.Fission180Type, "box")
@@ -1008,7 +1009,7 @@ class PrimitiveFeature:
                 "The %s does not overlap the body, so Intersect would leave nothing."
                 % TITLES[kind].lower()
             )
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
     def tool(obj):

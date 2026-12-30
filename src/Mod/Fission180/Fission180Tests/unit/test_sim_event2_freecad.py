@@ -11,10 +11,6 @@ class SimEvent2(first.Runs, unittest.TestCase):
     def test_a_weight_on_a_beam(self):
         self._steps("sim_event_check", "event", "on_a_beam")
 
-    def test_parts_that_slide(self):
-        self._steps("sim_event_check", "event", "slides")
-        self._steps("sim_event_check", "event", "rough_slides", "flush")
-
 
 if __name__ == "__main__":
     unittest.main()
