@@ -909,13 +909,20 @@ def _c_offset(obj, leader, o, refs):
     return g.offset_faces(faces, o["distance"], o.get("offset_type", "sharp"))
 
 
+# In a Thicken step's META: made or edited since 2026-12-30, when the walls round several faces were first made here
+# (thick_rim.py). A step of a design from before goes on as it was made while that works: the steps after it know its
+# faces by the names they got there.
+RIM = "rim"
+
+
 def _c_thicken(obj, leader, o, refs):
     from . import surface_geom as g
 
     faces = faces_of(refs[0])
     if not faces:
         raise NeedsPick("Select the faces (or a surface body) to thicken.")
-    solid = g.thicken(faces, o["thickness"], o["direction"], o["thicken_type"])
+    own = bool(bodies.load_meta(obj, META).get(RIM))
+    solid = g.thicken(faces, o["thickness"], o["direction"], o["thicken_type"], own)
     if core.is_solid_operation(o["operation"]):
         return g.thicken_cut(_base(obj, "solid"), solid, o["operation"])
     return solid
@@ -1440,6 +1447,8 @@ def build(kind, refs, options, feature=None, name=None, live=None):
         )
     if kind == "patch":
         extra[CLOSER] = True
+    if kind == "thicken":
+        extra[RIM] = True
     if kind == "boundary_fill":
         home = bodies.body_of(feature)
         extra["cells"] = [_of_body(home, map(float, p), back=True) for p in options.get("cells") or []]

@@ -16,7 +16,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import kernel_offset
+from . import kernel_offset, thick_rim, tries_outside
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 from . import merge_faces
@@ -2239,6 +2239,8 @@ def offset_faces(faces, distance, offset_type="sharp"):
                 )
         except SurfaceError:
             raise
+        except tries_outside.Fatal:
+            raise SurfaceError(NEVER_ENDS % ("offset", d, "distance"))
         except Exception as exc:
             probe = math.copysign(min(OFFSET_PROBE, abs(d) / 2.0), d)
             if not _offsets_at(piece, probe, join) and not _offsets_at(piece, probe, 2 - join):
@@ -2281,8 +2283,13 @@ def _sharp_offset(piece, d):
             made = shelling._offset(solid, depth, 2, "outside" if depth > 0 else "inside")
             shell = Part.Shell(merge_faces.refined(made).Faces)
             return shell if (shell.Volume > 0) == out else shell.reversed()
-    return kernel_offset.offset(piece, d, 1e-6, False, False, 0, 2, False)
+    return kernel_offset.sharp(piece, d)
 
+
+NEVER_ENDS = (
+    "These faces cannot be %s by %g mm: FreeCAD's geometry kernel never ends on that. Take a %s a little smaller or "
+    "larger, or do a few faces at a time."
+)
 
 OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
 
@@ -2342,10 +2349,10 @@ def _runaway(piece, result, d):
 
 
 # -- CREATE: Thicken -------------------------------------------------------------------------------
-def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
+def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=True):
     """A solid from faces given a thickness (One Side along the normal, Symmetric about the
     faces). Sharp corners meet in an edge, Rounded ones in an arc of the thickness (half of
-    it for Symmetric) about the corner."""
+    it for Symmetric) about the corner. `own`: see thick_rim.between."""
     if not faces:
         raise NeedsPick("Select the faces (or a surface body) to thicken.")
     t = float(thickness)
@@ -2369,11 +2376,13 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
             if piece.ShapeType == "Shell" and piece.isClosed():
                 solid = _thick_closed(piece, t, direction, thicken_type)
             else:
-                solid = _thick_sharp(piece, t, direction)
+                solid = _thick_sharp(piece, t, direction, own)
                 if thicken_type == "rounded":
                     solid = _round_corners(piece, solid, t, direction)
         except SurfaceError:
             raise
+        except tries_outside.Fatal:
+            raise SurfaceError(NEVER_ENDS % ("thickened", t, "thickness"))
         except Exception as exc:
             raise SurfaceError(
                 "These faces cannot be thickened by %g mm. Use a smaller thickness: a "
@@ -2393,6 +2402,21 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
     if not solids:
         raise SurfaceError("Nothing could be thickened. Check the faces.")
     return compound(solids)
+
+
+def thickens(shapes, thickness, direction, thicken_type):
+    """Raises when the faces of the one shape cannot have it (tries_outside: asked in a program beside this one)."""
+    thicken(shapes[0].Faces, thickness, direction, thicken_type)
+
+
+def offsets(shapes, distance, offset_type):
+    offset_faces(shapes[0].Faces, distance, offset_type)
+
+
+def may_not_end(faces, thick):
+    """Is there a thickness (`thick`) or a distance for these faces OpenCASCADE might never come back from?"""
+    pieces = [piece for piece in shells_or_faces(sew(faces)) if len(piece.Faces) > 1 and not piece.isClosed()]
+    return any(kernel_offset.flats(piece) or thick and thick_rim.risky(piece) for piece in pieces)
 
 
 def folds_at(piece, depth, samples=5):
@@ -2447,9 +2471,12 @@ def _thick_closed(piece, t, direction, thicken_type):
         raise SurfaceError(str(exc).replace("Shell Type", "Thicken Type"))
 
 
-def _offset_solid(piece, depth):
+def _offset_solid(piece, depth, own):
     """The solid between a face / shell and its offset by `depth` (corners meet sharp)."""
-    solid = kernel_offset.offset(piece, depth, 1e-6, False, False, 0, 2, True)
+    if len(piece.Faces) > 1:
+        solid = thick_rim.between(piece, depth, own)
+    else:
+        solid = kernel_offset.offset(piece, depth, 1e-6, False, False, 0, 2, True)
     found = list(solid.Solids)
     if not found:
         from .shell_solid import solid_of
@@ -2458,18 +2485,21 @@ def _offset_solid(piece, depth):
     return found[0] if len(found) == 1 else compound(found)
 
 
-def _thick_sharp(piece, t, direction):
+def _thick_sharp(piece, t, direction, own=True):
     if direction != "symmetric":
-        return _offset_solid(piece, t)
+        return _offset_solid(piece, t, own)
     try:  # half the thickness each way: offset back by t/2, then thicken by t
-        moved = kernel_offset.offset(piece, -t / 2.0, 1e-6, False, False, 0, 2, False)
-        base = moved.Shells[0] if moved.Shells else moved.Faces[0]
-        solid = _offset_solid(base, t)
-        if solid.isValid() and solid.Volume > 1e-9:
-            return solid
+        moved = kernel_offset.sharp(piece, -t / 2.0)
+        if not own or all(corner.Tolerance <= thick_rim.LOOSE for corner in moved.Vertexes):
+            base = moved.Shells[0] if moved.Shells else moved.Faces[0]
+            solid = _offset_solid(base, t, own)
+            if solid.isValid() and solid.Volume > 1e-9:
+                return solid
+    except tries_outside.Later:
+        raise
     except Exception:
         pass
-    both = _offset_solid(piece, t / 2.0).fuse(_offset_solid(piece, -t / 2.0))
+    both = _offset_solid(piece, t / 2.0, own).fuse(_offset_solid(piece, -t / 2.0, own))
     return merge_faces.refined(both)
 
 
