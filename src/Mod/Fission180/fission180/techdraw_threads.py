@@ -1,4 +1,4 @@
-"""Makes FreeCAD's TechDraw settings groups before any drawing view is projected.
+"""TechDraw's background jobs: the settings they read are made before the first one, and they run one after the other.
 
 TechDraw projects a drawing view in a background thread, and that thread reads TechDraw's
 settings (TechDraw::Preferences::getPreferenceGroup, for example "debug" in
@@ -12,7 +12,16 @@ ParameterGrp::CreateElement, called by DrawUtil::isCrazy). A fresh profile never
 prepare() runs at start (Init.py), in the main thread, before any drawing can open: it makes
 every group TechDraw's background code reads, so that code only ever finds them. Nothing is
 written in them (an empty group changes no setting).
+
+one_at_a_time() runs when the window starts (InitGui.py). TechDraw has one job a view, and OpenCASCADE's search for
+outlines keeps where it looks in variables all jobs share (Contap_HContTool.cxx): of several views of a big design worked
+out at the same time, one came out without any line now and then, or with a few lines missing and no word about it
+(2026-12-30). Every one of its jobs goes through Qt's own pool, so a pool of one makes them wait for each other, whoever
+asked for the views. A program with core patch 84 has a lock in that search and says so (Part.HLRBRep.SideBySide): there
+the views are worked out side by side.
 """
+
+import sys
 
 ROOT = "User parameter:BaseApp/Preferences/Mod/TechDraw"
 
@@ -49,3 +58,16 @@ def prepare():
             FreeCAD.Console.PrintWarning("[Fission 180] TechDraw settings groups: %s\n" % exc)
         except Exception:
             pass
+
+
+def side_by_side():
+    """The running program can work out several views at once. (Part is loaded when the window starts, 2026-12-30; it is not
+    loaded for this question, and without an answer the views wait for each other.)"""
+    return hasattr(getattr(sys.modules.get("Part"), "HLRBRep", None), "SideBySide")
+
+
+def one_at_a_time():
+    from .compat import QtCore
+
+    if not side_by_side():
+        QtCore.QThreadPool.globalInstance().setMaxThreadCount(1)
