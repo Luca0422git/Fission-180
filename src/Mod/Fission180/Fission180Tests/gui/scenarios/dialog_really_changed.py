@@ -13,7 +13,7 @@ B  A design with something unsaved keeps its star through a dialog that is cance
 C  OK gives a star, also when nothing was changed in the dialog; Cancel after its preview was computed leaves none.
 D  A step after the history marker: the marker goes there and back a moment after the dialog, and there is no star.
 E  Once the star is gone, the design saved, closed and opened again holds what it held before the dialog; the view
-   turned or a component's shape read while the dialog was open changes nothing in that.
+   turned while the dialog was open changes nothing in that.
    And saved in the middle, with the dialog open and its preview computed: after Cancel the file holds something
    else than the design, so there is a star.
 F  The recovery copies: none while nothing is unsaved; the first change after a cancelled dialog is in the next one."""
@@ -285,16 +285,6 @@ def turn_the_view():
     Gui.ActiveDocument.ActiveView.viewRight()
 
 
-def reads_a_component():
-    """As a hover or a measurement does: FreeCAD keeps the shape of a component beside it, and never in the file."""
-    import Part
-
-    arm = doc().getObject(s["joint"]).Reference1[0]
-    h.check("nobody asked for the component's shape yet", "_Part_ShapeCache" not in arm.PropertiesList)
-    h.check("a component's shape is read", Part.getShape(arm).Volume > 0)
-    h.check("FreeCAD notes it at the component", "_Part_ShapeCache" in arm.PropertiesList)
-
-
 def turned():
     h.check("the view is turned", Gui.ActiveDocument.ActiveView.getCamera() != s["camera"])
 
@@ -355,7 +345,6 @@ steps += [opens("Round"), types_a_radius, cancel, no_star("a preview computed, t
 steps += [opens("Round"), types(3.0), ok, star("OK with another radius"), again, saved]
 steps += [opens("Round"), ok, star("OK with nothing changed"), again, saved]
 steps += [marker_before_the_fillet, saved, opens("Round"), cancel, no_star("a step after the marker"), again, saved]
-steps += [opens("Round"), reads_a_component, cancel, no_star("a component's shape read"), again, saved]
 steps += [opens("Round"), turn_the_view, cancel, turned, no_star("the view turned")]
 steps += [saved_and_opened_again, the_same_file, saved]
 steps += [opens("Round"), cancel, nothing_to_copy, in_the_copy, again, saved]

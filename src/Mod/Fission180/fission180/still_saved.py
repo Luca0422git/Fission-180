@@ -145,8 +145,6 @@ def content(owner, prop):
         return getattr(owner, prop)
     if kind == "Part::PropertyPartShape":
         return Shape(getattr(owner, prop))
-    if kind == "Part::PropertyShapeCache":
-        return ABSENT  # (FreeCAD adds it to a component whose shape is read, and never saves it)
     data = bytes(owner.dumpPropertyContent(prop, Compression=0))  # (a zip file with the time in it)
     with zipfile.ZipFile(io.BytesIO(data)) as packed:
         return b"".join(packed.read(name) for name in sorted(packed.namelist()))
