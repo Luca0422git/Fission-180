@@ -5,12 +5,13 @@ the window that has the keyboard: the small one while it is up, then the main wi
 A sketch with a rectangle. A: during a job E is typed, and 7 and Enter when its window has just closed: nothing happens
 in the job, which goes on to its end, and then the rectangle is extruded by 7 mm. B: Enter and Space do not press
 Cancel; Ctrl+Z after them takes the extrude back. C: a job stopped by its button: the E typed in it does nothing.
-D: a question comes up after the job: neither."""
+D: a question comes up after the job: neither. E: keys with Ctrl, and one without a letter: Ctrl+S and Delete run Save
+and Delete (written down here, not run), and F9 the action of a bar that has it, as FreeCAD's own commands do."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
 from Fission180Tests.gui import harness as h
-from PySide6 import QtCore, QtTest, QtWidgets
+from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 
 s = {}
 K = QtCore.Qt
@@ -85,7 +86,8 @@ def went(path, kept, stopped=False):
     h.check("%s: nothing happened in the job" % path, s["same"] and not s["opened"], s)
     h.check("%s: the job %s" % (path, "was stopped" if stopped else "went on to its end"),
             s["stopped"] == stopped and (s["rounds"] == 20) != stopped, s)  # fmt: skip
-    h.check("%s: the keys kept for after it" % path, [k.lower() for k in s["kept"]] == kept, s["kept"])
+    typed = [text.lower() if isinstance(text, str) else "" for text in s["kept"]]
+    h.check("%s: the keys kept for after it" % path, typed == kept, s["kept"])
 
 
 def extruded():
@@ -107,6 +109,33 @@ undo = job("a_job_with_enter", [(K.Key.Key_Return,), (K.Key.Key_Space,), (K.Key.
 undo.done = lambda: quiet() and len(App.ActiveDocument.UndoNames) < len(s["undo"])
 
 
+def written_down():
+    from fission180 import shortcuts
+
+    s.update(ran=[], run=shortcuts._run, bars=[])
+    shortcuts._run = lambda name: s["ran"].append(name)
+    main = Gui.getMainWindow()
+    for name, visible in (("a bar", True), ("a hidden bar", False)):  # (the key of a hidden one does nothing)
+        bar = QtWidgets.QToolBar(name, main)
+        action = QtGui.QAction(name, main)
+        action.setShortcut(QtGui.QKeySequence("F9"))
+        action.triggered.connect(lambda _on=False, n=name: s["ran"].append(n))
+        bar.addAction(action)
+        main.addToolBar(bar)
+        bar.setVisible(visible)
+        s["bars"] += [bar, action]
+
+
+def ran():
+    from fission180 import shortcuts
+
+    shortcuts._run = s["run"]
+    for made in s["bars"]:
+        made.deleteLater()
+    went("E", ["s", "", ""])
+    h.check("E: each ran once", s["ran"] == ["Fission180_Save", "Fission180_Delete", "a bar"], s["ran"])
+
+
 def nothing(path, **how):
     def step():
         from fission180 import typed_ahead
@@ -123,6 +152,7 @@ h.run(
     "typed_ahead",
     [drawn, extrude, extruded, undo, undone,
      job("a_stopped_job", [(K.Key.Key_E,)], stop=True), nothing("C", kept=[], stopped=True),
-     job("a_job_that_asks", [(K.Key.Key_E,)], asks=True), nothing("D", kept=["e"])],
+     job("a_job_that_asks", [(K.Key.Key_E,)], asks=True), nothing("D", kept=["e"]),
+     written_down, job("a_job_with_commands", [(K.Key.Key_S, CTRL), (K.Key.Key_Delete,), (K.Key.Key_F9,)]), ran],
     paced_by="state",
 )  # fmt: skip

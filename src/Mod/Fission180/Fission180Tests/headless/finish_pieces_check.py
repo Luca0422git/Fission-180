@@ -61,7 +61,7 @@ class Points:
     def __init__(self, doc, seen):
         self.doc, self.seen, self.at, self.do = doc, seen, [], None
 
-    def run(self, doc, names, _words, _undo):
+    def run(self, doc, names, _words, _undo, _first=None):
         from fission180 import in_pieces
 
         self.names = names

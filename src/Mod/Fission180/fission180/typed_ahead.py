@@ -13,9 +13,11 @@ are kept here and given to Fission 180 after the job:
   * Esc stays the window's, and a key held down counts once.
 
 A key event sent by a program reaches no shortcut, Qt looks for them with a real one only. _press goes the way Qt goes:
-the widget with the keyboard may keep the key for itself, else a shortcut of its window takes it, else the widget."""
+the widget with the keyboard may keep the key for itself, else a shortcut or an action of its window takes it, else the
+widget gets it."""
 
 import collections
+import functools
 
 from . import held_key, log, warn
 
@@ -80,48 +82,43 @@ def _next_turn(ms):
 
 
 # -- keeping them ----------------------------------------------------------------------------------------
-_classes = []
-
-
+@functools.lru_cache(maxsize=1)
 def _filter_class():
-    """Made once (held_key.py)."""
-    if _classes:
-        return _classes[0]
-    QtCore, _QtGui, _QtWidgets = _qt()
-    E, K = QtCore.QEvent, QtCore.Qt
-    kinds = (E.ShortcutOverride, E.KeyPress, E.KeyRelease)
-    alone = {K.Key_Shift, K.Key_Control, K.Key_Alt, K.Key_AltGr, K.Key_Meta, K.Key_Super_L, K.Key_Super_R,
-             K.Key_CapsLock, K.Key_NumLock, K.Key_ScrollLock, K.Key_unknown, 0}  # fmt: skip
+    from .compat import QtCore
 
     class Keys(QtCore.QObject):
         def __init__(self):
             super().__init__()
+            K = QtCore.Qt
             self.hold = held_key.Hold()
             self.asked = None  # the press that came as Qt's question before it (ShortcutOverride)
+            self.question, self.up = QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyRelease
+            self.kinds = (self.question, QtCore.QEvent.KeyPress, self.up)
+            self.escape = K.Key_Escape
+            self.alone = {K.Key_Shift, K.Key_Control, K.Key_Alt, K.Key_AltGr, K.Key_Meta, K.Key_Super_L,
+                          K.Key_Super_R, K.Key_CapsLock, K.Key_NumLock, K.Key_ScrollLock, K.Key_unknown, 0}  # fmt: skip
 
         def eventFilter(self, _obj, event):
             try:
                 kind = event.type()
-                if kind not in kinds or not event.spontaneous() or not _ours():
+                if kind not in self.kinds or not event.spontaneous() or not _ours():
                     return False
                 key, at = event.key(), event.timestamp()
-                if kind == E.KeyRelease:
+                if kind == self.up:
                     self.hold.released(key, at)
                     return False
-                if key == K.Key_Escape and _dialogs:
+                if key == self.escape and _dialogs:
                     return False
-                # (behind a modal window Qt asks about the key and then does not send it)
-                again, self.asked = self.asked == (key, at), (key, at) if kind == E.ShortcutOverride else None
-                if (kind == E.ShortcutOverride or not again) and not self.hold.pressed(key, at, event.isAutoRepeat()):
-                    if key not in alone:
-                        _keys.append((key, event.modifiers(), event.text()))
+                first = kind == self.question or self.asked != (key, at)  # (else the press that was asked about)
+                self.asked = (key, at) if kind == self.question else None
+                if first and not self.hold.pressed(key, at, event.isAutoRepeat()) and key not in self.alone:
+                    _keys.append((key, event.modifiers(), event.text()))
                 event.accept()  # (no shortcut takes it now)
                 return True
             except Exception as exc:
                 warn("a key during a long job: %s" % exc)
                 return False
 
-    _classes.append(Keys)
     return Keys
 
 
@@ -206,8 +203,12 @@ def _press(key, modifiers, text):
     asked.ignore()  # (as Qt sends it: accepted only by who wants the key)
     app.sendEvent(target, asked)
     found = () if asked.isAccepted() or not shiboken6.isValid(target) else shortcuts(target, key, modifiers)
+    if len(found) > 1:  # (Qt runs neither of two)
+        if isinstance(found[0], QtGui.QShortcut):
+            found[0].activatedAmbiguously.emit()
+        return
     if found:
-        (found[0].activated if len(found) == 1 else found[0].activatedAmbiguously).emit()
+        (found[0].activated.emit if isinstance(found[0], QtGui.QShortcut) else found[0].trigger)()
         return
     for kind in (E.KeyPress, E.KeyRelease):
         if shiboken6.isValid(target):
@@ -216,8 +217,9 @@ def _press(key, modifiers, text):
 
 
 def shortcuts(target, key, modifiers):
-    """The enabled shortcuts that a real key on the widget `target` would set off, by Qt's rules of where one holds."""
-    QtCore, QtGui, QtWidgets = _qt()
+    """What a real key on the widget `target` would set off: the shortcuts (Fission 180's keys) and the actions
+    (FreeCAD's) of its window that have this key, by Qt's rules of where one holds."""
+    QtCore, QtGui, _QtWidgets = _qt()
     K = QtCore.Qt
     shift, plain = K.KeyboardModifier.ShiftModifier, modifiers & ~K.KeyboardModifier.KeypadModifier
     ways = [plain]
@@ -227,19 +229,50 @@ def shortcuts(target, key, modifiers):
     window = target.window()
     while window.windowType() == K.WindowType.Tool and window.parentWidget() is not None:
         window = window.parentWidget().window()  # (a floating panel: the main window's shortcuts work in it)
+
+    def right(keys):
+        return any(its in wanted for its in keys)
+
     found = []
     for shortcut in window.findChildren(QtGui.QShortcut):
-        owner, where = shortcut.parent(), shortcut.context()
-        if not shortcut.isEnabled() or not isinstance(owner, QtWidgets.QWidget) or not owner.isVisible():
-            continue
-        if not any(its in wanted for its in shortcut.keys()):
-            continue
-        if where == K.WidgetShortcut:
-            fits = owner is target
-        elif where == K.WidgetWithChildrenShortcut:
-            fits = owner is target or owner.isAncestorOf(target)
-        else:
-            fits = True
-        if fits:
-            found.append(shortcut)
+        if shortcut.isEnabled() and right(shortcut.keys()):
+            if _holds(shortcut.parent(), shortcut.context(), target, window):
+                found.append(shortcut)
+    for action in window.findChildren(QtGui.QAction):
+        if right(action.shortcuts()) and _action_holds(action, action.shortcutContext(), target, window):
+            found.append(action)
     return found
+
+
+def _holds(owner, where, target, window):
+    """A key of the widget `owner` holds while `target` has the keyboard."""
+    QtCore, _QtGui, QtWidgets = _qt()
+    K = QtCore.Qt
+    if not isinstance(owner, QtWidgets.QWidget) or not owner.isVisible() or not owner.isEnabled():
+        return False
+    if where == K.WidgetShortcut:
+        return owner is target
+    if where == K.WidgetWithChildrenShortcut:
+        return owner is target or owner.isAncestorOf(target)
+    if where == K.ApplicationShortcut:
+        return True
+    tab = owner  # (a key of one design's tab holds in that tab)
+    while tab is not None and not tab.isWindow():
+        if tab.windowType() == K.WindowType.SubWindow:
+            return tab is target or tab.isAncestorOf(target)
+        tab = tab.parentWidget()
+    return owner.window() is window
+
+
+def _action_holds(action, where, target, window):
+    """It can be used, and a bar or widget that is there has it, by itself or in a menu."""
+    if not action.isEnabled() or not action.isVisible():
+        return False
+    QtWidgets = _qt()[2]
+    for owner in action.associatedObjects():
+        if isinstance(owner, QtWidgets.QMenu):
+            if _action_holds(owner.menuAction(), where, target, window):
+                return True
+        elif _holds(owner, where, target, window):
+            return True
+    return False
