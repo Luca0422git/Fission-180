@@ -115,7 +115,7 @@ def closed(doc=None):
     if getattr(doc, "Temporary", False):
         return
     try:
-        for proxy in [getattr(obj, "Proxy", None) for obj in doc.Objects] if doc is not None else ():
+        for proxy in [getattr(obj, "Proxy", None) for obj in getattr(doc, "Objects", ())]:
             for name in ON_PARTS:
                 getattr(proxy, "__dict__", {}).pop(name, None)
     except Exception as exc:
