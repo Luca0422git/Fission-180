@@ -1693,3 +1693,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   the kernel. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
   places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one. In `extrude.py` the `isValid` after
   `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.
+- **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without
+  it (FreeCAD's own fault, not repaired yet, 2026-12-30). `loft_skin.py`, `shell_past.py`, `thread.py` and `mesh_fit.py` pass a number that does nothing
+  today. The repair is one word, but lofts, shells, threads and mesh fits may come out differently with it: run their checks and the golden models then.
