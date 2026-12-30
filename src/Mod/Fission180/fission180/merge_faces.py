@@ -23,6 +23,9 @@ a plate with 100 rounded holes (206 faces), on top of removeSplitter's own 9 ms.
 removeSplitter is only ever run on a copy (splitter()): it changes the edges its input shares
 with its result, and the part it was asked about is often still in use.
 
+Round walls with curves in them (a thread on a rod, a hole across it): _given() says how removeSplitter is made to get
+them right, and _off_wall() looks at what it made.
+
 `order` picks the mergers and their order ("splitter", "unify"): fillet_runout asks for
 UnifySameDomain first.
 """
@@ -31,6 +34,7 @@ from . import shape_read
 
 ON = 1e-5  # mm: a crease's middle lies on a merged edge within this (or the edge's tolerance)
 DIGITS = 6  # a crease kept as it was has the same middle to this many decimals
+PLACES = (0.3, 0.7)  # where an edge is held against its curve on a wall (_looks)
 MICRO = 1e-3  # mm: a merge that makes a new edge shorter than this is not kept
 _COUNTS = {"first": 0, "second": 0, "unmerged": 0}  # which merge refined() kept (tests read it)
 
@@ -295,7 +299,105 @@ def splitter(shape):
     full copy (new curves and surfaces) made the merge of the overhang round on Luca's prism
     fail OpenCASCADE's check, where the merge of the part itself and of this copy pass.
     Callers that only count what it would merge use this too."""
-    return shape.copy(False).removeSplitter()
+    return _given(shape)[0].removeSplitter()
+
+
+def _wall_key(surface):
+    """A key that two walls on one surface share, for the two kinds of round wall that removeSplitter merges; None for
+    any other surface."""
+    kind = type(surface).__name__
+    if kind == "Cylinder":
+        axis, center = surface.Axis, surface.Center
+        along = [round(x, 5) for x in axis]
+        if next((x for x in along if x), 1.0) < 0:
+            along = [-x for x in along]  # (one axis, whichever way it points)
+        foot = center - axis * center.dot(axis)
+        return (kind, round(surface.Radius, 5), *(x + 0.0 for x in along), *(round(x, 5) + 0.0 for x in foot))
+    if kind == "BSplineSurface":
+        u, v = surface.NbUPoles, surface.NbVPoles
+        ends = (surface.getPole(1, 1), surface.getPole(u, v))
+        return (kind, u, v, *(round(x, 4) + 0.0 for point in ends for x in point))
+    return None
+
+
+def _walls_in_pieces(shape, keys=None):
+    """{key: [(a wall of `shape`, its edges that are neither lines nor circles round it)]} of the walls that lie in two
+    pieces or more on one surface and have such edges: those removeSplitter makes anew, a thread's or a cross hole's
+    edges in them. With `keys`: of the walls with these keys, in however many pieces."""
+    by_key = {}
+    surface_of, curve_of, edges_of = shape_read.of("Surface", "Face"), shape_read.of("Curve", "Edge"), shape_read.of("Edges")
+    for face in shape.Faces:
+        try:
+            key = _wall_key(surface_of(face))
+        except Exception:
+            continue
+        if key is not None and (keys is None or key in keys):
+            by_key.setdefault(key, []).append(face)
+    found = {}
+    for key, faces in by_key.items():
+        if keys is None and len(faces) < 2:
+            continue
+        own = ("Line", "Circle") if key[0] == "Cylinder" else ("Line",)
+        walls = []
+        for face in faces:
+            edges = [e for e in edges_of(face) if not _degenerated(e) and type(curve_of(e)).__name__ not in own]
+            if edges:
+                walls.append((face, edges))
+        if walls:
+            found[key] = walls
+    return found
+
+
+def _given(shape):
+    """(the copy of `shape` for removeSplitter, its walls in pieces with curves in them).
+
+    A thread on a rod, or a hole across it that meets the seam: the wall's edges run over its seam line, and
+    removeSplitter then wrote curves on the wall into these edges that do not fit it, also where it could not make one
+    wall of the pieces and gave back the faces it was given (2026-12-30: a rod with a thread on it came out smaller than
+    the bare rod; a pocket a fifth off that counted as valid). Where the wall lies in a place of its own, removeSplitter
+    takes a copy of the surface and works the curves out. FreeCAD's parts always were in such a place, one that moves
+    nothing, until our core patch 29 took these away. So a part with such walls is given one: the result is to the last
+    bit that of core patch 81, the cure in the program itself. (Not every part: the place stays on each face the merge
+    leaves alone, and each look at a face goes through it.)"""
+    import FreeCAD as App
+
+    given = shape.copy(False)
+    walls = _walls_in_pieces(given)
+    if walls:
+        given.transformShape(App.Matrix())  # (a place that moves nothing; patch 29 does not see this one)
+    return given, walls
+
+
+def _looks(curve, first, last):
+    """The places at which an edge is held against `curve`, its curve on a wall: PLACES in each piece of that spline,
+    for between its knots it is furthest off. (The Tesla housing's was off along a 50th of its length only.)"""
+    knots = [first, last]
+    try:
+        knots += [k for k in curve.getKnots() if first < k < last]
+    except Exception:
+        pass  # (a line, an ellipse)
+    knots.sort()
+    return [a + (b - a) * p for a, b in zip(knots, knots[1:]) for p in PLACES]
+
+
+def _off_wall(walls):
+    """True when an edge of `walls` (_walls_in_pieces) lies off its own curve on the wall by more than its tolerance: the next
+    boolean may not find the part then (the round of the Tesla housing: 0.000077 mm, the edge's tolerance 0.000041)."""
+    for face, edges in (wall for one in walls.values() for wall in one):
+        value = face.Surface.value
+        for edge in edges:
+            try:
+                curve, first, last = face.curveOnSurface(edge)[:3]
+                there, start, end = edge.Curve, edge.FirstParameter, edge.LastParameter
+                allowed = edge.Tolerance * 1.0001 + 1e-9
+                on_edge, on_wall, share = there.value, curve.value, (end - start) / (last - first)
+                for place in _looks(curve, first, last):
+                    at = on_wall(place)
+                    if value(at.x, at.y).distanceToPoint(on_edge(start + (place - first) * share)) > allowed:
+                        return True
+            except Exception:
+                continue  # (not told)
+    return False
 
 
 _LAST = {"untouched": None}  # what refined() gave back last, when nothing in it was merged
@@ -341,9 +443,11 @@ def refined(shape, order=("splitter", "unify"), what=""):
         if why and how == "unify":
             break  # (_bad_seam: UnifySameDomain can hang on such a part)
         try:
-            given = shape.copy(False) if how == "splitter" else shape  # (a copy: splitter() says why)
+            given, walls = _given(shape) if how == "splitter" else (shape, ())  # (a copy: splitter() says why)
             merged = given.removeSplitter() if how == "splitter" else _unify(shape)
             same = how == "splitter" and bool(merged.Shells) and _merged_nothing(given, merged)
+            if walls and _off_wall(_walls_in_pieces(merged, walls)) and not _off_wall(_walls_in_pieces(shape, walls)):
+                continue
         except Exception:
             continue
         if same or _kept(shape, merged, why):

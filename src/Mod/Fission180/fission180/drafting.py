@@ -1836,7 +1836,7 @@ def _walls(shape, names, hinge, pull, angle):
     neighbour covers only a piece of a wall's height), slab by slab: there each wall runs from one
     cut to the other. The second tries let a wall go on past its end along its own curve (two round
     walls that cross), the first one along its tangent, as always.
-    The order of the tries stays as it is from 0.1.0-beta.7.1.1 on: another one gives the same draft
+    The order of the tries stays as it is from 0.1.0-beta.7.1 on: another one gives the same draft
     other faces, and later steps lose the ones they hold on to."""
     from . import draft_walls
 

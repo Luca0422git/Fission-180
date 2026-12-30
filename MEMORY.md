@@ -36,12 +36,13 @@ his own (never in this repository, nor its names, sizes or pictures): everything
   - [x] **0.1.0-beta.7.0.6 is out** (2026-12-30 04:07 UTC, run 52663318335, tag and `Release` on f66c166e41, seven files, checksums right): the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
     Properties and Center of Mass a body at a time, joints' origins as kept lists (`origin_marker.py`), a refused fillet leaves the part as it was
     (`kernel_blend.py`), no old centre marks in reopened drawings (`drawing_added.py`), no hole in exported meshes (`whole_mesh.py`).
-  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 63, 65, 67, 68, 70 and 71 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch
+  - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 63, 65, 67, 68, 70, 71 and 81 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch
     solver, names right from the first computing, picking, hidden steps, a crash or a hang in the geometry engine becomes a step in error), the Quest's
     picture that follows the head while Fission computes (`xr_still.cpp` in the Fission180XR module) and its processor levels, Undo and Redo that build only
     what changed (`undo_fast.py`, `built_from.py`), previews in turns (`proposed_operation.PreviewInTurns`). One squashed commit; the parts' own history
-    stayed local. Not tried on a real Quest.
-  - [ ] 0.1.0-beta.7.1.1 (`speed/next8`): a long Draft in pieces with the window alive (`piecewise.py`), walls that cross (`draft_walls._Bent`), the moments of a
+    stayed local. Not tried on a real Quest. Its first build (52698598049) was red: Render left an undo step (names of sizes written into an open
+    dialog's step: `parameters._Opened`), and 81 (threads on a rod came out as wrong solids since core patch 29) had to go in, so what was meant as the
+    next small update went in as well: a long Draft in pieces with the window alive (`piecewise.py`), walls that cross (`draft_walls._Bent`), the moments of a
     big design's safety copy (`recovery_core.py`), temporary folders of crashed runs (`left_folders.py`), the updater's old copies, areas compared with
     what a step was built from (`built_from.py`; 1e-9 mm), GitHub's test groups made by time (`unit_seconds.json`, `scenario_shares.py --learn`).
   - **For the next full release:** wrong arguments that end the program (core patches 72 to 76: at least 83 functions and properties; of 1,223 calls repeated one by one in the released program 361 end it, 861 raise an error, 1 does nothing); the first loose curve or projection in a sketch
