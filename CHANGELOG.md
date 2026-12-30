@@ -20,6 +20,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   come two and a half seconds after your last move, which is just when you go on.
 - **Finish Sketch and Undo** no longer build steps again because of a rounding in the last digit of the areas they are made from.
 - **Looking at a Rigid Group** no longer builds its hidden locks again.
+- **Typing a number in Extrude, Revolve, Sweep or Loft** no longer freezes the window as long while the bodies in their way are worked out.
 - **The first Create Sketch in a big design** no longer waits for the sizes of all bodies: they are read after opening, while nobody waits.
 - **Change Parameters** opens about a third faster in a big design.
 - **Combine with the bodies picked first:** the dialog opens at once, also in a big design; the preview follows a moment later.
