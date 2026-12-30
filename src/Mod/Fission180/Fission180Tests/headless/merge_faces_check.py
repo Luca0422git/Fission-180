@@ -28,6 +28,7 @@ import math
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless.core_patches_check import built
 from fission180 import blend, fillet_robust, fillet_sets, merge_faces
 
 V = App.Vector
@@ -223,7 +224,11 @@ def case_mitred():
     split = _bend(0, 1.3).fuse([_bend(1.3, 2.6)], 1e-5).cut(wedge)
     _print(_clean(split) and split.isValid(), "a mitred bend in pieces passes OpenCASCADE's check")
     off = merge_faces._off_wall(merge_faces._walls_in_pieces(merge_faces.splitter(split), merge_faces._walls_in_pieces(split)))
-    _print(off and max(far for _edge, far in off) < merge_faces.ON, "merged, edges lie a hair off its walls (%d)" % len(off))
+    # (with core patch 81's second part removeSplitter gives them the tolerance itself: none is off, 2026-12-30)
+    _print(
+        max(far for _edge, far in off) < merge_faces.ON if off else built("2026/12/30 10:30"),
+        "merged, edges lie a hair off its walls, or the program says so itself (%d)" % len(off),
+    )
     before = split.getTolerance(1)
     merged = merge_faces.refined(split)
     _print(len(merged.Faces) == 6 and merged.isValid(), "refined() makes one bend of it (%d faces)" % len(merged.Faces))
