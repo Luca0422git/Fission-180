@@ -19,6 +19,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **The safety copy of a big design** is written when nobody minds: right after work you waited for, or while another program is in front. It used to
   come two and a half seconds after your last move, which is just when you go on.
 - **Finish Sketch and Undo** no longer build steps again because of a rounding in the last digit of the areas they are made from.
+- **Looking at a Rigid Group** no longer builds its hidden locks again.
 
 ### Fixed
 
