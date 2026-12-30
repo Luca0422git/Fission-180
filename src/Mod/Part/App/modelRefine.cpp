@@ -24,12 +24,15 @@
 
 
 #include <algorithm>
+#include <cmath>
 #include <numbers>
 #include <iterator>
+#include <optional>
 #include <Bnd_Box.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <BRepAdaptor_Curve.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepGProp.hxx>
 #include <BRepLib.hxx>
@@ -38,6 +41,8 @@
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeSolid.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>
+#include <Geom2d_Curve.hxx>
+#include <Geom2dAdaptor_Curve.hxx>
 #include <Geom_BSplineSurface.hxx>
 #include <Geom_Conic.hxx>
 #include <Geom_CylindricalSurface.hxx>
@@ -65,6 +70,9 @@
 #include <TopExp_Explorer.hxx>
 #include <TopTools_DataMapIteratorOfDataMapOfIntegerListOfShape.hxx>
 #include <TopTools_DataMapIteratorOfDataMapOfShapeShape.hxx>
+#include <TopTools_DataMapOfIntegerListOfShape.hxx>
+#include <TopTools_DataMapOfIntegerShape.hxx>
+#include <TopTools_MapOfShape.hxx>
 #include <TopTools_ListIteratorOfListOfShape.hxx>
 #include <TopTools_ListOfShape.hxx>
 
@@ -197,6 +205,88 @@ FaceAdjacencySplitter::FaceAdjacencySplitter(const TopoDS_Shell& shell)
 }
 
 
+// FISSION180: core-patches.md #81. A spline surface that is closed but not periodic ends at its seam, and no
+// face can run over it: u and v say where that is for the surface of a face, and what lies there.
+class SurfaceEnds
+{
+public:
+    explicit SurfaceEnds(const TopoDS_Face& face)
+        : face(face)
+    {
+        TopLoc_Location location;
+        const Handle(Geom_BSplineSurface) surface = Handle(Geom_BSplineSurface)::DownCast(
+            BRep_Tool::Surface(face, location)
+        );
+        if (!surface.IsNull()) {
+            surface->Bounds(u.first, u.last, v.first, v.last);
+            u.isSeam = !surface->IsUPeriodic() && surface->IsUClosed();
+            v.isSeam = !surface->IsVPeriodic() && surface->IsVClosed();
+        }
+    }
+
+    bool isAny() const
+    {
+        return u.isSeam || v.isSeam;
+    }
+
+    // the edge lies on the seam
+    bool isAt(const TopoDS_Edge& edge) const
+    {
+        return is(edge, [](const Side& side, double least, double most) {
+            const double hair = side.hair();
+            return most <= side.first + hair || least >= side.last - hair;
+        });
+    }
+
+    // the edge runs out of the surface
+    bool isBeyond(const TopoDS_Edge& edge) const
+    {
+        return is(edge, [](const Side& side, double least, double most) {
+            const double hair = side.hair();
+            return least < side.first - hair || most > side.last + hair;
+        });
+    }
+
+private:
+    struct Side
+    {
+        double first {0.0};
+        double last {0.0};
+        bool isSeam {false};
+        double hair() const
+        {
+            return 1e-6 * (last - first);
+        }
+    };
+
+    template<typename Ask>
+    bool is(const TopoDS_Edge& edge, Ask ask) const
+    {
+        if (!isAny()) {
+            return false;
+        }
+        double first {};
+        double last {};
+        const Handle(Geom2d_Curve) curve = BRep_Tool::CurveOnSurface(edge, face, first, last);
+        if (curve.IsNull()) {
+            return false;
+        }
+        gp_XY least = curve->Value(first).XY();
+        gp_XY most = least;
+        constexpr int pieces = 8;
+        for (int i = 1; i <= pieces; ++i) {
+            const gp_XY point = curve->Value(first + (last - first) * i / pieces).XY();
+            least.SetCoord(std::min(least.X(), point.X()), std::min(least.Y(), point.Y()));
+            most.SetCoord(std::max(most.X(), point.X()), std::max(most.Y(), point.Y()));
+        }
+        return (u.isSeam && ask(u, least.X(), most.X())) || (v.isSeam && ask(v, least.Y(), most.Y()));
+    }
+
+    TopoDS_Face face;
+    Side u;
+    Side v;
+};
+
 void FaceAdjacencySplitter::split(const FaceVectorType& facesIn)
 {
     facesInMap.Clear();
@@ -235,8 +325,12 @@ void FaceAdjacencySplitter::recursiveFind(const TopoDS_Face& face, FaceVectorTyp
     outVector.push_back(face);
 
     const TopTools_ListOfShape& edges = faceToEdgeMap.FindFromKey(face);
+    const SurfaceEnds ends(face);  // FISSION180: pieces that meet there are no neighbours (#81)
     TopTools_ListIteratorOfListOfShape edgeIt;
     for (edgeIt.Initialize(edges); edgeIt.More(); edgeIt.Next()) {
+        if (ends.isAt(TopoDS::Edge(edgeIt.Value()))) {
+            continue;
+        }
         const TopTools_ListOfShape& faces = edgeToFaceMap.FindFromKey(edgeIt.Value());
         TopTools_ListIteratorOfListOfShape faceIt;
         for (faceIt.Initialize(faces); faceIt.More(); faceIt.Next()) {
@@ -1046,8 +1140,58 @@ GeomAbs_SurfaceType FaceTypedBSpline::getType() const
     return GeomAbs_BSplineSurface;
 }
 
+// FISSION180: core-patches.md #81. A wall or an edge is what its pieces were: as large, and in the same place
+// (the other half of a closed curve is as long as the right one).
+static GProp_GProps areaOf(const TopoDS_Shape& face)
+{
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(face, props);
+    return props;
+}
+
+static GProp_GProps lengthOf(const TopoDS_Shape& edge)
+{
+    GProp_GProps props;
+    BRepGProp::LinearProperties(edge, props);
+    return props;
+}
+
+template<typename Pieces, typename Measure>
+static bool isTheWhole(const TopoDS_Shape& whole, const Pieces& pieces, Measure measure)
+{
+    constexpr double tolerance = 1e-3;
+    GProp_GProps together;
+    for (const TopoDS_Shape& piece : pieces) {
+        together.Add(measure(piece));
+    }
+    const GProp_GProps one = measure(whole);
+    Bnd_Box box;
+    BRepBndLib::Add(whole, box);
+    return std::fabs(one.Mass() - together.Mass()) <= tolerance * together.Mass()
+        && one.CentreOfMass().Distance(together.CentreOfMass()) <= tolerance * std::sqrt(box.SquareExtent());
+}
+
+// FISSION180: core-patches.md #81. The pieces go all around: they have both sides of the seam.
+static bool isAllAround(const FaceVectorType& pieces)
+{
+    TopTools_MapOfShape seen;
+    for (const TopoDS_Face& piece : pieces) {
+        const SurfaceEnds ends(piece);
+        for (TopExp_Explorer it(piece, TopAbs_EDGE); it.More(); it.Next()) {
+            if (ends.isAt(TopoDS::Edge(it.Current())) && !seen.Add(it.Current())) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 TopoDS_Face FaceTypedBSpline::buildFace(const FaceVectorType& faces) const
 {
+    // FISSION180: asked before anything is done to the pieces, whose edges other shapes have too (#81)
+    if (isAllAround(faces)) {
+        return {};
+    }
     std::vector<TopoDS_Wire> wires;
 
     std::vector<EdgeVectorType> splitEdges;
@@ -1105,7 +1249,20 @@ TopoDS_Face FaceTypedBSpline::buildFace(const FaceVectorType& faces) const
         return {};
     }
 
-    return faceFixer.Face();
+    // FISSION180: ShapeFix may have put it, or one of its edges, on the other side of the seam (#81)
+    const TopoDS_Face face = faceFixer.Face();
+    const SurfaceEnds ends(face);
+    if (ends.isAny()) {
+        for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
+            if (ends.isBeyond(TopoDS::Edge(it.Current()))) {
+                return {};
+            }
+        }
+        if (!isTheWhole(face, faces, areaOf)) {
+            return {};
+        }
+    }
+    return face;
 }
 
 FaceTypedBSpline& ModelRefine::getBSplineObject()
@@ -1120,6 +1277,105 @@ FaceUniter::FaceUniter(const TopoDS_Shell& shellIn)
     : modifiedSignal(false)
 {
     workShell = shellIn;
+}
+
+// FISSION180: core-patches.md #81. Of two pieces of a closed spline that meet at its seam, BRepLib_FuseEdges
+// makes an edge that runs somewhere else. The pieces of such edges go into avoid: they stay as they are.
+static bool addWronglyJoined(BRepLib_FuseEdges& fuse, TopTools_IndexedMapOfShape& avoid)
+{
+    TopTools_DataMapOfIntegerListOfShape pieces;
+    TopTools_DataMapOfIntegerShape joined;
+    fuse.Edges(pieces);
+    fuse.ResultEdges(joined);
+    bool isAny = false;
+    for (TopTools_DataMapIteratorOfDataMapOfIntegerListOfShape it(pieces); it.More(); it.Next()) {
+        if (joined.IsBound(it.Key()) && !isTheWhole(joined.Find(it.Key()), it.Value(), lengthOf)) {
+            isAny = true;
+            for (TopTools_ListIteratorOfListOfShape piece(it.Value()); piece.More(); piece.Next()) {
+                avoid.Add(piece.Value());
+            }
+        }
+    }
+    return isAny;
+}
+
+// FISSION180: core-patches.md #81. A wall that is made anew gives its edges a curve on the new surface, up to
+// 2e-6 mm off where a bend is cut at 45 degrees, and an edge that is made of several pieces gets the least
+// tolerance there is, whatever those had. Nobody looked: OpenCASCADE refused the part as faulty in booleans.
+static double howFarOff(const TopoDS_Edge& edge, const TopoDS_Face& face, int pieces)
+{
+    // (ShapeAnalysis_Edge::CheckSameParameter() finds no curve of an edge that has a location, and says 0)
+    const BRepAdaptor_Curve curve(edge);
+    const BRepAdaptor_Curve onFace(edge, face);
+    const double first = curve.FirstParameter();
+    const double step = (curve.LastParameter() - first) / pieces;
+    double off = 0.0;
+    for (int i = 0; i <= pieces; ++i) {
+        off = std::max(off, curve.Value(first + i * step).Distance(onFace.Value(first + i * step)));
+    }
+    return off;
+}
+
+static void setTolerance(const TopoDS_Edge& edge, const TopoDS_Face& face)
+{
+    double first {};
+    double last {};
+    if (BRep_Tool::Degenerated(edge) || !BRep_Tool::SameParameter(edge)
+        || BRep_Tool::Curve(edge, first, last).IsNull()) {
+        return;
+    }
+    const Handle(Geom2d_Curve) onFace = BRep_Tool::CurveOnSurface(edge, face, first, last);
+    if (onFace.IsNull()) {
+        return;
+    }
+    // (an approximated curve may be off in a short piece only: 20 points missed it)
+    constexpr int some = 4;
+    constexpr int many = 200;
+    constexpr double margin = 1.05;
+    constexpr double most = 1e-5;  // an edge that is further off is wrong, and has to be seen to be
+    const bool isLine = Geom2dAdaptor_Curve(onFace).GetType() == GeomAbs_Line;
+    const double off = howFarOff(edge, face, isLine ? some : many) * margin;
+    if (off > most || off <= BRep_Tool::Tolerance(edge)) {
+        return;
+    }
+    const BRep_Builder builder;
+    builder.UpdateEdge(edge, off);
+    for (TopExp_Explorer end(edge, TopAbs_VERTEX); end.More(); end.Next()) {
+        builder.UpdateVertex(TopoDS::Vertex(end.Current()), off);  // (only ever makes it larger)
+    }
+}
+
+static void setTolerances(
+    const TopoDS_Shell& shell,
+    const TopTools_DataMapOfIntegerListOfShape& pieces,
+    const TopTools_DataMapOfIntegerShape& joined
+)
+{
+    TopTools_MapOfShape ofPieces;
+    const BRep_Builder builder;
+    for (TopTools_DataMapIteratorOfDataMapOfIntegerListOfShape it(pieces); it.More(); it.Next()) {
+        if (joined.IsBound(it.Key())) {
+            const TopoDS_Edge& edge = TopoDS::Edge(joined.Find(it.Key()));
+            for (TopTools_ListIteratorOfListOfShape piece(it.Value()); piece.More(); piece.Next()) {
+                builder.UpdateEdge(edge, BRep_Tool::Tolerance(TopoDS::Edge(piece.Value())));
+            }
+            ofPieces.Add(edge);
+        }
+    }
+    for (TopExp_Explorer faces(shell, TopAbs_FACE); faces.More(); faces.Next()) {
+        const TopoDS_Face& face = TopoDS::Face(faces.Current());
+        const GeomAbs_SurfaceType type = BRepAdaptor_Surface(face, Standard_False).GetType();
+        const bool isMadeAnew = type == GeomAbs_Cylinder || type == GeomAbs_BSplineSurface;
+        if (!isMadeAnew && ofPieces.IsEmpty()) {
+            continue;
+        }
+        for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More(); edges.Next()) {
+            const TopoDS_Edge& edge = TopoDS::Edge(edges.Current());
+            if (isMadeAnew || ofPieces.Contains(edge)) {
+                setTolerance(edge, face);
+            }
+        }
+    }
 }
 
 bool FaceUniter::process()
@@ -1238,21 +1494,26 @@ bool FaceUniter::process()
             }
         }
 
-        BRepLib_FuseEdges edgeFuse(workShell);
+        std::optional<BRepLib_FuseEdges> edgeFuse(std::in_place, workShell);  // FISSION180: was no optional
 // TODO: change this version after occ fix. Freecad Mantis 1450
 #if OCC_VERSION_HEX <= 0x7fffff
         TopTools_IndexedMapOfShape map;
         collectConicEdges(workShell, map);
-        edgeFuse.AvoidEdges(map);
+        edgeFuse->AvoidEdges(map);
+        // FISSION180: core-patches.md #81
+        if (addWronglyJoined(*edgeFuse, map)) {
+            edgeFuse.emplace(workShell);
+            edgeFuse->AvoidEdges(map);
+        }
 #endif
         TopTools_DataMapOfShapeShape affectedFaces;
-        edgeFuse.Faces(affectedFaces);
+        edgeFuse->Faces(affectedFaces);
         TopTools_DataMapIteratorOfDataMapOfShapeShape mapIt;
         for (mapIt.Initialize(affectedFaces); mapIt.More(); mapIt.Next()) {
             ShapeFix_Face faceFixer(TopoDS::Face(mapIt.Value()));
             faceFixer.Perform();
         }
-        workShell = TopoDS::Shell(edgeFuse.Shape());
+        workShell = TopoDS::Shell(edgeFuse->Shape());
 
         // A difference of orientation between original and fused faces was previously detected
         if (checkFinalShell) {
@@ -1269,7 +1530,7 @@ bool FaceUniter::process()
         }
         // update the list of modifications
         TopTools_DataMapOfShapeShape faceMap;
-        edgeFuse.Faces(faceMap);
+        edgeFuse->Faces(faceMap);
         for (mapIt.Initialize(faceMap); mapIt.More(); mapIt.Next()) {
             bool isModifiedFace = false;
             for (auto& it : modifiedShapes) {
@@ -1290,8 +1551,9 @@ bool FaceUniter::process()
         // https://sourceforge.net/apps/mantisbt/free-cad/view.php?id=873
         TopTools_DataMapOfIntegerListOfShape oldEdges;
         TopTools_DataMapOfIntegerShape newEdges;
-        edgeFuse.Edges(oldEdges);
-        edgeFuse.ResultEdges(newEdges);
+        edgeFuse->Edges(oldEdges);
+        edgeFuse->ResultEdges(newEdges);
+        setTolerances(workShell, oldEdges, newEdges);  // FISSION180: core-patches.md #81
         TopTools_DataMapIteratorOfDataMapOfIntegerListOfShape edgeMapIt;
         for (edgeMapIt.Initialize(oldEdges); edgeMapIt.More(); edgeMapIt.Next()) {
             const TopTools_ListOfShape& edges = edgeMapIt.Value();
