@@ -27,6 +27,7 @@ AREA_TOL = 1e-7  # mm2: as sketch_regions leaves out
 # then on, and FreeCAD is no longer asked (MakeInternals off), so its "Condition failed" and
 # "Failed to make face for sketch" lines are not printed on every recompute of it.
 OWN = "Fission180Areas"
+_JUST = set()  # (document, sketch) taken over for lines over each other, and not computed since
 
 
 def own_areas(sketch):
@@ -45,6 +46,15 @@ def _take_over(sketch):
         sketch.setEditorMode(OWN, 2)
     setattr(sketch, OWN, True)
     sketch.MakeInternals = False
+
+
+def _give_back(sketch):
+    """The lines that lay over each other do no more, and the sketch was not computed in between: a line drawn along
+    another one, which becomes one with it a moment later (sketch_infer). FreeCAD makes its areas as before; else they
+    had no names from then on, and what is made from them was built at every change of the sketch."""
+    _JUST.discard((sketch.Document.Name, sketch.Name))
+    setattr(sketch, OWN, False)
+    sketch.MakeInternals = True
 
 
 def _boxed(faces):
@@ -238,12 +248,18 @@ class Filler:
         if prop != "Geometry":
             return
         try:
-            if not obj.isDerivedFrom("Sketcher::SketchObject") or own_areas(obj):
+            if not obj.isDerivedFrom("Sketcher::SketchObject"):
+                return
+            key = obj.Document.Name, obj.Name
+            if own_areas(obj):
+                if key in _JUST and not obj.Document.Transacting and not overlapping_lines(obj):
+                    _give_back(obj)
                 return
             if not getattr(obj, "MakeInternals", False) or len(obj.Geometry) > MAX_EDGES:
                 return
             if overlapping_lines(obj):
                 _take_over(obj)
+                _JUST.add(key)
                 from . import log
 
                 log(
@@ -266,6 +282,7 @@ class Filler:
                     log("%s: its flat pieces are not merged, that gave a solid with a fault in it" % obj.Label)
                 return
             if obj.isDerivedFrom("Sketcher::SketchObject"):
+                _JUST.discard((obj.Document.Name, obj.Name))
                 if "Fission180PartdownSketch" in obj.PropertiesList:
                     from .partdown import follow
 
@@ -293,6 +310,7 @@ class Filler:
     def slotDeletedDocument(self, doc):
         for key in [k for k in _FOUND if k[0] == doc.Name]:
             del _FOUND[key]
+        _JUST.difference_update([k for k in _JUST if k[0] == doc.Name])
 
 
 _filler = {"observer": None}

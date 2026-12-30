@@ -4,6 +4,9 @@
 2026-12-23, never released: that work ran with Undo switched off, which empties the list, and FreeCAD activates a NEW
 design for the first time only when one comes back to it from another one. All its steps were gone from Undo.
 
+And what is asked at every property of a file that is read (doc_epoch.reading: the same answer as the design's own
+Restoring, asked once per object), and what an opening puts off (doc_epoch.held: done once, when it is over).
+
 unit/test_doc_opened.py runs this; it prints "opened BAD ..." per failed check and "opened done <n>" at the end."""
 
 import os
@@ -68,6 +71,71 @@ def checks():
     one.undo()
     check(one.getObject("Front") is None, "and one Undo takes it back")
     doc_opened._callbacks.remove(after)
+    while_reading(path)
+
+
+class _Told:
+    """Told of every property: what reading() says beside the design itself."""
+
+    def __init__(self):
+        self.count, self.true, self.wrong, self.done = 0, 0, [], []
+
+    def slotChangedObject(self, obj, prop):
+        from fission180 import doc_epoch
+
+        said, is_so = doc_epoch.reading(obj), bool(obj.Document.Restoring)
+        self.count, self.true = self.count + 1, self.true + is_so
+        if said != is_so:
+            self.wrong.append((obj.Name, prop, said))
+        if is_so and doc_epoch.opening() and not doc_epoch.held(self.work):
+            self.wrong.append("not put off")
+
+    slotBeforeChangeObject = slotChangedObject
+
+    def work(self):
+        from fission180 import doc_epoch
+
+        self.done.append((any(d.Restoring for d in App.listDocuments().values()), doc_epoch.opening()))
+
+
+def while_reading(path):
+    from fission180 import doc_epoch
+
+    told = _Told()
+
+    def says(what, reads):
+        """Told since the last time, all of it while a file is read or none, and always the same answer."""
+        ok = told.count and told.true == (told.count if reads else 0) and not told.wrong
+        check(ok, what, (told.count, told.true, told.wrong[:5]))
+        told.count, told.true, told.wrong = 0, 0, []
+
+    App.addDocumentObserver(told)
+    try:
+        doc = App.openDocument(path)
+        says("each property while a file is opened", True)
+        # (FreeCAD shows the design before anything else has its turn: not at the end of the opening, but before that)
+        check(told.done == [(False, True)], "what was to be done then is, once, when the file is read", told.done)
+        check(doc_epoch.held(told.work) is False, "...and nothing is put off any more")
+        del told.done[:]
+        doc_epoch._OPENED.append(told.work)  # (of a design that is never the active one: a timer does it)
+        doc_epoch.opened()
+        doc_epoch.opened()
+        check(told.done == [(False, False)], "...or a moment later, once", told.done)
+        doc.Box.Length = 7
+        doc.recompute()
+        says("a change of an open design", False)
+        doc.copyObject([doc.Box], True)
+        says("copies read into it", True)
+        doc.Box.Length = 8
+        says("a change after them", False)
+        doc.restore()
+        says("a Revert", True)
+        doc.Box.Length = 9
+        says("a change after that", False)
+        App.closeDocument(doc.Name)
+    finally:
+        App.removeDocumentObserver(told)
+    check(not doc_epoch.held(told.work), "with no file being read nothing is put off")
 
 
 def main():

@@ -348,6 +348,85 @@ def _area_notes():
         App.closeDocument(doc.Name)
 
 
+def _is_right(doc, objects, what):
+    """Everything is as it comes out when all of it is computed anew."""
+    from fission180 import undo_fast
+
+    def now():
+        return [(o.Name, getattr(o, "Profile", None) and o.Profile[1], round(o.Shape.Volume, 6),
+                 round(o.Shape.Length, 6), o.Shape.ElementMapSize) for o in objects]  # fmt: skip
+
+    waits, was = _touched(doc), now()
+    counted = undo_fast.ledger(doc.Name).seq
+    for obj in doc.Objects:
+        obj.touch()
+    with undo_fast.rebuilding(doc):
+        doc.recompute()
+    undo_fast.ledger(doc.Name).seq = counted
+    _print(not waits and was == now(), what, (waits, was, now()))
+
+
+def _more_than_areas(around):
+    """What a step takes from a sketch besides its areas counts as well: a Revolve around a line of the sketch, and
+    an Extrude as long as a dimension of it says. That line, that dimension changed, a line drawn beside it, Finish
+    Sketch, Ctrl+Z: the areas are the very same ones, and the step is built. `around`: the Revolve, else the Extrude
+    (one at a time: what is built on a step that is built is built anyway)."""
+    from fission180 import undo_fast
+
+    doc = App.newDocument("UndoMoreThanAreas")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.MakeInternals = True
+    sketch.addGeometry(Part.Circle(V(20, 0, 0), V(0, 0, 1), 5), False)
+    sketch.addGeometry(Part.LineSegment(V(0, -10, 0), V(0, 10, 0)), True)
+    for point in (1, 2):
+        where = sketch.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 1, point, 0.0))
+        sketch.renameConstraint(where, "End%d" % point)
+    sketch.addGeometry(Part.LineSegment(V(0, 40, 0), V(6, 40, 0)), True)
+    sketch.renameConstraint(sketch.addConstraint(Sketcher.Constraint("DistanceX", 2, 1, 2, 2, 6.0)), "Long")
+    doc.recompute()
+    step = body.newObject("PartDesign::Revolution" if around else "PartDesign::Pad", "Step")
+    step.Profile = (sketch, ["InternalFace1"])
+    if around:
+        step.ReferenceAxis, step.Angle = (sketch, ["Axis0"]), 360
+    else:
+        step.setExpression("Length", "Sketch.Constraints.Long")
+    doc.recompute()
+    doc.recompute()
+    doc.clearUndos()
+
+    def changed(work):
+        doc.openTransaction("Edit sketch")
+        work()
+        doc.commitTransaction()
+
+    def to(value, *names):
+        return lambda: [sketch.setDatum(name, App.Units.Quantity("%s mm" % value)) for name in names]
+
+    def lies():  # (how far the ring reaches, or how high the disk is)
+        box = step.Shape.optimalBoundingBox(False)
+        return round(box.XMin if around else box.ZMax, 3)
+
+    names, value, was, then = (("End1", "End2"), 1, -25, -23) if around else (("Long",), 8, 6, 8)
+    try:
+        _print(lies() == was and step.isValid(), "a design to try it on", lies())
+        changed(to(value, *names))
+        changed(lambda: sketch.addGeometry(Part.LineSegment(V(40, 0, 0), V(50, 0, 0)), False))
+        changed(doc.recompute)
+        _print(lies() == then, "%s of the sketch changed" % names[0], lies())
+        for times, wanted in ((2, then), (1, was)):
+            for _ in range(times):
+                doc.undo()
+            if not undo_fast.settle_without_rebuild(doc):
+                with undo_fast.rebuilding(doc):
+                    doc.recompute()
+            _print(lies() == wanted, "...Ctrl+Z: what takes more than areas is built", (lies(), wanted))
+            _is_right(doc, (sketch, step, body), "...and all is right")
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def _beside_the_areas(between):
     """Lines drawn in a sketch beside the areas the part is made of, one after the other, and Finish Sketch. Each
     Ctrl+Z and Ctrl+Y after it computes the sketch alone (the state between two lines was never built, and all that
@@ -423,19 +502,7 @@ def _beside_the_areas(between):
         return fast, sorted(set(computed.names))
 
     def is_right(what):
-        """Everything is as it comes out when all of it is computed anew."""
-        def now():
-            return [(o.Name, getattr(o, "Profile", None) and o.Profile[1], round(o.Shape.Volume, 6),
-                     round(o.Shape.Length, 6), o.Shape.ElementMapSize) for o in (sketch, pad, on_it, hole, body)]  # fmt: skip
-
-        waits, was = _touched(doc), now()
-        counted = undo_fast.ledger(doc.Name).seq
-        for obj in doc.Objects:
-            obj.touch()
-        with undo_fast.rebuilding(doc):
-            doc.recompute()
-        undo_fast.ledger(doc.Name).seq = counted
-        _print(not waits and was == now(), what, (waits, was, now()))
+        _is_right(doc, (sketch, pad, on_it, hole, body), what)
 
     try:
         numbers = {pad.Profile[1][0]}
@@ -629,4 +696,6 @@ def main():
     _closed_after_an_undo()
     _beside_the_areas(False)
     _beside_the_areas(True)
+    _more_than_areas(True)
+    _more_than_areas(False)
     print("\nundo check done %d" % _count[0], flush=True)

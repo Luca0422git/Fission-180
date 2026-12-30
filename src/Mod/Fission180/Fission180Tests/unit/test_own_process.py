@@ -54,6 +54,17 @@ class TestOwnProcess(unittest.TestCase):
         self.assertEqual(there["sum"], here["sum"])
         self.assertEqual((self._count("runs"), self._count("here"), self._left()), (1, 0, []))
 
+    def test_numpy_takes_one_thread_there_unless_the_person_says_another_number(self):
+        given = os.environ.pop("OPENBLAS_NUM_THREADS", None)
+        try:
+            self.assertEqual(own_process.run(jobs.threads), "1")
+            os.environ["OPENBLAS_NUM_THREADS"] = "3"
+            self.assertEqual(own_process.run(jobs.threads), "3")
+        finally:
+            os.environ.pop("OPENBLAS_NUM_THREADS")
+            if given is not None:
+                os.environ["OPENBLAS_NUM_THREADS"] = given
+
     @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "Linux")
     def test_its_own_file_is_closed_while_it_works(self):
         self.assertEqual([f for f in own_process.run(jobs.open_files) if "in.pkl" in f], [])  # (Windows deletes no open file)

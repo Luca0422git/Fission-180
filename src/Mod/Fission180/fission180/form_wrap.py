@@ -259,21 +259,28 @@ def _sum(row, values, many):
 def nearest_of(points, places, ways=None, looks=None):
     """For each place the number of the nearest of `points`; with ways (of the places) and looks (of the points)
     only one that looks to the same side, -1 where none does among the nearest eight."""
-    out = np.empty(len(places), dtype=np.int64)
+    if ways is None:
+        return _nearest(points, places, 1)[:, 0]
+    few = _nearest(points, places, min(8, len(points)))
+    same = np.einsum("ij,ikj->ik", ways, looks[few]) > 0
+    return np.where(same.any(1), few[np.arange(len(few)), same.argmax(1)], -1)
+
+
+def _nearest(points, places, count):
+    """The numbers of the `count` nearest of `points` for each place, nearest first."""
+    try:
+        from scipy.spatial import cKDTree
+    except ImportError:
+        cKDTree = None  # (a headset has no SciPy: each with each)
+    if cKDTree is not None and np.isfinite(places).all() and np.isfinite(points).all():
+        return cKDTree(points).query(places, k=range(1, count + 1))[1]
+    out = np.empty((len(places), count), dtype=np.int64)
     square = (points**2).sum(1)
     for k in range(0, len(places), 1024):
-        some = places[k:k + 1024]
-        far = square[None] - 2 * some @ points.T
-        if ways is None:
-            out[k:k + 1024] = far.argmin(1)
-            continue
-        few = np.argpartition(far, min(8, len(points) - 1), axis=1)[:, :8]
-        cost = np.take_along_axis(far, few, 1)
-        same = np.einsum("ij,ikj->ik", ways[k:k + 1024], looks[few]) > 0
-        cost = np.where(same, cost, np.inf)
-        best = cost.argmin(1)
-        rows = np.arange(len(some))
-        out[k:k + 1024] = np.where(np.isfinite(cost[rows, best]), few[rows, best], -1)
+        far = square[None] - 2 * places[k:k + 1024] @ points.T
+        few = np.argpartition(far, min(count, len(points) - 1), axis=1)[:, :count]
+        order = np.argsort(np.take_along_axis(far, few, 1), axis=1, kind="stable")
+        out[k:k + 1024] = np.take_along_axis(few, order, 1)
     return out
 
 

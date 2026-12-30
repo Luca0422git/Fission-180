@@ -759,6 +759,32 @@ def exported():
     check(len(App.listDocuments()) == 1, "no copy is left open")
 
 
+def exported_with_a_gap():
+    """What the mesher leaves open in one configuration's file is told with the configuration, the body and the place."""
+    from fission180 import configurations_export as ce, whole_mesh
+    from Fission180Tests.headless import whole_mesh_check
+
+    doc = design("Gaps")[0]
+    corner = doc.addObject("PartDesign::Body", "Corner")
+    corner.newObject("PartDesign::Feature", "Base").Shape = whole_mesh_check.cut_corner()
+    corner.Tip = corner.Group[-1]
+    doc.recompute()
+    conf.create(doc)
+    first, name = rows(doc)[0]["id"], rows(doc)[0]["name"]
+    fine = {"level": "Custom", "surface": 0.127, "normal": 30}
+    tries, whole_mesh.GAP = whole_mesh.GAP, ()  # (else a finer mesh closes this one)
+    try:
+        done = ce.export_configurations(doc, [first], tempfile.mkdtemp(), "STL (Binary)", **fine)
+        after = ce.export_configurations(doc, [first], tempfile.mkdtemp(), "STEP")
+    finally:
+        whole_mesh.GAP = tries
+    check(done["gaps"] == [(name, "Corner", "near its back")] and len(done["files"]) == 1, "a gap: which configuration, body and place", done)
+    told = ce.gaps_said(done["gaps"] * 5)
+    check("%s: Corner near its back; " % name in told and "2 more)" in told, "... in the closing message, three of them at most", told)
+    check(after["gaps"] == [] and ce.gaps_said([]) == "", "a STEP has no triangles", after)
+    App.closeDocument(doc.Name)
+
+
 def drawn():
     """A drawing of a configuration that is not active. The lengths come from the view's own
     lines: the front view of Bracket is 20 x 5 with the second block (to x = 60)."""
@@ -1299,7 +1325,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, what_fails_is_told_once, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, copies_of_a_jointed_part, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, what_fails_is_told_once, each_step_is_looked_at_once, one_object_configured, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, copies_of_a_jointed_part, linked_material, material_of_a_component, exported, exported_with_a_gap, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:

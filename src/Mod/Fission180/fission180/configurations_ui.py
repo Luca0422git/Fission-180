@@ -1143,8 +1143,8 @@ class ExportConfigurationsDialog(SelectDialog):
         if stopped:
             self._state()
             self.message.setText(
-                "⚠ Stopped. Files written before that, in %s: %d."
-                % (self.folder.text(), len(done["files"]))
+                "⚠ Stopped. Files written before that, in %s: %d.%s"
+                % (self.folder.text(), len(done["files"]), ce.gaps_said(done["gaps"]))
             )
             return
         if done["failed"]:
@@ -1154,14 +1154,15 @@ class ExportConfigurationsDialog(SelectDialog):
                     why if why.startswith(name) else "%s: %s" % (name, why)
                     for name, why in done["failed"]
                 )
+                + (("." + ce.gaps_said(done["gaps"])) if done["gaps"] else "")
             )
             self._state()
             return
         export_ui._remember_folder(self.folder.text())
         QtWidgets.QDialog.accept(self)
         commands.tell(
-            "%d configuration%s exported to %s."
-            % (len(done["files"]), "" if len(done["files"]) == 1 else "s", self.folder.text())
+            "%d configuration%s exported to %s.%s"
+            % (len(done["files"]), "" if len(done["files"]) == 1 else "s", self.folder.text(), ce.gaps_said(done["gaps"]))
         )
 
 

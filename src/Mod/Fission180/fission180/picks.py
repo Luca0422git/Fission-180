@@ -51,8 +51,8 @@ import re
 
 import FreeCAD as App
 
-from . import change_log, curves, failed_steps, lineage, log, params_recompute, pattern_copies, projected_curves
-from . import revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
+from . import change_log, curves, doc_epoch, failed_steps, lineage, log, params_recompute, pattern_copies
+from . import projected_curves, revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -1488,6 +1488,8 @@ class Keeper:
             _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (one of that name that was deleted)
 
     def slotBeforeChangeObject(self, obj, prop):
+        if doc_epoch.reading(obj):
+            return
         if prop == "Shape":
             pattern_copies.shape_changes(obj)
             self._shape_changes(obj)

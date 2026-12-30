@@ -31,7 +31,7 @@ class Opening(unittest.TestCase):
 
         from fission180 import doc_opened
 
-        did = {"run": [], "later": [], "opening": True}
+        did = {"run": [], "later": [], "opening": True, "turns": {}}
         doc = SimpleNamespace(Name="A", Label="A", Restoring=False)
         patches = {
             "_doc": lambda name: doc,
@@ -39,6 +39,9 @@ class Opening(unittest.TestCase):
             "_run_untracked": lambda d, work=None: did["run"].append((d.Name, work)),
             "_later": did["later"].append,
             "_window": lambda: True,
+            "_picture": lambda d: did["run"].append("picture of %s" % d.Name),
+            "_shown": [],
+            "turns": SimpleNamespace(soon=lambda fn, key, doc: did["turns"].__setitem__(key, fn)),
         }
         for name, instead in patches.items():
             patch = mock.patch.object(doc_opened, name, instead)
@@ -50,6 +53,8 @@ class Opening(unittest.TestCase):
         return doc_opened._Watch(), doc, did
 
     def test_the_work_after_opening_waits_for_the_end_of_it(self):
+        from fission180 import doc_opened
+
         # (FreeCAD handles events once more after Restoring went off and before the file is open: steps were computed)
         watch, doc, did = self._watch()
         watch.episode.reading.add("A")
@@ -59,8 +64,36 @@ class Opening(unittest.TestCase):
         self.assertIn("A", watch.waits)
         did["opening"] = False
         did["later"].pop()()
-        self.assertEqual(len(did["run"]), 2)
+        self.assertEqual(did["run"], ["A", "picture of A"])
+        self._turns(watch, did)
+        self.assertEqual(did["run"], ["A", "picture of A", ("A", doc_opened._compute_what_waits)])
         self.assertEqual((did["later"], watch.waits), ([], set()))
+
+    def _turns(self, watch, did):
+        """What was asked for in turns of its own; the design counts as worked on until the last is done."""
+        turns, did["turns"] = list(did["turns"].values()), {}
+        for turn in turns:
+            self.assertIn("A", watch.waits)
+            turn()
+
+    def test_what_takes_a_while_comes_after_the_first_picture(self):
+        # (a design that was open already stood there with its window frozen while some of its steps were computed)
+        from fission180 import doc_opened
+
+        watch, doc, did = self._watch()
+        did["opening"] = False
+        doc_opened._shown.append("names")
+        watch.episode.created("A")
+        watch.slotActivateDocument(doc)
+        did["later"].pop()()
+        self.assertEqual(did["run"], [("A", None), "A", "picture of A"])
+        first = list(did["turns"])
+        watch.episode.reading.add("A")
+        watch._reverted("A")  # a Revert before that is done: all of it once
+        self.assertEqual(list(did["turns"]), first)
+        self._turns(watch, did)
+        self.assertEqual(did["run"][5:], [("A", doc_opened._compute_what_waits), ("A", "names")])
+        self.assertEqual(watch.waits, set())
 
     def test_a_design_opened_with_others_is_not_forgotten(self):
         # (its turn came while the next file was read: what waited in it was never computed)
@@ -73,7 +106,8 @@ class Opening(unittest.TestCase):
         self.assertIn("A", watch.waits)
         did["opening"] = False
         did["later"].pop()()
-        self.assertEqual(len(did["run"]), 3)
+        self.assertEqual(did["run"], [("A", None), "A", "picture of A"])
+        self._turns(watch, did)
         self.assertEqual((did["later"], watch.waits), ([], set()))
 
     def test_copies_are_no_revert(self):
@@ -101,6 +135,7 @@ class Opening(unittest.TestCase):
         doc.Restoring = False
         did["later"].pop()()
         self.assertEqual(did["run"][1], "A")
+        self.assertIn("A", watch.waits)  # (and what comes after its picture)
 
     def test_a_new_design_calls_back_once_too(self):
         e = Episode()
