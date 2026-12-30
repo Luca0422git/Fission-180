@@ -26,6 +26,7 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Copying a large component** (Paste New, Duplicate) takes less than half the time.
 - **Paste New** no longer computes all copies again in some designs made with an older version.
 - **Refining a detailed body** takes about half the time, less still for one that was moved.
+- **Small cuts and holes in a big body** can be computed a little quicker.
 - **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
 - **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
   that change a jointed body also compute its joints fewer times.
@@ -63,6 +64,7 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
+- **A sweep that cannot be joined to the body**, or cut out of it, now says so, and what may help.
 - **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
   had moved along the extrude; a saved design gets the right length the next time that step is computed.
 - **Spun Profile** in a part that was moved is drawn on the part's axis; it lay beside the part. An outline made before stays where it is, for what was built
