@@ -191,6 +191,43 @@ class QuietUpdate(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertEqual(len(os.listdir(folder)), 4, out)
 
+    def test_the_elevated_copy_says_when_the_new_version_is_in(self):
+        """The one that asked for administrator rights starts Fission 180 then, before the old copies are removed."""
+        write(os.path.join(self.mod, "VERSION"), "7.0.4\n")
+        for day in range(1, 4):
+            self.old_copy("2026010%d-120000" % day, "7.0.%d" % day)
+        said = os.path.join(self.payload, "install_update.installed")
+        code, _left, out = self.copies_after_an_update("-Quiet", "-Elevated")
+        self.assertEqual(code, 0, out)
+        backups = os.path.join(self.fake, "Fission180-backups")
+        self.assertLessEqual(os.stat(said).st_mtime_ns, os.stat(backups).st_mtime_ns, "told before the first one goes")
+        self.assertFalse(os.path.exists(self.marker()), "it starts nothing itself: that would run as administrator")
+
+    def waits(self, seconds, says_after=None):
+        """Wait-ForInstalled of the script, for a process that lives so long: (its answer, how long it took)."""
+        said = os.path.join(self.tmp, "said")
+        helper = subprocess.Popen(["sleep", str(seconds)])
+        threading.Thread(target=helper.wait, daemon=True).start()
+        if says_after is not None:
+            threading.Timer(says_after, write, (said, "")).start()
+        code = (
+            "$tree = [System.Management.Automation.Language.Parser]::ParseFile('%s', [ref]$null, [ref]$null)\n"
+            "$found = $tree.Find({ $args[0].Name -eq 'Wait-ForInstalled' }, $true)\n"
+            "Invoke-Expression $found.Extent.Text; $ready = '%s'; $since = Get-Date\n"
+            "$answer = Wait-ForInstalled %d; \"$answer $(((Get-Date) - $since).TotalSeconds)\""
+        ) % (SCRIPT, said, helper.pid)
+        done = subprocess.run([PWSH, "-NoProfile", "-Command", code], capture_output=True, text=True, timeout=60)
+        answer, took = done.stdout.split()
+        return answer, float(took)
+
+    def test_waiting_for_the_elevated_copy(self):
+        answer, took = self.waits(30, says_after=0.0)
+        self.assertEqual(answer, "True")
+        self.assertLess(took, 20, "it goes on while the other one still works")
+
+    def test_the_elevated_copy_ended_and_said_nothing(self):
+        self.assertEqual(self.waits(3)[0], "False")
+
     def test_the_old_sciforge_module_leaves_mod(self):
         # The module's name before the rename: left in Mod it would load as a second workbench.
         old = os.path.join(self.fake, "Mod", "SciForge")

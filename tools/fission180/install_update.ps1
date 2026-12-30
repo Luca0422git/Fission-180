@@ -33,6 +33,7 @@ $ErrorActionPreference = "Stop"
 if ($Quiet) { $NoPause = $true }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $log = Join-Path $here "install_update.log"
+$ready = Join-Path $here "install_update.installed"  # the elevated copy of this script writes it: the new version is in
 try { Start-Transcript -Path $log -Force -Append:$Elevated | Out-Null } catch { }
 
 function Finish($ok, $msg) {
@@ -65,6 +66,16 @@ function Wait-ForProcess($id) {
     if (Get-Process -Id $id -ErrorAction SilentlyContinue) { return $false }
     Start-Sleep -Seconds 1  # let Windows let go of the files
     return $true
+}
+
+function Wait-ForInstalled($id) {
+    # The elevated copy (process $id) works: until the new version is in, or it has ended. What it does after that
+    # (removing old copies) nobody has to wait for. $true: the new version is in.
+    while (Get-Process -Id $id -ErrorAction SilentlyContinue) {
+        if (Test-Path -LiteralPath $ready) { return $true }
+        Start-Sleep -Milliseconds 300
+    }
+    return (Test-Path -LiteralPath $ready)
 }
 
 function Start-Program($folder, $name) {
@@ -439,17 +450,32 @@ try {
                 # The elevated copy does the work and tells its result by its exit code; this one
                 # (not an administrator) starts Fission 180 again, so Fission 180 does not run elevated.
                 $argList += @("-Quiet", "-NoDialog")
+                try { [IO.File]::Delete($ready) } catch { }
+                $stale = Test-Path -LiteralPath $ready  # (of an earlier update, and it cannot be deleted: it says nothing)
                 try {
-                    $child = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+                    $child = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs -PassThru -WindowStyle Hidden
                 } catch {
                     try { Start-Transcript -Path $log -Append | Out-Null } catch { }
                     Finish $false ("Administrator permission was not given. " + $accessHelp)
                 }
-                try { Start-Transcript -Path $log -Append | Out-Null } catch { }
-                if ($child.ExitCode -ne 0) {
-                    Finish $false "The update could not be installed (see the log); the old version was put back."
+                $said = "[Fission 180] Fission 180 was not started again"
+                $installed = (-not $stale) -and (Wait-ForInstalled $child.Id)
+                if (-not $installed) {
+                    $child.WaitForExit()
+                    if ($child.ExitCode -ne 0) {
+                        try { Start-Transcript -Path $log -Append | Out-Null } catch { }
+                        Finish $false "The update could not be installed (see the log); the old version was put back."
+                    }
                 }
-                if ($Restart) { Start-Program $Target $program; Write-Host "[Fission 180] Fission 180 started again" }
+                if ($Restart) {
+                    try {
+                        Start-Program $Target $program
+                        $said = "[Fission 180] Fission 180 started again"
+                    } catch { $said = "[Fission 180] could not start Fission 180 again: $($_.Exception.Message)" }
+                }
+                try { $child.WaitForExit() } catch { }  # (the log is the other one's until then)
+                try { Start-Transcript -Path $log -Append | Out-Null } catch { }
+                Write-Host $said
                 Finish $true "Update installed."
             }
             try {
@@ -519,6 +545,7 @@ try {
         if ($script:backup -ne "") { Remove-OldCopies (Split-Path -Parent $script:backup) $script:backup }
         Finish $true "Update installed. Fission 180 is starting again."
     }
+    if ($Elevated) { try { [IO.File]::WriteAllText($ready, "") } catch { } }  # (Fission 180 starts now: Wait-ForInstalled)
     if ($script:backup -ne "") { Remove-OldCopies (Split-Path -Parent $script:backup) $script:backup }
     Finish $true "Update installed. Start Fission 180 again."
 } catch {
