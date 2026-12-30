@@ -754,6 +754,20 @@ def off_and_on(step):
     return compute
 
 
+def _off_while_it_waits(step):
+    """The step is suppressed before it was computed on the block of now, the block changes again, and it comes back."""
+
+    def then(doc):
+        from fission180 import timeline_ops
+
+        timeline_ops.suppress(doc, step)
+        doc.getObject("Block").Corners = [*NOTCHED, V(45, 0, 0), V(45, 36, 0), V(0, 36, 0)]
+        timeline_ops.recompute(doc)
+        timeline_ops.unsuppress(doc, step)
+
+    return then
+
+
 def _all_undone(doc):
     """...and what comes after it is another change, of a design that was built."""
     _built_and_undone(doc)
@@ -801,6 +815,8 @@ def main():
         ("stopped twice, built, Undo", stopped(_stopped_twice_built_and_undone), 3.0),
         ("stopped, a move refused", stopped(_a_move_refused), 3.0),
         *(("the %s off and on" % step, off_and_on(step), 3.0) for step in ("Chamfer", "Fillet")),
+        *(("stopped, the %s off and on" % step, stopped(_off_while_it_waits(step), whole=True), 3.0)
+          for step in ("Chamfer", "Fillet")),
         ("stopped, saved, opened", stopped(_saved_and_opened), 3.0),
         ("stopped, saved, opened, built, saved", stopped(_built_and_saved, whole=True), 3.0),
     ):

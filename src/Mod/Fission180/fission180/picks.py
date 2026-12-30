@@ -873,12 +873,15 @@ def memories(doc):
 
 def remember_as(objs, remembered):
     """`objs` went off in a timeline operation: they remember their picks as they were on the whole
-    part, before it (`remembered`: memories()), not as they were half way through."""
+    part, before it (`remembered`: memories()), not as they were half way through; by their names of now, which
+    FreeCAD may have followed."""
     for obj in objs:
         memory = curves.MEMORY if _own(obj) else PICKS
         text = remembered.get(obj.Name)
         if text and memory in obj.PropertiesList and getattr(obj, memory) != text:
             setattr(obj, memory, text)
+            for prop in (_DURING.get(obj.Document.Name) or ({},))[0].get(obj.Name, ()):
+                _call_as_now(obj, prop, memory)
 
 
 def lost(obj):
