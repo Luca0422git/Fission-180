@@ -19,6 +19,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   that change a jointed body also compute its joints fewer times.
 - **A design with a step in error** opens faster after an update, also when it is not saved.
 - **Mirror in a big sketch** finishes sooner.
+- **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
 - **In VR, the first sketch** opens a little faster.
 - **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
@@ -30,6 +31,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.
 - **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
+- **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
+- **A spring made of one long tube** no longer shows its turns through one another in a drawing.
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
   the surface it has until you edit it and press OK.
