@@ -54,7 +54,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
   says how to put it right.
 - **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
-  other for this, so a sheet with several of them takes about a third longer; the next full version works them out side by side again.
+  other for this, so a sheet with several of them takes somewhat longer; the next full version works them out side by side again.
 - **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
   The first piece became the whole body again and lay over the others. A design saved in that state needs its tool picked once more.
 - **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
