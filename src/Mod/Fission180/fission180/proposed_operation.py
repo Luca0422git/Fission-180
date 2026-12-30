@@ -19,7 +19,7 @@ itself, then what is left of each other body, then all that hangs on them (Propo
 
 import time
 
-from . import change_log, extrude_bodies, taskui, turns, warn
+from . import change_log, extrude_bodies, piecewise, taskui, turns, warn
 
 AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
 
@@ -223,6 +223,17 @@ class Proposes(PreviewInTurns):
             if time.perf_counter() - began >= AT_ONCE:
                 return True
         return False
+
+    def _others_now(self):
+        """OK, before it computes the design: what is being worked out is brought to its end. Dropped, a body half cut would
+        be cut a second time, by its step."""
+        others, self._others = self._others, None
+        if others is None or self.target is None or getattr(self, "error", ""):
+            return
+        try:
+            piecewise.finish(others)
+        except Exception as exc:  # (the design is computed all the same)
+            warn("what it does in other bodies: %s" % exc)
 
     def _come_back(self):
         turns.soon(self._goes_on, key=(self, "preview"), shows=True, doc=self.doc.Name)

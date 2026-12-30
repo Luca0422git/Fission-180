@@ -2533,6 +2533,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return False
+        self._others_now()
         preview.recompute(self.doc)
         text = _plain(preview.failure(self.target)) or revolve.problem(self.target)
         if text:

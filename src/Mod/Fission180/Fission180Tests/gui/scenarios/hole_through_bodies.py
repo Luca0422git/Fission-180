@@ -26,6 +26,7 @@ N  A value that leaves nothing of the plate says the same, and leaves the same, 
    the next one is well.
 O  With the mouse button down, as while the arrow is dragged, all of it is done at once.
 P  OK between two pieces: all three are cut to the value typed.
+V  OK in the middle of a cut: that cut is brought to its end, no plate is cut twice; W Cancel there: nothing is left of it.
 Q  Edited, a value typed, Cancel between two pieces: as before the edit.
 """
 
@@ -180,26 +181,31 @@ def f_undone():
 
 class Watched:
     """The Hole dialog in a design with "many" bodies (3): what it does, and `meanwhile(panel)` done before
-    piece `at` of the other bodies."""
+    a piece of the other bodies: the second, the first after a whole CUT, or one IN_A_CUT. `came`: how many there were."""
+
+    CUT, IN_A_CUT = "after the first of the two cuts", "in the middle of it"
 
     def __init__(self, meanwhile=None, at=2):
-        self.meanwhile, self.at = meanwhile, at
-        self.pieces, self.cuts, self.holes, self.asked = 0, 0, 0, []
+        self.meanwhile, self.at, self.came = meanwhile, at, None
+        self.pieces, self.cuts, self.whole, self.holes, self.asked = 0, 0, 0, 0, []
         self.before = []  # (holes computed, plates cut) before each piece
 
     def slotRecomputedObject(self, obj):
         self.holes += obj.TypeId == "PartDesign::Hole"
 
     def __enter__(self):
-        from fission180 import extrude_bodies, hole_ui
+        from fission180 import extrude_bodies, hole_ui, piecewise, proposed_operation
 
         panel = hole_ui.HolePanel
         self.was = hole_ui.MANY_BODIES, panel._next_piece, panel._other_bodies, extrude_bodies._cut_or_kept
+        self.at_once, proposed_operation.AT_ONCE = proposed_operation.AT_ONCE, 0.0  # (each piece in a turn of its own)
 
         def piece(this):
             self.pieces += 1
             self.before.append((self.holes, self.cuts))
-            if self.pieces == self.at and self.meanwhile is not None:
+            now = {self.CUT: self.whole == 1, self.IN_A_CUT: self.cuts == 1 and not self.whole}.get(self.at, self.pieces == self.at)
+            if now and self.meanwhile is not None and self.came is None:
+                self.came = self.pieces
                 self.meanwhile(this)
             return self.was[1](this)
 
@@ -208,9 +214,14 @@ class Watched:
             self.asked.append((bool(Gui.Control.activeDialog()), made))
             return self.was[2](this, *told, **more)
 
+        cut = extrude_bodies._cut_or_kept
+
+        @piecewise.in_pieces
         def one_cut(*args):
             self.cuts += 1
-            return self.was[3](*args)
+            found = yield from cut.pieces(*args)
+            self.whole += 1
+            return found
 
         hole_ui.MANY_BODIES, panel._next_piece, panel._other_bodies = 2, piece, others
         extrude_bodies._cut_or_kept = one_cut
@@ -218,9 +229,10 @@ class Watched:
         return self
 
     def __exit__(self, *_):
-        from fission180 import extrude_bodies, hole_ui
+        from fission180 import extrude_bodies, hole_ui, proposed_operation
 
         App.removeDocumentObserver(self)
+        proposed_operation.AT_ONCE = self.at_once
         panel = hole_ui.HolePanel
         hole_ui.MANY_BODIES, panel._next_piece, panel._other_bodies, extrude_bodies._cut_or_kept = self.was
 
@@ -236,7 +248,7 @@ def g_from_a_face():
     with Watched() as seen:
         on_the_top()
         h.check("G the others once the dialog is open", seen.asked[:1] == [(True, True)], seen.asked)
-        h.check("G in pieces: which bodies, each of the three, a cut in each of two", seen.pieces == 7, seen.pieces)
+        h.check("G in pieces: which bodies, each of the three, more than one for each cut", seen.pieces >= 9, seen.pieces)
         h.check("G each other plate is cut once, not again by its step", seen.cuts == 2, seen.cuts)
         h.check("G the hole itself is computed once", seen.holes == 1, seen.holes)
         h.check("G the row names three", e.row("Bodies to Cut").text() == "3 bodies", b.said())
@@ -264,7 +276,7 @@ def h_typed_meanwhile():
 
     with Watched(smaller) as seen:
         on_the_top()
-        h.check("H a value typed ends the pieces, its own follow", seen.pieces == 2 + 7, seen.pieces)
+        h.check("H a value typed ends the pieces, its own follow", seen.pieces >= 2 + 9 and seen.cuts == 2, (seen.pieces, seen.cuts))
         h.check("H it was typed into this dialog", s.get("left") is b.panel() is not None)
         cut("H all three with the value typed", 1, 1, 1)
         e.ok()
@@ -287,10 +299,10 @@ def j_cancelled_meanwhile():
         s["ahead"] = len(extrude_bodies._AHEAD)
         panel.reject()
 
-    with Watched(cancel, at=6) as seen:  # (after the first of the two cuts)
+    with Watched(cancel, at=Watched.CUT) as seen:
         on_the_top()
         h.check("J one cut was there already", s.get("ahead") == 1 and seen.cuts == 1, (s.get("ahead"), seen.cuts))
-        h.check("J Cancel ends the pieces", seen.pieces == 6 and b.panel() is None, seen.pieces)
+        h.check("J Cancel ends the pieces", seen.pieces == seen.came and b.panel() is None, (seen.pieces, seen.came))
         h.check("J and lets go of what was worked out", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
     cut("J nothing is cut", 0, 0, 0)
     b.say_nothing_wrong("J")
@@ -303,7 +315,7 @@ def k_clicked_in_the_dialog():
         h.check("K the dialog is open and waits for a face", b.panel() is not None and b.panel().target is None)
         b.on_part(0, 10, 10)
         h.settle()
-        h.check("K the other plates in pieces, as in G", (seen.pieces, seen.cuts) == (7, 2), (seen.pieces, seen.cuts))
+        h.check("K the other plates in pieces, as in G", seen.pieces >= 9 and seen.cuts == 2, (seen.pieces, seen.cuts))
         h.check("K the hole itself is computed once", seen.holes == 1, seen.holes)
         cut("K all three in the preview", 1, 1, 1)
         e.ok()
@@ -381,7 +393,7 @@ def l_typed_later():
         typed(b.panel(), "8")
         h.settle()
         h.check("L the hole is there before the others are looked at", seen.before[:1] == [(1, 0)], seen.before)
-        h.check("L in pieces: which bodies, each of the three, a cut in each of two", seen.pieces == 7, seen.pieces)
+        h.check("L in pieces: which bodies, each of the three, more than one for each cut", seen.pieces >= 9, seen.pieces)
         h.check("L each other plate is cut once", seen.cuts == 2, seen.cuts)
         h.check("L the hole itself is computed once", seen.holes == 1, seen.holes)
         h.check("L nothing worked out is kept", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
@@ -389,10 +401,10 @@ def l_typed_later():
 
 
 def m_typed_over():
-    with Watched(lambda panel: typed(panel, "7"), at=6) as seen:  # (after the first of the two cuts)
+    with Watched(lambda panel: typed(panel, "7"), at=Watched.CUT) as seen:
         typed(b.panel(), "5")
         h.settle()
-        h.check("M it begins anew", seen.pieces == 6 + 7, seen.pieces)
+        h.check("M it begins anew", seen.pieces >= seen.came + 9 and seen.cuts == 1 + 2, (seen.came, seen.pieces, seen.cuts))
         h.check("M the hole is computed once for each value", seen.holes == 2, seen.holes)
         cut("M all three follow the last value", 1, 1, 1, wide=7.0)
 
@@ -437,16 +449,45 @@ def p_ok_meanwhile():
         typed(b.panel(), "6.0")
         h.settle()
         h.check("P OK ends the pieces", seen.pieces == 2 and b.panel() is None, seen.pieces)
+        h.check("P each other plate is cut once", seen.cuts == 2, seen.cuts)
     cut("P all three are cut to it", 1, 1, 1)
     b.say_nothing_wrong("P")
 
 
-def q_cancelled_edit():
+def v_ok_in_a_cut():
+    """OK in the middle of a cut: that cut is brought to its end, not made a second time by the plate's step."""
     e.edit("Hole 1")
-    with Watched(lambda panel: panel.reject(), at=6) as seen:
+    with Watched(lambda panel: h.check("V OK closes it", panel.accept() is True), at=Watched.IN_A_CUT) as seen:
+        typed(b.panel(), "7")
+        h.settle()
+        h.check("V it was in the middle of the first cut", seen.came is not None and seen.pieces == seen.came, seen.came)
+        h.check("V each other plate is cut once", seen.cuts == 2, seen.cuts)
+        h.check("V the hole itself is computed once", seen.holes == 1, seen.holes)
+    cut("V all three are cut to it", 1, 1, 1, wide=7.0)
+    b.undo(1)
+    cut("V undone", 1, 1, 1)
+    b.say_nothing_wrong("V")
+
+
+def w_cancelled_in_a_cut():
+    from fission180 import extrude_bodies
+
+    e.edit("Hole 1")
+    with Watched(lambda panel: panel.reject(), at=Watched.IN_A_CUT) as seen:
         typed(b.panel(), "8")
         h.settle()
-        h.check("Q Cancel ends the pieces", seen.pieces == 6 and b.panel() is None, seen.pieces)
+        h.check("W Cancel ends the pieces", seen.pieces == seen.came and b.panel() is None, (seen.pieces, seen.came))
+        h.check("W nothing worked out is kept", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
+    cut("W as before the edit", 1, 1, 1)
+    b.say_nothing_wrong("W")
+
+
+def q_cancelled_edit():
+    e.edit("Hole 1")
+    with Watched(lambda panel: panel.reject(), at=Watched.CUT) as seen:
+        typed(b.panel(), "8")
+        h.settle()
+        h.check("Q Cancel ends the pieces", seen.pieces == seen.came and b.panel() is None, (seen.pieces, seen.came))
     cut("Q as before the edit", 1, 1, 1)
     b.undo(1)
     cut("Q undone", 0, 0, 0)
@@ -458,6 +499,7 @@ h.run(
     "hole_through_bodies",
     [a_first, a_others, a_hole, b_leave_out, c_edit, c_back, d_pattern, e_hidden, f_undone, g_from_a_face, g_done, h_typed_meanwhile,
      i_ok_meanwhile, j_cancelled_meanwhile, k_clicked_in_the_dialog, r_place_at_the_start, s_too_wide_at_the_start,
-     t_face_cleared_at_the_start, u_face_cleared_while_the_mouse_moves, l_typed_later, m_typed_over, n_too_wide, o_button_down, p_ok_meanwhile, q_cancelled_edit],
+     t_face_cleared_at_the_start, u_face_cleared_while_the_mouse_moves, l_typed_later, m_typed_over, n_too_wide, o_button_down, p_ok_meanwhile, v_ok_in_a_cut,
+     w_cancelled_in_a_cut, q_cancelled_edit],
     paced_by="state",
 )

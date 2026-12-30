@@ -123,7 +123,7 @@ def make_row(panel, form, field):
             for name in self.way[0]:
                 body = panel.doc.getObject(name)
                 if body is not home and name not in self.excluded:
-                    extrude_bodies.work_ahead(target, body)
+                    yield from extrude_bodies.work_ahead.pieces(target, body)
                     yield
             self.told_of = seen
 
