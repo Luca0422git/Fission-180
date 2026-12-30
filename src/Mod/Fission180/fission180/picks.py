@@ -1489,6 +1489,12 @@ class Keeper:
     def slotOpenTransaction(self, doc, _name):
         self._undone.discard(doc.Name)
 
+    def slotStartSaveDocument(self, doc, _filename):
+        try:
+            self._stopped.saving(doc)
+        except Exception as exc:
+            log("the steps that wait: what they need to know is not in the file: %s" % exc)
+
     def slotCreatedObject(self, obj):
         if not _busy(obj.Document):
             _EARLIER.pop((obj.Document.Name, obj.Name), None)  # (one of that name that was deleted)
@@ -1799,9 +1805,12 @@ class _Stopped:
 
     A dialog that is cancelled then, and Undo and Redo, can bring the design back as it was at a Stop. It is when the
     steps noted and those that waited have the very shapes they had: what was noted then holds again. Else nothing
-    noted holds."""
+    noted holds.
+
+    A design saved with steps that wait keeps what was noted in its file (what waits is computed once it is open)."""
 
     MOST = 8  # so many Stops of a design are kept
+    KEY = "Fission180WaitingSteps"  # (in Document.Meta: it is no step of Undo)
 
     def __init__(self, keeper):
         self.keeper = keeper
@@ -1852,6 +1861,30 @@ class _Stopped:
         self.waiting.discard(name)
         self._at.pop(name, None)
 
+    def saving(self, doc):
+        import json
+
+        before = dict(doc.Meta)
+        kept = {key: text for key, text in before.items() if key != self.KEY}
+        if doc.Name in self.waiting:
+            numbered, renamed, pending, whole, patterned = self._noted(doc.Name)
+            noted = [[key[1], same] for key, same in numbered.items()], *map(_unnamed, (renamed, pending, whole))
+            kept[self.KEY] = json.dumps([*noted, bool(patterned)])
+        if kept != before:
+            doc.Meta = kept
+
+    def opened(self, doc):
+        """A design was opened, or read again from its file. (Told twice: by then nothing waits any more, or all.)"""
+        import json
+
+        name, text = doc.Name, doc.Meta.get(self.KEY)
+        if not text or not in_pieces.waiting(doc):
+            return
+        numbered, renamed, pending, whole, patterned = json.loads(text)
+        picks = [{(name, *key) for key in kept} for kept in (renamed, pending, whole)]
+        self._note(name, ({(name, step): same for step, same in numbered}, *picks, {name} if patterned else set()))
+        self.waiting.add(name)
+
     def _noted(self, name):
         keeper = self.keeper
         numbered = {key: same for key, same in keeper._numbered.items() if key[0] == name}
@@ -1873,6 +1906,11 @@ class _Stopped:
             if (now is None) != (then is None) or now is not None and not now.isSame(then):
                 return False
         return True
+
+
+def _unnamed(keys):
+    """...without the name of the design, which it has only while it is open."""
+    return sorted(list(key[1:]) for key in keys)
 
 
 _ONE = {}  # design whose recompute goes in several pieces -> True once one of them has ended
@@ -1914,5 +1952,8 @@ def install():
     """Watch every document (once)."""
     params_recompute.install()  # (only the steps a changed parameter reaches are computed)
     if _keeper["observer"] is None:
+        from . import doc_opened
+
         _keeper["observer"] = Keeper()
         App.addDocumentObserver(_keeper["observer"])
+        doc_opened.on_opened(_keeper["observer"]._stopped.opened)
