@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The draft of free-form walls (draft_walls) gives the drafted part or says no: never a part with
+a wall left standing. Real FreeCAD, no window; run by Fission180Tests/unit/
+test_draft_walls_freecad.py. Prints "[Fission 180] draft walls ok|BAD <what>" for every check and
+"[Fission 180] draft walls done <n>" at the end.
+
+The truth comes from elsewhere: a part made of two prisms, all its side walls drafted, is the two
+drafted prisms joined (or the one less the other, that one drafted the other way), and each prism
+alone is a single band all round. Made and true part are compared by their sections: OpenCASCADE's
+volume is 1 % off on some of these sound shapes."""
+
+import math
+import os
+
+import FreeCAD as App
+import Part
+
+from fission180 import draft_walls, drafting, value_limits
+
+V = App.Vector
+UP = V(0, 0, 1)
+_DONE = [0]
+
+
+def check(what, good, found=""):
+    _DONE[0] += 1
+    print("[Fission 180] draft walls %s %s %s" % ("ok" if good else "BAD", what, found))
+
+
+def closed(points, z, height):
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(x, y, z) for x, y in points], PeriodicFlag=True)
+    return Part.Face(Part.Wire(curve.toShape())).extrude(V(0, 0, height)).Solids[0]
+
+
+def blob(r, z, height):
+    turns = [math.pi * i / 6 for i in range(12)]
+    radii = [r * (1 + 0.18 * math.sin(3 * t)) for t in turns]
+    return closed([(a * math.cos(t), a * math.sin(t)) for a, t in zip(radii, turns)], z, height)
+
+
+def ellipse(r, z, height, at=(0, 0)):
+    wire = Part.Wire(Part.Ellipse(V(at[0], at[1], z), 1.3 * r, 0.7 * r).toShape())
+    return Part.Face(wire).extrude(V(0, 0, height)).Solids[0]
+
+
+def tongue(r, z, height):
+    """Two flat walls, a round and a free-form one."""
+    curve = Part.BSplineCurve()
+    curve.interpolate(
+        [V(r, -0.6 * r, z), V(1.5 * r, -0.2 * r, z), V(1.3 * r, 0.3 * r, z), V(r, 0.6 * r, z)]
+    )
+    edges = [
+        Part.LineSegment(V(-r, -0.6 * r, z), V(r, -0.6 * r, z)).toShape(),
+        curve.toShape(),
+        Part.LineSegment(V(r, 0.6 * r, z), V(-r, 0.6 * r, z)).toShape(),
+        Part.Arc(V(-r, 0.6 * r, z), V(-1.6 * r, 0, z), V(-r, -0.6 * r, z)).toShape(),
+    ]
+    return Part.Face(Part.Wire(edges)).extrude(V(0, 0, height)).Solids[0]
+
+
+def walls(shape):
+    return ["Face%d" % i for i, face in enumerate(shape.Faces, 1) if draft_walls.is_wall(face, UP)]
+
+
+def drafted(shape, angle, hinge=0.0):
+    spec = {
+        "type": "fixed",
+        "sides": "one",
+        "angle": angle,
+        "angle2": angle,
+        "plane": (V(0, 0, hinge), UP),
+        "pull": UP,
+    }
+    return drafting.draft_shape(shape, walls(shape), spec)
+
+
+def areas(shape, heights):
+    found = []
+    for z in heights:
+        wires = shape.slice(UP, z)
+        found.append(sum(f.Area for f in Part.makeFace(wires, "Part::FaceMakerBullseye").Faces))
+    return found
+
+
+def right(what, made, truth, before):
+    box = before.BoundBox
+    heights = [box.ZMin + box.ZLength * k / 6.0 + 0.0123 for k in range(1, 6)]
+    now, then, start = (areas(shape, heights) for shape in (made, truth, before))
+    moved = max(abs(a - b) for a, b in zip(then, start))
+    off = max(abs(a - b) for a, b in zip(now, then))
+    check(what, made.isValid() and off < 0.002 * moved, "%.4f of %.4f mm2 off" % (off, moved))
+
+
+def right_or_refused(what, part, angle, truth):
+    try:
+        right(what, drafted(part, angle), truth, part)
+    except drafting.DraftError as exc:
+        check(what, str(exc) == draft_walls.MISPLACED, exc)
+
+
+def count(calls):
+    """Counts the drafts made slab by slab."""
+    real = drafting._sliced
+
+    def sliced(*args, **more):
+        calls.append(1)
+        return real(*args, **more)
+
+    drafting._sliced = sliced
+    return real
+
+
+def heights():
+    """A slot that does not go through: the block's walls and the slot's have different heights."""
+    block, slot = Part.makeBox(30, 21, 10, V(-15, -10.5, 0)), tongue(10, 4, 8)
+    part = block.cut(slot).Solids[0]
+    truth = drafted(block, 2.0).cut(drafted(slot, -2.0))
+    right("a slot of another height", drafted(part, 2.0), truth, part)
+    right_or_refused(
+        "the same, the other way", part, -3.0, drafted(block, -3.0).cut(drafted(slot, 3.0))
+    )
+
+
+def direct():
+    """What the engine makes in one go stays so: no slabs."""
+    calls = []
+    real = count(calls)
+    try:
+        low, high = blob(10, 0, 10), blob(6, 10, 4)
+        part = low.fuse(high).Solids[0]
+        right(
+            "a boss on top",
+            drafted(part, -1.0, 10.0),
+            drafted(low, -1.0, 10.0).fuse(drafted(high, -1.0, 10.0)),
+            part,
+        )
+        check("made in one go", not calls, len(calls))
+    finally:
+        drafting._sliced = real
+
+
+def standing():
+    """Nothing was tilted here, and the draft was reported as done."""
+    part = blob(10, 0, 10).fuse(ellipse(8, 3, 12, (7, 5))).removeSplitter().Solids[0]
+    truth = drafted(blob(10, 0, 10), 1.0).fuse(drafted(ellipse(8, 3, 12, (7, 5)), 1.0))
+    right_or_refused("two free-form prisms", part, 1.0, truth)
+    check(
+        "no search for a smaller angle after it",
+        not value_limits.is_limit_error(draft_walls.MISPLACED),
+    )
+
+
+def upright():
+    """The engine alone, on a rod round all the way only at its foot: its wall stood upright."""
+    rod = Part.makeCylinder(5, 10).cut(Part.makeCylinder(5, 20, V(-2.5, 0, 2.5))).Solids[0]
+    for angle in (-3.0, 3.0, -0.05):
+        try:
+            made = draft_walls.draft(rod, walls(rod), (V(), UP), UP, angle)
+            left = drafting.undrafted(rod, made, walls(rod))
+            wrong = [f for f in made.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+            check(
+                "a wall left standing, %g deg" % angle,
+                not wrong and not left,
+                (len(wrong), made.Volume),
+            )
+        except drafting.Unfit as exc:
+            check("a wall left standing, %g deg" % angle, exc.nearly is None, "refused")
+
+
+def slivers():
+    """A sliver that has always been there is no reason to refuse; more is."""
+    part, real = blob(10, 0, 10), draft_walls.misplaced
+    moved = 0.5 * 10 * math.tan(math.radians(2)) * sum(part.getElement(n).Area for n in walls(part))
+    truth = drafted(part, 2.0)
+    try:
+        for wrong, kept in ((0.002 * moved, True), (0.004 * moved, False)):
+            draft_walls.misplaced = lambda *args: wrong
+            drafting.forget()
+            try:
+                good = abs(drafted(part, 2.0).Volume - truth.Volume) < 1e-6
+            except drafting.DraftError:
+                good = False
+            check(
+                "slivers of %.1f per mille %s"
+                % (1000 * wrong / moved, "stay" if kept else "do not"),
+                good == kept,
+            )
+    finally:
+        draft_walls.misplaced = real
+
+
+def main():
+    for case in (heights, direct, standing, upright, slivers):
+        try:
+            case()
+        except Exception as exc:
+            check(case.__name__, False, "%s: %s" % (type(exc).__name__, exc))
+    print("[Fission 180] draft walls done %d" % _DONE[0], flush=True)
+    os._exit(0)
