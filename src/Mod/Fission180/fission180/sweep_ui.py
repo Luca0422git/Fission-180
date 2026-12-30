@@ -1104,7 +1104,9 @@ class SweepPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         if self.target is None:
             self.message.setText("⚠ This sweep cannot be built.")
             return False
-        self._others_now()
+        if not self._others_now("Computing the sweep"):
+            self.message.setText("⚠ " + proposed_operation.STOPPED)
+            return False
         preview.recompute(self.doc)
         text = _plain(preview.failure(self.target))
         if text:

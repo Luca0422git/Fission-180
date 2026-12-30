@@ -31,7 +31,7 @@ FreeCAD's own PartDesign::Boolean was not used: it adopts the tool bodies as its
 
 import FreeCAD as App
 
-from . import bodies
+from . import bodies, stood
 from .piecewise import in_pieces
 
 TYPE = "PartDesign::FeaturePython"
@@ -117,6 +117,7 @@ class CombineFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             self._build(obj)
@@ -164,7 +165,7 @@ class CombineFeature:
         if base_obj is not None and not base_obj.Shape.isNull() and base_obj.Shape.Solids:
             base = bodies.global_shape(base_obj)
         elif base_obj is None and frozen_target is not None and not frozen_target.isNull():
-            base = bodies.as_result([s.copy() for s in frozen_target.Solids], refine=False)
+            base = bodies.as_result(_as_kept(frozen_target), refine=False)
         else:
             raise CombineError(
                 "There is no solid in the target body to combine with. Edit the Combine and "
@@ -180,7 +181,7 @@ class CombineFeature:
                     shape.transformShape(move.toMatrix(), True)
         frozen = obj.FrozenTools if "FrozenTools" in obj.PropertiesList else None
         if frozen is not None and not frozen.isNull():
-            shapes += [s.copy() for s in frozen.Solids]
+            shapes += _as_kept(frozen)
         if not shapes:
             raise CombineError(
                 "Its tool bodies are gone (deleted?). Edit the Combine and pick the tool bodies."
@@ -195,6 +196,19 @@ class CombineFeature:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _as_kept(shape):
+    """The solids of deleted bodies, round the Combine as they stood for it."""
+    move = stood.fixed()
+    return [s.copy() if move is None else bodies.moved_by(s, move) for s in shape.Solids]
+
+
+def _to_keep(feature, step):
+    """The solids of `step`, which goes, as the Combine takes them (_as_kept)."""
+    with stood.of(feature):
+        shape, back = bodies.global_shape(step), stood.fixed(back=True)
+    return (shape if back is None else bodies.moved_by(shape, back)).Solids
 
 
 @in_pieces
@@ -240,9 +254,7 @@ def _key(base_step, tool_steps, operation, refine):
 
     found = [operation, bool(refine)]
     for step in [base_step] + list(tool_steps):
-        parent = step.getParentGeoFeatureGroup()
-        place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
-        found.append((shape_id.of(step.Shape), place))
+        found.append((shape_id.of(step.Shape), stood.frame_of(step).toMatrix().A))
     return found
 
 
@@ -285,10 +297,12 @@ def ahead(options, feature=None):
         return
     steps, operation = _tool_steps(options, old), options["operation"]
     refine = old is None or bool(old.Refine)
-    key = _key(base_step, steps, operation, refine)
+    with stood.of(old):
+        key = _key(base_step, steps, operation, refine)
     shapes = []
     for step in [base_step] + steps:
-        shapes.append(bodies.global_shape(step))
+        with stood.of(old):  # (never across a yield: other code runs there)
+            shapes.append(bodies.global_shape(step))
         yield
     try:
         solids = yield from combine_shapes.pieces(shapes[0], shapes[1:], operation)
@@ -465,7 +479,7 @@ def freeze_tools(feature, gone, reroute=True):
             changed = True
         else:
             try:
-                solids = bodies.global_shape(target).Solids
+                solids = _to_keep(feature, target)
             except Exception:
                 solids = []
             if solids and "FrozenTarget" in feature.PropertiesList:
@@ -486,7 +500,7 @@ def freeze_tools(feature, gone, reroute=True):
         body = bodies.body_of(step)
         try:
             frozen.extend(
-                (body.Name if body is not None else "", s) for s in bodies.global_shape(step).Solids
+                (body.Name if body is not None else "", s) for s in _to_keep(feature, step)
             )
         except Exception:
             pass

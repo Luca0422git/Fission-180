@@ -17,7 +17,7 @@ surface_pick.py.
 import FreeCAD as App
 
 
-from . import bodies, curve_pick, curves, loft_dots_ui, preview, surface, taskui, ui_icon_path
+from . import bodies, curve_pick, curves, loft_dots_ui, preview, stood, surface, taskui, ui_icon_path
 from . import design_units
 from . import value_limits
 from . import warn
@@ -762,6 +762,15 @@ class SurfacePanel(BodyPanel):
         notes = [getattr(step, surface.WARNING, "") for step in self.preview_steps()]
         self.message.setText(next(("Note: " + note for note in notes if note), ""))
 
+    def as_for_step(self):
+        """In this block the other parts stand where they stood for the step that is edited: what the dialog works out
+        of them is what the step will use."""
+        return stood.for_dialog(self.step)
+
+    def place_changed(self):
+        """The step goes on with the parts where they stand now (stood_ui.py)."""
+        self.cells_key = None
+
     def preview_steps(self):
         if self.step is None or not _alive(self.step):
             return []
@@ -783,7 +792,8 @@ class SurfacePanel(BodyPanel):
         except Exception as exc:
             warn("%s handles: %s" % (self.title, exc))
         try:
-            self.refresh_cells()
+            with self.as_for_step():
+                self.refresh_cells()
         except Exception as exc:
             warn("%s cells: %s" % (self.title, exc))
         for step in self.preview_steps():
@@ -3136,6 +3146,10 @@ class TrimPanel(SurfacePanel):
 
     def _candidates(self, tool):
         """The surface bodies the tool cuts (the tool's own body excluded)."""
+        with self.as_for_step():
+            return self._cut_by(tool)
+
+    def _cut_by(self, tool):
         found = []
         tool_body = self._tool_body(tool)
         try:
@@ -3305,8 +3319,7 @@ class BoundaryFillPanel(SurfacePanel):
         super().__init__(doc, feature)
 
     def load_extra(self, feature, refs, options):
-        meta = bodies.load_meta(feature, surface.META)
-        self.chosen = [list(p) for p in meta.get("cells") or []]
+        self.chosen = [list(p) for p in options.get("cells") or []]
 
     def build_rows(self):
         self.box("tools")

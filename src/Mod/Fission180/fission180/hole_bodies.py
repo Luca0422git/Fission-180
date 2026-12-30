@@ -91,32 +91,49 @@ def make_row(panel, form, field):
     from .bodies_row_ui import BodiesRow
 
     def _same(some, others):
-        return some is not None and len(some) == len(others) and all(
+        return len(some) == len(others) and all(
             a is b and one.isSame(other) for (a, one), (b, other) in zip(some, others)
         )
+
+    def _hole(feature):
+        """All that tool() goes by."""
+        home = hole.owner_body(feature)
+        place = home.getGlobalPlacement() if home is not None else feature.Placement
+        return feature.AddSubShape, place, (feature.Name, feature.DepthType, feature.Diameter.Value)
+
+    def _alike(one, other):
+        return one[2] == other[2] and one[0].isSame(other[0]) and one[1].isSame(other[1], 1e-12)
 
     class HoleRow(BodiesRow):
         """The Hole dialog's Bodies to Cut row: only there while the hole meets another body."""
 
         def __init__(self):
             super().__init__(_Side(panel), form, field, "hole")
-            self.told_of = None  # the bodies pieces() looked at
+            self.told_of = None  # what measure() went by: (what the hole is, the bodies there are)
 
         def measure(self):
-            """Which bodies the hole meets now; False when it cannot be told."""
+            """Which bodies the hole meets now; False when it cannot be told. Asked once for the same hole and the same
+            bodies (OK asked again what the preview had just shown)."""
             target = panel.target
             if target is None or not bodies.alive(target) or not target.isValid():
+                self.told_of = None
                 return False
+            asked = _hole(target), extrude_bodies.candidate_bodies(panel.doc, target)
+            if self.told_of is not None and _alike(self.told_of[0], asked[0]) and _same(self.told_of[1], asked[1]):
+                return self.way is not None
+            self.told_of = None
             self.update(lambda: tool(target, reach_of(target)), target)
+            if self.way is not None:
+                self.told_of = asked
             return self.way is not None
 
         def pieces(self):
             """measure(), and what is left of each other body the hole goes through, worked out in the pieces of
-            this generator: the dialog takes one at a time between two events. refresh(told=True) goes on from there."""
+            this generator: the dialog takes one at a time between two events. refresh() goes on from there."""
             if not self.measure():
                 return
             target = panel.target
-            home, seen = hole.owner_body(target), extrude_bodies.candidate_bodies(panel.doc, target)
+            home = hole.owner_body(target)
             yield
             for _body in self.way.one_by_one():
                 yield
@@ -125,14 +142,11 @@ def make_row(panel, form, field):
                 if body is not home and name not in self.excluded:
                     yield from extrude_bodies.work_ahead.pieces(target, body)
                     yield
-            self.told_of = seen
 
-        def refresh(self, told=False):
+        def refresh(self):
             """After a build: True when the hole's steps in other bodies changed (the design must be worked out
-            again). told: pieces() has gone through, and nothing changed since."""
-            told = told and _same(self.told_of, extrude_bodies.candidate_bodies(panel.doc, panel.target))
-            self.told_of = None
-            if not told and not self.measure():
+            again)."""
+            if not self.measure():
                 return False
             target = panel.target
             names = [n for n in self.way[0] if n not in self.excluded]

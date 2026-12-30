@@ -237,13 +237,17 @@ def off():
 
 def misses():
     w = World("a body")
-    wanted, stood = w.look(), w.rack.Placement
-    w.rack.Placement = App.Placement(V(0, 100, 0), App.Rotation())
+    wanted, knife = w.look(), w.knife.Tip
+    stood = App.Placement(knife.Placement)
+    knife.Placement = App.Placement(V(0, 100, 0), App.Rotation()).multiply(stood)
     w.compute()
     check(w.says()[0] == "error" and w.look() == wanted, "the tool moved beside the body", (w.says(), wanted, w.look()))
-    w.rack.Placement = stood
+    knife.Placement = stood
     w.compute()
     check(w.says() == ("", "") and w.look() == wanted, "... and back", (w.says(), wanted, w.look()))
+    w.rack.Placement = App.Placement(V(0, 100, 0), App.Rotation())
+    w.compute()
+    check(w.says() == ("", "") and w.look() == wanted, "its component moved: the split goes on (stood.py)", w.says())
     w.close()
 
 

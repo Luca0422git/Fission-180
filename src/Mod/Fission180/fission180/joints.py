@@ -26,6 +26,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, change_log, edge_kind, flat_faces, in_pieces, joints_core as core, log, motion_core, seam_edges
+from . import stood as where_stood
 from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
@@ -3099,6 +3100,30 @@ def align(joint, first=False):
     Fusion's offsets, Angle and Flip put component 1), then solve. `first`: the joint is
     new, so the component keeps its heading (no spin about the joint axis) and that heading
     becomes the joint's X. Returns the solver's result code (0 = fine)."""
+    if not first and where_stood.crossing(joint.Document):
+        try:
+            _drag_back(joint)
+        except Exception as exc:
+            warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+    with where_stood.caused_by(joint.Document, joint, joint=True):
+        return _align(joint, first)
+
+
+def _drag_back(joint):
+    """An edit of a joint also puts a part that was dragged along it back to 0. That is no part of what the edit does to
+    the steps after the joint (stood.py), so it is done first: the part goes where the joint's values from before the
+    edit have it."""
+    seat, side = _json(joint, SEATED_PROP), moving_side(joint)
+    if not seat or side is None or seat.get("key", "").split("|")[3:] != _seat_key(joint).split("|")[3:]:
+        return  # (never seated, held on both sides, or it joins something else now)
+    refs = ((seat["p1"], joint.Reference1), (seat["p2"], joint.Reference2))
+    one, two = [to_frame(_utils().getJcsGlobalPlc(_plc_from_list(place), ref)) for place, ref in refs]
+    by = from_frame(core.mate_transform(one, two) if side == 0 else core.mate_transform(two, one))
+    if not by.isIdentity(1e-9):
+        move_part(part1(joint) if side == 0 else part2(joint), by, joint)
+
+
+def _align(joint, first):
     refresh_placements(joint)
     store_angle(joint, None)  # the joint starts counting again from where it is put
     side = moving_side(joint)
@@ -3242,6 +3267,23 @@ def follow_geometry(doc, skip=None):
     components goes along, the joint keeping its value (see above). `skip`: a joint left
     alone (the one an open dialog edits). Joints in a closed loop are the solver's. Returns
     the parts that moved."""
+    with _by_geometry(doc):
+        return _follow_geometry(doc, skip)
+
+
+def _by_geometry(doc):
+    """What moves in this block moves because a joint's origin did on its component: a step after the joint goes along
+    (stood.py). Nothing of the kind when no origin moved: a part a person dragged that the solver takes back."""
+    for joint in joints(doc):
+        seat = _json(joint, SEATED_PROP)
+        if seat and seat.get("key") == _seat_key(joint) and not rolled_back(joint):
+            old = [_plc_from_list(seat[key]) for key in ("p1", "p2")]
+            if not (same_place(old[0], joint.Placement1, 1e-9) and same_place(old[1], joint.Placement2, 1e-9)):
+                return where_stood.caused_by(doc, joint=True)
+    return contextlib.nullcontext()
+
+
+def _follow_geometry(doc, skip):
     before = None
     for joint in joints(doc):
         try:
@@ -3336,9 +3378,10 @@ def parts_follow(doc, step, skip=None):
     to be computed. `skip`: as for follow_geometry."""
     from . import preview
 
-    follow_geometry(doc, skip=skip)
-    if needs_solve(doc):
-        solve(doc)
+    with _by_geometry(doc):
+        follow_geometry(doc, skip=skip)
+        if needs_solve(doc):
+            solve(doc)
     if step.settle(more=True):
         return True
     preview.recompute(doc)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #88), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #90), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -2517,6 +2517,173 @@ def deleting_ends_the_job():
         pool.setMaxThreadCount(threads)
 
 
+def booleans_check_what_is_new():
+    """#89: at the end of a boolean the tolerances of the whole result were checked, also of what came from the
+    inputs as it was, where nothing may be changed."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "booleans check what is new: not tried, not in this program (%d)" % number)
+        return
+    degree, count = 24, 100  # (a surface that takes long to ask, with many edges: this check was the dearest part)
+    surface = Part.BezierSurface()
+    surface.increase(degree, degree)
+    for i in range(degree + 1):
+        for j in range(degree + 1):
+            pole = V(40.0 * i / degree, 40.0 * j / degree, math.sin(i * 1.3) + math.cos(j * 1.1))
+            surface.setPole(i + 1, j + 1, pole, 1 + 0.01 * ((i + j) % 3))
+    corners = []
+    for i in range(count):
+        radius, angle = 0.4 + 0.03 * (i % 2), 2 * math.pi * i / count
+        corners.append(App.Base.Vector2d(0.5 + radius * math.cos(angle), 0.5 + radius * math.sin(angle)))
+    edges = [
+        Part.Geom2d.Line2dSegment(corners[i], corners[(i + 1) % count]).toShape(surface) for i in range(count)
+    ]
+    face = Part.Face(surface, Part.Wire(Part.sortEdges(edges)[0]))
+    face.validate()
+    away = Part.makeBox(1, 1, 1, V(20, 20, -50))
+    left = face.cut(away)
+    _print(left.isValid() and len(left.Edges) == count, "booleans check what is new: nothing cut off a face")
+    # (the general fuse is OpenCASCADE's own and still checks everything)
+    cut = _least(lambda: face.cut(away), 8)
+    fuse = _least(lambda: face.generalFuse([away]), 8)
+    text = "booleans check what is new: a cut far away takes %.2f times as long as a general fuse"
+    _print(cut < 1.6 * fuse, text % (cut / fuse))  # (1.2 to 1.3 with the patch, 1.9 to 2.6 without)
+
+    ball = Part.makeSphere(10)
+    drill = Part.makeCylinder(3, 30, V(4, 1, -15), V(0.1, 0.2, 1))
+    pieces = ball.generalFuse([drill])[0].Solids
+    drilled = ball.cut(drill)
+    same = [one for one in pieces if near(one.Volume, drilled.Volume)]
+
+    def tolerances(shape):
+        return [sorted(one.Tolerance for one in part) for part in (shape.Faces, shape.Edges, shape.Vertexes)]
+
+    right = drilled.isValid() and len(same) == 1 and tolerances(same[0]) == tolerances(drilled)
+    _print(right, "booleans check what is new: new edges have the tolerances that a general fuse gives them")
+
+
+class Kept:
+    """A Python feature that is saved with its design (python_objects_are_freed)."""
+
+    def __init__(self, obj):
+        self.said = "by the program"
+        obj.Proxy = self
+
+    def execute(self, _obj):
+        pass
+
+    def dumps(self):
+        return {"said": self.said}
+
+    def loads(self, state):
+        self.said = state["said"] + ", from the file"
+
+
+def python_objects_are_freed():
+    """#90: a Python feature read from a file stayed in memory after its design was closed, with all it keeps."""
+    import gc
+    import weakref
+
+    import TechDraw
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(2):
+            _print(True, "Python objects are freed: not tried, not in this program (%d)" % number)
+        return
+    path = os.path.join(tempfile.mkdtemp(), "Kept.FCStd")
+    doc = App.newDocument("CoreKept")
+    Kept(doc.addObject("App::FeaturePython", "Feature"))
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    said = doc.Feature.Proxy.said
+    left = weakref.ref(doc.Feature.Proxy)
+    App.closeDocument(doc.Name)
+    del doc
+    gc.collect()
+    text = "Python objects are freed: one read from a file (%s), when its design is closed"
+    _print(said == "by the program, from the file" and left() is None, text % said)
+    curves = TechDraw.build3dCurves(Part.makeLine(V(0, 0, 0), V(1, 0, 0)))
+    once = sys.getrefcount(curves) == sys.getrefcount(object()) + 1  # (the name "curves")
+    _print(once and curves.Edges, "Python objects are freed: a shape that TechDraw gives back")
+
+
+def _opened(path):
+    """A design opened again: how long (ms) threads beside this one worked, and its shapes with their names."""
+    start = time.process_time() - time.thread_time()
+    doc = App.openDocument(path, True)
+    others = time.process_time() - time.thread_time() - start
+    try:
+        return 1000 * others, _shapes_of(doc)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def _shapes_of(doc, archive=None):
+    """The name of each object, its shape as text, and the names of its elements. archive: the shape is not the
+    one in the design, but what its file in there says when it is read alone (a slanted direction gets another
+    last digit then)."""
+    whole = []
+    for obj in doc.Objects:
+        shape = obj.Shape
+        if archive and not shape.isNull():
+            shape = Part.Shape()
+            shape.importBinary(archive.extract(obj.Name + ".Shape.bin", os.path.dirname(archive.filename)))
+        text = [] if shape.isNull() else _as_text(shape)
+        whole.append((obj.Name, text, sorted(obj.Shape.ElementMap.items())))
+    return whole
+
+
+def shapes_read_ahead():
+    """#69: other threads read the shapes of a design that is opened, while this one restores the rest."""
+    import zipfile
+
+    from fission180 import design_save
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(6):
+            _print(True, "shapes read ahead: not tried, not in this program (%d)" % number)
+        return
+    doc = App.newDocument("CoreAhead")
+    plate = Part.makeBox(30, 20, 5)
+    for number in range(80):
+        hole = Part.makeCylinder(0.4, 9, V(1 + number % 28, 2 + number % 17, -2), V(0.01 * number, 0.1, 1))
+        plate = plate.cut(hole)
+        doc.addObject("Part::Feature", "Plate").Shape = plate
+    doc.Plate007.Placement = App.Placement(V(1, 2, 3), App.Rotation(V(1, 1, 0), 33))
+    doc.addObject("Part::Feature", "Empty")
+    fused = doc.addObject("Part::Fuse", "Fused")  # (with names)
+    fused.Base, fused.Tool = doc.Plate, doc.Plate007
+    doc.recompute()
+    alone = (os.cpu_count() or 1) < 2
+    with tempfile.TemporaryDirectory() as folder:
+        plain, packed, broken = (os.path.join(folder, name + ".FCStd") for name in ("plain", "packed", "broken"))
+        with design_save.fast_writing(packed=False):
+            doc.saveCopy(plain)
+        design_save.pack(plain, packed)
+        with zipfile.ZipFile(plain) as archive:
+            wanted = _shapes_of(doc, archive)
+        for name, path in (("as FreeCAD writes it", plain), ("packed", packed)):
+            others, shapes = _opened(path)
+            text = "shapes read ahead: other threads worked %.0f ms at a design (%s)"
+            _print(others > 5 or alone, text % (others, name))
+            _print(shapes == wanted, "shapes read ahead: its %d shapes and their names are the same" % len(shapes))
+        # one of the files is no shape: only that one is missing
+        with zipfile.ZipFile(packed) as old, zipfile.ZipFile(broken, "w") as new:
+            for name in old.namelist():
+                spoilt = name == "Plate030.Shape.bin"
+                new.writestr(name, b"no shape" if spoilt else old.read(name))
+        (_others, shapes), told = _said(lambda: _opened(broken))
+        missing = [one[0] for one, other in zip(shapes, wanted) if one != other]
+        _print(missing == ["Plate030"], "shapes read ahead: one broken file, missing: %s" % missing)
+        _print("Plate030.Shape.bin" in told, "shapes read ahead: the broken file is said: %r" % told[-160:])
+    App.closeDocument(doc.Name)
+
+
 CASES = (
     identity,
     straight_splines,
@@ -2559,6 +2726,9 @@ CASES = (
     views_at_the_same_time,
     closing_does_not_wait,
     deleting_ends_the_job,
+    booleans_check_what_is_new,
+    python_objects_are_freed,
+    shapes_read_ahead,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 

@@ -193,6 +193,9 @@ def linked_open(doc, vui):
     design_insert.insert_linked(doc, wheel)
     doc.recompute()
     change(wheel, 30)
+    # Bracket takes the Wheel of the window at its next compute. Whether that had come was a matter of time: the
+    # recovery copy does first what waits its turn (turns.finish), and the compute after an opening may be among it.
+    doc.recompute()
     vui.set_modified(wheel, True)
     vui.set_modified(doc, True)
     recovery_copies(vui)

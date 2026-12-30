@@ -482,7 +482,8 @@ def refined(shape, order=("splitter", "unify"), what=""):
                 continue
             same = how == "splitter" and bool(merged.Shells) and _merged_nothing(given, merged)
             if not _on_wall(shape, merged, walls):
-                continue
+                break  # (nor there: it gave a broken solid of two bends, and never came back from pieces of a drafted
+                # boss, on one cone but each with its own start of the turn, 2026-12-30)
             if how != order[0] and not merged.isValid() and shape.isValid():
                 continue  # (UnifySameDomain on two mitred bends: a broken solid, a cubic millimetre more)
         except Exception:

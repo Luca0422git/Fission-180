@@ -530,7 +530,7 @@ timeline and feature tree"; pasting a body is blocked while history is captured)
 
 | Fusion | Fission 180 |
 |---|---|
-| Paste New in another design: an independent component with its features | Same; the steps join the timeline, Move opens on it, one undo step, Esc takes the paste away |
+| Paste New in another design: an independent component with its features | Same; the steps join the timeline, Move opens on it, one undo step, Esc takes the paste away. What its steps took from parts that do not come along (a cut drawn on another part, a Combine's tool, a Loft's far sketch) stays where it stood for the part |
 | Paste in another design | The same independent copy, and it says so (guess: Autodesk's page names only Paste New for this) |
 | A body: blocked with history on | Comes in with its features (more than Fusion allows, on purpose); Move opens on it |
 | User parameters | Only the ones used come in, with their formulas. The same name with the same value is shared; with another value the copy's becomes "Width_1" (guess): the part keeps its size |
@@ -628,3 +628,14 @@ only one that a joint holds keeps the plain solid the joint is on.
 - STEP files open and insert as components (exchange-2, parity/insert-export.md Part 2): a
   repeated part is an instance; another Fission 180 design inserts as one linked component
   (Break Link copies its features in) with its own components inside it.
+
+### A step that uses another component, and that component is moved (2026-12-30)
+
+| Fusion | Fission 180 |
+|---|---|
+| A step that takes something from another component (an extrude, a Hole, a primitive or a Mirror that goes through it, a Combine's tool, a copied or split-off body, a splitting face or plane, a path, an axis or a sketch of a Loft, Sweep, Pipe, Revolve or Rib, the object an Extrude goes to or starts on, the face a Box, a Coil or a Gear is drawn on, a surface or a sheet metal flange, a Boss, a Rest, a Lip with its groove, a Snap Fit, a pattern's axis or plane) is worked out with the parts where they stood at its place in the timeline. A component that is moved, jointed or dragged afterwards leaves the step as it is | Same (`stood.py`). In the moment before a body or component moves for the first time, each step it has to do with writes down where its parts stand (a hidden note in the step, in the undo step of the move). While such a step is computed, its own body stays where it is and the others are laid round it as the note has them. A design in which nothing was moved has no notes; opening a design writes none. **Not yet:** steps on meshes and lattices take the other part where it is now |
+| What moves the component BEFORE the step changes it: a captured Move that is edited, suppressed or deleted, the values of a joint (an offset, an angle, a formula) | Same: the notes of the steps after it are corrected by the movement that edit makes. A free joint that is dragged, a joint after the step, and a part that a solver takes back change nothing |
+| Move and Align keep going the way they went when their component is turned later | Same: the step counts its movement from where its component stood |
+| Paste New of a component whose steps use others | The copy's steps keep what the first ones have, wherever it is put (Guess) |
+| To have a step use the new place: the marker before it, move the component there (or Capture Position before it), the marker back | Works too. **Difference:** when a part was moved after the step, the step's dialog says so at its top, names the part, and has the button **Use where it stands now**; OK alone leaves the step as it is, Cancel takes the button back. Not where only the step's own part went off from the sketch or the plane it was drawn on: that is the usual way to go on. The bodies an Extrude's dialog lists anew are those it goes through as the parts stood |
+| A design saved before 2026-12-30 | Keeps the shapes it has. A part that had been moved before, with nothing computed since, is taken where it stands at the first compute (as until now): nothing in the file says where it stood. A step that comes out otherwise by that is yellow in the timeline and in Compute All's list; its words name the parts it uses and what brings the old shape back (guess: Fusion has no such case) |

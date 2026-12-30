@@ -42,7 +42,8 @@ MOMENTS = {
     "in_a_dialog": (2000, [2500], [2000]),
     "in_a_sketch": (2000, [2500], [2000]),
     "in_a_recompute": (2000, [2500], [2000]),
-    "linked_open": (2000, [1500, 3500], [2000]),  # (with the 1000 of the inserted Wheel)
+    # (Bracket's 2500 and the inserted Wheel's 1500: as both were in the window. Wheel's file still says 1000)
+    "linked_open": (2000, [1500, 4000], [2000]),
     "network_half": (2000, [2500], [2000]),
     "moving": (3500, [], [2000, 3500]),
 }
@@ -139,6 +140,18 @@ def close_all():
             App.closeDocument(name)
 
 
+def recovered(entry):
+    """The design of a recovery copy, opened, and what the person was told."""
+    from fission180 import commands, versions_ui
+
+    said, tell = [], commands.tell
+    commands.tell = lambda msg: (said.append(msg), tell(msg))
+    try:
+        return versions_ui.recover_entry(entry), " ".join(said)
+    finally:
+        commands.tell = tell
+
+
 def look(moment):
     """What is left of the Fission 180 killed at `moment`, looked at as the next start does."""
     from fission180 import design_save, versions, versions_ui
@@ -171,7 +184,7 @@ def look(moment):
         # -- the person goes on: recovers what is offered, changes something, saves
         for entry in entries:
             if entry["label"] == "Bracket":
-                doc = versions_ui.recover_entry(entry)
+                doc, said = recovered(entry)
                 break
         else:
             doc = App.openDocument(path)
@@ -183,6 +196,13 @@ def look(moment):
             from fission180 import design_insert
 
             h.check("linked_open: the other design is found", design_insert.broken(doc) == [])
+            # Only Bracket is recovered: its Wheel is the one of Wheel.FCStd, from the first moment and not without a
+            # word. (It was that a moment later; a save before kept the 1500 until the next opening.)
+            copies = [c for w in design_insert.linked_components(doc) for c in design_insert.copy_features(w)]
+            wheel = sum(copy.Shape.Volume for copy in copies)
+            h.check("linked_open: Bracket shows the Wheel that is saved", round(wheel, 6) == 1000, wheel)
+            h.check("linked_open: and says so",
+                    "recovered" in said and "last saved in its own design: Wheel" in said, said)
         doc.getObject("Box").Height = 6
         doc.recompute()
         versions_ui.set_modified(doc, True)

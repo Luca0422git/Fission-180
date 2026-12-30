@@ -744,7 +744,7 @@ def _placed(body):
 
 
 def shared_steps():
-    from fission180 import bodies, components, instances, split, timeline_ops
+    from fission180 import components, instances, split, stood, timeline_ops
 
     turned = App.Placement(V(0, 70, 5), App.Rotation(V(0, 0, 1), 90))
     for kind in ("a cut", "a Hole", "a Box that cuts", "a Mirror", "a Join", "a split"):
@@ -775,7 +775,8 @@ def shared_steps():
             size = {"a cut": 728, "a Hole": 800 - 8 * math.pi, "a Box that cuts": 750, "a Mirror": 1600}
             size.update({"a Join": 4800, "a split": 2000})
             check(near(wanted[0], size[kind]), "%s goes through both" % what, wanted[0])
-            check(not [o for o in doc.Objects if bodies.stood(o) is not None], "... only a copy remembers where it was")
+            noted = [o for o in doc.Objects if stood.NOTE in o.PropertiesList]
+            check(not noted, "... only a copy remembers where it was")
             copy, made = _paste(doc, source)
             timeline_ops.settle(doc)
             twin = components.bodies_in(doc, copy)[components.bodies_in(doc, source).index(watched)]

@@ -100,12 +100,19 @@ def case_bad():
     placed = merge_faces.splitter(split)
     walls = merge_faces._walls_in_pieces(split)
     off = merge_faces._off_wall(merge_faces._walls_in_pieces(placed, walls))
+    # (our own program merges this part soundly since core patches 81 to 89, plain FreeCAD does not: one or the other, never a
+    # fault that only one of the two looks sees)
+    faulty = bool(sliver) or bool(merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls)))
     _print(
-        (bool(sliver) or merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls))) and not _clean(plain),
-        "removeSplitter makes a sliver edge (%r) or an edge off its face" % sliver,
+        faulty != _clean(plain),
+        "removeSplitter makes a sliver edge (%r) or an edge off its face, or a sound part: %s"
+        % (sliver, "faulty" if faulty else "sound"),
     )
     _print(not merge_faces._off_wall(merge_faces._walls_in_pieces(split, walls)), "before it, every edge lies on its wall")
-    _print(off and not _clean(placed), "run as splitter() does, an edge off its wall by more than its tolerance")
+    _print(
+        bool(off) == faulty and bool(off) != _clean(placed),
+        "run as splitter() does, an edge off its wall by more than its tolerance, or a sound part: %r" % off,
+    )
     _print(not sliver or not merge_faces._kept(split, plain), "the merge with a sliver is not kept")
     merged = merge_faces.refined(split)
     _print(merged is not plain, "refined() does not give removeSplitter's result")
@@ -239,15 +246,19 @@ def case_mitred():
     _print(abs(merged.Volume - split.Volume) < 1e-6, "...as large as the pieces")
     _print(split.getTolerance(1) == before and _clean(split), "the part it was given is left as it was")
     # the second way gives a broken solid (UnifySameDomain on the bends of a real mitred corner): not kept
-    real = merge_faces._on_wall, merge_faces._unify
+    real, asked = (merge_faces._filled, merge_faces._on_wall, merge_faces._unify), []
     try:
-        merge_faces._on_wall = lambda *_shapes: False
-        merge_faces._unify = lambda shape: Part.Solid(Part.Shell(shape.Faces[1:]))
+        merge_faces._filled = lambda *_shapes: True
+        merge_faces._unify = lambda shape: asked.append(1) or Part.Solid(Part.Shell(shape.Faces[1:]))
         _print(not merge_faces._unify(split).isValid(), "a second way that breaks the part")
         left = merge_faces.refined(split)
         _print(left.isValid() and len(left.Faces) == len(split.Faces), "...is not taken: the part stays in pieces")
+        # the first way leaves an edge far off its wall: UnifySameDomain hung on such a part for good
+        merge_faces._filled, merge_faces._on_wall, asked[:] = real[0], lambda *_shapes: False, []
+        left = merge_faces.refined(split)
+        _print(not asked and len(left.Faces) == len(split.Faces), "an edge far off its wall: no second way is tried")
     finally:
-        merge_faces._on_wall, merge_faces._unify = real
+        merge_faces._filled, merge_faces._on_wall, merge_faces._unify = real
 
 
 def case_hollow():

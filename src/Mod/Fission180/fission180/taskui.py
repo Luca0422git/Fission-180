@@ -2629,10 +2629,12 @@ class Panel:
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after
             # the marker wait while the dialog is open
-            from . import edit_rollback, preview
+            from . import edit_rollback, preview, stood_ui
 
+            step = edit_rollback.requested(doc)
             edit_rollback.take(doc)
             preview.hold(doc)
+            stood_ui.offer(self, step)
         except Exception as exc:
             warn("previews rebuild every step: %s" % exc)
         # Digits typed with the mouse over the 3D view go into the dialog's value box
