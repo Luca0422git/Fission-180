@@ -21,7 +21,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
 - **Opening a big design** is about a second quicker.
-- **Closing a design** no longer waits for drawing views that are still being worked out.
+- **Closing a design** no longer waits for drawing views that are still being worked out, and gives back the memory the design used: opening large
+  designs again and again no longer fills it up.
 - **The first loose line or point in a sketch** no longer makes the steps built on it lose their edges: Finish Sketch was several times slower that once.
 - **Copying a large component** (Paste New, Duplicate) takes less than half the time.
 - **Paste New** no longer computes all copies again in some designs made with an older version.
