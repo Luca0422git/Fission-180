@@ -278,7 +278,7 @@ def letters():
     tag = code_examples.text_of("Name tag")
     for name, sizes in (("Anna", (5.0, 12.0, 30.0)), ("Gordon Pym", (12.0,)), ("i", (5.0,))):
         for size in sizes:
-            one = code_run.run(tag, {"name": name, "size": size})
+            one = code_run.run(tag, {"name": name, "size": size}, PATIENT)
             ok(one.shape is not None and len(one.shape.Solids) == 1, "a tag for %r, %g" % (name, size), one.message)
 
 
@@ -305,7 +305,7 @@ ODD = [  # (example, values, words of the refusal or "")
 def odd():
     """The examples with several values at the ends of what they allow at once."""
     for title, values, words in ODD:
-        one = code_run.run(code_examples.text_of(title), values)
+        one = code_run.run(code_examples.text_of(title), values, PATIENT)
         if words:
             ok(words in one.message, "%s with %s" % (title, values), one.message or "it ran")
         else:
@@ -407,8 +407,9 @@ def orphan():
 
 
 def inside():
-    """In the window's own process (a headset): what would hold it up long is refused before it begins."""
-    code_run.HERE[0] = True
+    """In the window's own process (a headset): what would hold it up long is refused before it begins, and what
+    takes longer than INSIDE_S is ended."""
+    limit, code_run.HERE[0] = code_run.INSIDE_S, True
     try:
         for text in ("make(regular_polygon(1000, 100).extrude(5).fillet(0.01, 'top'))",
                      "make(regular_polygon(200, 30).extrude(20, twist=3600))",
@@ -417,15 +418,21 @@ def inside():
                      "make(loft([regular_polygon(1000, 30), regular_polygon(999, 20).move(z=5)]))",
                      "n = 3000\nmake(polygon([((50 + i % 2) * cos(360 * i / n), (50 + i % 2) * sin(360 * i / n)) "
                      "for i in range(n)]).extrude(2))"):
-            began = time.monotonic()
+            began = time.thread_time()  # (its own work: other programs may be busy)
             said = code_run.run(text)
             ok(said.shape is None and "too much for one calculation" in said.message, "refused inside: %r" % text[:60],
                said.message or "it ran")
-            ok(time.monotonic() - began < 20, "at once: %r" % text[:60], time.monotonic() - began)
+            took = time.thread_time() - began
+            ok(took < 20, "at once: %r" % text[:60], took)
+        code_run.INSIDE_S = 0.0
+        said = code_run.run("make(box(1, 1, 1))")
+        ok(said.shape is None and "takes longer than 0 seconds" in said.message, "ended past its time", said.message)
+        code_run.INSIDE_S = PATIENT
         for _title, _what, text in code_examples.EXAMPLES:
-            ok(code_run.run(text).shape is not None, "the example runs inside: %r" % text[:40])
+            said = code_run.run(text, seconds=PATIENT)
+            ok(said.shape is not None, "the example runs inside: %r" % text[:40], said.message)
     finally:
-        code_run.HERE[0] = False
+        code_run.HERE[0], code_run.INSIDE_S = False, limit
 
 
 def changed_files():
@@ -463,6 +470,11 @@ def _json(value):
     return json.dumps(value)
 
 
+# Seconds for a program that is good: the check waits for its answer, whether it is right is asked and not how quick this
+# computer is just now (the bolt: 9 s of work, 24 s on a busy one, and INSIDE_S refused it, 2026-12-30)
+PATIENT = 900.0
+
+
 def examples(some=slice(0, 10)):
     """Each example at its own values and at the ends of each value; the plain ones by hand."""
     hexagon = math.sqrt(3) / 2 * 100
@@ -476,7 +488,7 @@ def examples(some=slice(0, 10)):
         "Jar with a lid": pi / 4 * (58**2 * 50 + 54**2 * 10 - 50**2 * 58) - CUT * 2 * pi * (29 - OFF),
     }
     for title, _what, text in code_examples.EXAMPLES[some]:
-        first = code_run.run(text)
+        first = code_run.run(text, seconds=PATIENT)
         if not ok(first.shape is not None and len(first.shape.Solids) == 1, title, first.message):
             continue
         if title in by_hand:
@@ -486,7 +498,7 @@ def examples(some=slice(0, 10)):
             tries = [one[end] for end in ("low", "high") if one.get(end) is not None] + list(one.get("choices") or [])
             tries += [True] if one["kind"] == "truth" else []
             for value in tries:
-                other = code_run.run(text, {one["name"]: value})
+                other = code_run.run(text, {one["name"]: value}, PATIENT)
                 good = other.shape is not None and other.shape.isValid() and len(other.shape.Solids) == 1
                 ok(good or "The groove is wider" in other.message, "%s, %s = %s" % (title, one["name"], value),
                    other.message)
