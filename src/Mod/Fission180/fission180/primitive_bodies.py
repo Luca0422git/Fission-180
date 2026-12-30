@@ -228,6 +228,9 @@ def sync(lead, found, operation, prop, old=None):
         if obj not in have and owner_body(obj) is not None:
             have.append(obj)
     doc = lead.Document
+    places = stood.known(lead if old is None else old)
+    if old is not None:
+        stood.hand_over(old, lead)
     plan = core.follower_plan(
         operation,
         home.Name,
@@ -248,6 +251,7 @@ def sync(lead, found, operation, prop, old=None):
             if times is None:
                 times = extrude_bodies.step_times(doc)
             obj = _new_follower(body, lead, kind, times)
+            stood.enter(obj, places)
             touched.add(body.Name)
         else:
             obj = doc.getObject(name)

@@ -748,7 +748,18 @@ def _check_direction(options, suffix):
 @stood.asked_for("feature")
 def build(kind, options, feature=None, name=None):
     """Create the pattern, or update `feature` with new options. Returns the feature (a new
-    object when the change needs the other kind of feature: FreeCAD's or Fission 180's)."""
+    object when the change needs the other kind of feature: FreeCAD's or Fission 180's; it
+    keeps the place in the timeline)."""
+    from . import extrude
+
+    place = extrude.timeline_place(feature) if feature is not None and alive(feature) else None
+    made = _build(kind, options, feature, name)
+    if place is not None and made is not feature:
+        extrude.take_timeline_place(made, place)
+    return made
+
+
+def _build(kind, options, feature, name):
     options = with_defaults(options)
     check(kind, options)
     if options["pattern_type"] == "components":  # components-2: instances of a component
@@ -795,9 +806,11 @@ def build(kind, options, feature=None, name=None):
         # edges, another pattern of it) move over to the new one; FreeCAD would just drop
         # those references when the old one is deleted.
         relink_dependents(feature, new)
-        from . import modify_bodies, pattern_copies
+        from . import configurations, modify_bodies, pattern_copies
 
+        configurations.step_replaced(feature, new)  # (its columns in the configuration table)
         pattern_copies.renamed(feature, new)
+        stood.hand_over(feature, new)
         modify_bodies.move_followers(feature, new)  # (they are synced to `new` below)
         _delete(feature)
         new.Label = label

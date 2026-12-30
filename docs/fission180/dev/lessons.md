@@ -1611,6 +1611,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   numbers without asking where the part stands, and says "Link(s) ... go out of the allowed scope" at every recompute: a message in the person's face. Make
   such a step one of our own, with a `PropertyLinkSubGlobal`, from the start (`drafting.of_another_part`); older ones are made that when their plane goes
   somewhere (`drafting.plane_went`, `stood.hand_over`).
+- **A step with hidden steps in other bodies has its memory in those, not in itself** (2026-12-30). A Scale or a Mirror uses its own body alone, so where
+  the parts stood is written only at its hidden steps: read it with `stood.known(step)` BEFORE one of them is removed, and give it to a new one with
+  `stood.enter`. The test that finds this builds the design twice: made with all bodies from the start, and one added after the move.
+- **An edit that makes the step anew (another kind, another body) needs `extrude._keep_timeline_place(new, old)`**: without it the step jumps to the end
+  of the timeline and its columns in the configuration table are lost. Extrude, Revolve, Loft and Sweep had it, a Box and a pattern did not.
 - **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
   by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
   its wall: such parts keep their faces in pieces. A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.
@@ -1687,6 +1692,20 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
 - **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
   working tree: those had the cure already, and "green without it as well" was wrong.
+- **One kept face holds a whole design.** A shape knows the names of its elements, and those the name table of the design it came from. A list that keeps
+  "the last few shapes" is emptied when a design closes: it is named in `let_go.KEPT`, and the window scenario `closed_design_leaves_nothing` says which
+  list was forgotten (2026-12-30).
+- **Look for what is left by the living objects, not by megabytes** (`Fission180Tests/left_alive.py`). Shapes are not in `gc.get_objects()`: they are found
+  from what refers to them. Idea: the harness could ask it after every scenario that closes a design.
+- **Memory is read some time after the close, in an idle program.** TechDraw lets a sheet go (`deleteLater`) once the event loop is idle again: a reading
+  right after the closing script showed hundreds of MB that were gone a moment later. And in a program without trial libraries: one of those keeps in a
+  map beside the class what the real change keeps in the class, and never empties it.
+- **`malloc_trim(0)` after a close gives the system its memory back, but takes 0.1 to 0.3 s after a very big design**, in the window's thread. Not done.
+  Idea: when the program has been idle for a while.
+- **A section along a bent line (`DrawComplexSection`) has a size only once it was worked out**, and until then every drawing of its base view fails
+  ("Complex section failed to create circular arc to close profile"). Whoever changes the order in which views are drawn asks for these first.
+- **Ideas for a very big design, seen in passing and not measured** (2026-12-30): the recovery copy can begin right after a dialog was closed, and holds
+  the window then; `form_ui.sync` refreshes the browser and the timeline at once, where the others wait for the next turn of the event loop.
 - **Speed ideas for MODIFY in a big design, not begun (2026-12-30).** The dialogs that compute their first preview before they are shown (Align, Move,
   Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
   steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face, some without an end: those need a limit in
