@@ -22,21 +22,22 @@ import time
 
 FEWEST = 12  # fewer steps than this are computed in one call
 FIRST = 4  # steps in the first piece; how many the next one has follows from the time the last one took
-PIECE_S = 0.35  # seconds a piece should take
+PIECE_S = 0.7  # seconds a piece should take (each costs some hundredths by itself, whatever is in it)
 
-_now = set()  # designs with a piece being computed that is not the last
+_now = {}  # designs with a piece being computed that is not the last: True when one came before it
 _run = []  # one entry while a person's design is computed so, from before the first piece to after the last
 _stopped = set()  # designs a person stopped computing
 
 
 @contextlib.contextmanager
-def piece(doc):
+def piece(doc, later=False):
+    """`later`: another piece of the same steps came before it."""
     name = doc.Name
-    _now.add(name)
+    _now[name] = later
     try:
         yield
     finally:
-        _now.discard(name)
+        _now.pop(name, None)
 
 
 @contextlib.contextmanager
@@ -59,8 +60,13 @@ def unfinished(doc):
     return doc.Name in _now
 
 
+def later(doc):
+    """True in every piece but the first: what is done for all the steps that wait, before they are computed, is done."""
+    return _now.get(doc.Name, False)
+
+
 def stop(doc):
-    """The person stopped it: the steps that were not computed wait for the next recompute he starts."""
+    """The person stopped it: the steps that were not computed wait for the next recompute they start."""
     _stopped.add(doc.Name)
 
 
@@ -121,7 +127,7 @@ def many(doc):
 def ahead(doc, names, safe):
     """Computes the steps `names` a few at a time; safe(done, total) before each piece: False from it ends them. The
     caller has picks.one_recompute(doc) round this and the usual recompute after it. False when `safe` ended them."""
-    at, size = 0, FIRST
+    at, size, begun = 0, FIRST, False
     while at < len(names):
         if safe(at, len(names)) is False:
             return False
@@ -130,8 +136,9 @@ def ahead(doc, names, safe):
         if not steps:
             continue  # (without a list FreeCAD computes the whole design)
         began = time.monotonic()
-        with piece(doc):
+        with piece(doc, begun):
             doc.recompute(steps)
+        begun = True
         if not all(step.isValid() for step in steps):
             break
         took = max(time.monotonic() - began, 0.001)

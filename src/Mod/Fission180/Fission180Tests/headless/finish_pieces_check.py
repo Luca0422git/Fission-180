@@ -32,12 +32,25 @@ def differ(a, b):
     return [(name, a.get(name), b.get(name)) for name in sorted(set(a) | set(b)) if a.get(name) != b.get(name)][:3]
 
 
+def its_bar():
+    """FreeCAD's own progress bar runs in a recompute: it throws away the keys it finds."""
+    from fission180 import recompute_keys
+
+    return App.ParamGet(recompute_keys.PARAMS).GetBool(recompute_keys.KEY, True)
+
+
 class Seen:
+    """What is computed, and for each: whether an earlier piece came before it (None: not in a piece)."""
+
     def __init__(self):
-        self.computed = []
+        self.computed, self.later, self.bar = [], [], []
 
     def slotRecomputedObject(self, obj):
+        from fission180 import in_pieces
+
         self.computed.append(obj.Name)
+        self.later.append(in_pieces.later(obj.Document) if in_pieces.unfinished(obj.Document) else None)
+        self.bar.append(its_bar())
 
 
 class Points:
@@ -46,7 +59,7 @@ class Points:
     def __init__(self, doc, seen):
         self.doc, self.seen, self.at, self.do = doc, seen, [], None
 
-    def run(self, doc, names, _words, _undo):
+    def run(self, doc, names, _words):
         from fission180 import in_pieces
 
         self.names = names
@@ -92,7 +105,7 @@ def main():
     in_pieces_ui._with_window, in_pieces.PIECE_S = points.run, 0.0  # (each step a piece, however quick the machine is)
 
     def finish(few=kept[3]):
-        del seen.computed[:], points.at[:]
+        del seen.computed[:], seen.later[:], seen.bar[:], points.at[:]
         in_pieces.FEWEST = few
         change(sketch, 3.0)
         whole = sketch_put_back.finish(sketch)
@@ -120,6 +133,10 @@ def main():
         check("... in one open undo step", all(at[3] for at in points.at[1:]), points.at)
         check("... and what the picks learn lasts", all(at[4] for at in points.at), points.at)
         check("... as many undo steps", len(cut[3]) == len(whole[3]) and not doc.HasPendingTransaction, (whole[3], cut[3]))
+        later = [at for at in seen.later if at is not None]
+        check("... each piece but the first knows of the one before", later == sorted(later) and len(set(later)) == 2, later)
+        bars = {bar for bar, at in zip(seen.bar, seen.later) if at is not None}
+        check("... FreeCAD's own progress bar rests in them", bars == {False} and its_bar(), (bars, its_bar()))
         check("... and it is over", not in_pieces.going() and not in_pieces.stopped(doc), "")
         undo_all(doc, undo)
         check("Undo of it: the design as before", state(doc) == start, differ(state(doc), start))
@@ -165,6 +182,7 @@ def main():
         check("... and nothing goes on", not in_pieces.going() and not in_pieces.unfinished(doc), "")
         check("... no undo step is open", not doc.HasPendingTransaction, "")
         check("... no notes of the picks are left", doc.Name not in picks._ONE, picks._ONE)
+        check("... and FreeCAD's own progress bar is as before", its_bar(), "")
         undo_all(doc, undo)
 
         other = App.newDocument("Beside")

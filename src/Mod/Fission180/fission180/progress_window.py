@@ -3,7 +3,8 @@
 
 Used by the mesh steps (mesh_progress.py), Convert Mesh (mesh_fit.py), patterns
 (pattern_progress.py) and Save (save_progress.py). While it is up nothing else in Fission 180
-takes clicks or keys (it is modal), so the design cannot be changed under the work.
+takes clicks or keys (it is modal), so the design cannot be changed under the work. What is typed
+meanwhile works when the work is done, unless it was stopped (typed_ahead.py).
 
 Esc and a click on Cancel stop the work (cancelled()); a window without Cancel stays up on Esc. This
 is why it has a filter of its own (_Stops): while a design is worked out FreeCAD's own progress
@@ -14,7 +15,7 @@ later than FreeCAD's, so it is asked first.
 
 import time
 
-from . import busy, log
+from . import busy, log, typed_ahead
 from .compat import QtCore, QtWidgets
 
 
@@ -110,6 +111,7 @@ class ProgressWindow:
         dialog.setAutoClose(False)
         dialog.setAutoReset(False)
         self.dialog = dialog
+        typed_ahead.begin(dialog)
         self.stops = _Stops(dialog, self.can_cancel)
         _UP.append(self)
         self.job = busy.begin(text)  # (busy's line says it until this window shows, and never with it)
@@ -143,6 +145,7 @@ class ProgressWindow:
         if self in _UP:
             _UP.remove(self)
         self.stops.remove()
+        stopped = self.cancelled()
         try:
             self.dialog.reset()
             self.dialog.close()
@@ -158,3 +161,4 @@ class ProgressWindow:
                 self.focus.setFocus()
         except Exception:
             pass
+        typed_ahead.over(self.dialog, stopped)
