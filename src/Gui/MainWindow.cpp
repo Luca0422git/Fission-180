@@ -1810,6 +1810,15 @@ void MainWindow::updateActions(bool delay)
 
 void MainWindow::_updateActions()
 {
+    // FISSION180: not between the steps of a recompute, where every button and menu entry was judged again and
+    // again and none can be clicked. The timer goes on, so they are judged as soon as it is over, however it
+    // ended (docs/fission180/core-patches.md #52)
+    for (auto doc : App::GetApplication().getDocuments()) {
+        if (doc->testStatus(App::Document::Recomputing)) {
+            return;
+        }
+    }
+
     if (isVisible() && d->actionUpdateDelay <= 0) {
         FC_LOG("update actions");
         d->activityTimer->stop();

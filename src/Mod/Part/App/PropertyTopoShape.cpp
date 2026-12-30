@@ -48,6 +48,7 @@
 #include "PartFeature.h"
 #include "PartPyCXX.h"
 #include "PropertyTopoShape.h"
+#include "SameShape.h"
 #include "TopoShapePy.h"
 #include "PartFeature.h"
 
@@ -68,7 +69,9 @@ void PropertyPartShape::setValue(const TopoShape& sh)
     _Shape = sh;
     auto obj = freecad_cast<App::DocumentObject*>(getContainer());
     if (obj) {
-        if (_Shape.getElementMap().size() != sh.getElementMap().size()) {
+        // FISSION180: only counted. All names were written out, twice, for every shape that is computed, and
+        // nearly always both have the same map (docs/fission180/core-patches.md #45)
+        if (_Shape.getElementMapSize() != sh.getElementMapSize()) {
             TopoShape res(obj->getID(), sh.Hasher, _Shape.getShape());
             res.mapSubElement(_Shape);
             _Shape = res;
@@ -531,6 +534,34 @@ void PropertyPartShape::Restore(Base::XMLReader& reader)
     }
 }
 
+// FISSION180: a file holds each object's shape by itself, so what was one shape in memory when it was
+// computed (a body and its last step) came back as two, each with its own geometry and triangles
+// (core-patches.md #49)
+bool PropertyPartShape::shareShapeOf(const PropertyPartShape& source)
+{
+    const TopoDS_Shape& own = _Shape.getShape();
+    const TopoDS_Shape& other = source._Shape.getShape();
+    if (own.IsNull() || other.IsNull()) {
+        return false;
+    }
+    if (own.IsPartner(other)) {
+        return true;
+    }
+    if (!isSameShape(own, other)) {
+        return false;
+    }
+    TopoDS_Shape shared = other;
+    shared.Location(own.Location());
+    _Shape.setShape(shared, false);
+    return true;
+}
+
+void PropertyPartShape::takeNames(const TopoShape& named)
+{
+    _Shape = named;
+    _Ver.clear();  // (named by this program)
+}
+
 void PropertyPartShape::afterRestore()
 {
     if (_Shape.isRestoreFailed()) {
@@ -749,7 +780,11 @@ void PropertyPartShape::RestoreDocFile(Base::Reader& reader)
     std::string ver = _Ver;
 
     if (brep.hasExtension("bin")) {
-        shape.importBinary(reader);
+        // FISSION180: an empty shape is stored as nothing (see SaveDocFile()), which was read as a broken
+        // one here, with an error, and not when it was stored as text (core-patches.md #50)
+        if (reader.peek() != std::istream::traits_type::eof()) {
+            shape.importBinary(reader);
+        }
     }
     else {
         bool direct = App::GetApplication()

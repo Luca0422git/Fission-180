@@ -89,7 +89,8 @@ struct RealGles
     // Quest's Adreno) then never writes them back to memory, provided nothing ended the render
     // pass before (a flush, a read-back, a detach: renderEye says the order). A hint; it changes
     // no picture.
-    void invalidateDepthStencil() const;
+    // depthToo false: only the stencil (the depth is read later: the kept picture).
+    void invalidateDepthStencil(bool depthToo) const;
     // Also gl4es' "get proc address": every OpenGL ES function gl4es itself calls comes from here.
     static void* lookup(const char* name);
 };

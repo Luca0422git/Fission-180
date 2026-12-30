@@ -63,6 +63,11 @@
         android:allowNativeHeapPointerTagging="false">
         <meta-data android:name="com.oculus.intent.category.VR" android:value="vr_only" />
         <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|quest3|quest3s|questpro" />
+        <!-- Fission waits for one processor core, hardly ever for the graphics chip: on the Quest 3
+             and 3S one level more for the processor (4 to 5: 1.92 to 2.05 GHz) and one less for the
+             graphics chip (-1; 1 is the other way round). Other headsets take no notice.
+             fission180/vr_speed.py has the rest. -->
+        <meta-data android:name="com.oculus.trade_cpu_for_gpu_amount" android:value="-1" />
 
         <activity
             android:name="org.fission180.FissionActivity"

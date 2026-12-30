@@ -437,6 +437,14 @@ Base::Reference<ParameterGrp> ParameterGrp::_GetGroup(const char* Name)
         return rParamGrp;
     }
 
+    // FISSION180: a group handed out before whose node is still in this one is that group. Every setting that
+    // is read by its path came through here for each part of the path, and each time the nodes of the group
+    // were searched one after the other (docs/fission180/core-patches.md #42).
+    if (const auto known = _GroupMap.find(Name); known != _GroupMap.end() && known->second.isValid()
+        && known->second->_pGroupNode && known->second->_pGroupNode->getParentNode() == _pGroupNode) {
+        return known->second;
+    }
+
     DOMElement* pcTemp {};
 
     // search if Group node already there

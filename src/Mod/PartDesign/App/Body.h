@@ -147,6 +147,9 @@ public:
     // a body is solid if it has features that are solid according to member isSolidFeature.
     bool isSolid();
 
+    /// FISSION180: after reading a file: one shape for the body and its tip (core-patches.md #49)
+    void shareShapeOfTip();
+
 protected:
     void onSettingDocument() override;
 

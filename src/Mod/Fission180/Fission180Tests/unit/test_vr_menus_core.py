@@ -1173,6 +1173,17 @@ class VrPage(unittest.TestCase):
         self.assertEqual(off.note[1], core.NOTE_MATCH)
         self.assertEqual(vr_page(keying=False, passthrough=False).note[1], core.NOTE_OFF)
 
+    def test_keep_moving_only_where_the_module_can(self):
+        self.assertEqual([b for b in vr_page().buttons if b.action == ("keep_moving",)], [])
+        for on in (True, False):
+            page = vr_page(keep_moving=on)
+            row = next(b for b in page.buttons if b.action == ("keep_moving",))
+            self.assertEqual((row.label, row.kind, row.checked), (core.KEEP_MOVING_LABEL, "toggle", on))
+            self.assertAlmostEqual(row.rect[2], core.MENU_W - 2 * core.PAD, msg="the whole width")
+            self.assertGreater(page.height, vr_page().height)
+            low = [b for b in page.buttons if b.rect[1] > row.rect[1] and b.rect[1] < row.rect[1] + core.ROW_M]
+            self.assertEqual(low, [], "nothing drawn over it")
+
     def test_controller_size_choices(self):
         # Luca (2026-12-13): the controllers are "a tad bit small" (vr_settings_core.CONTROLLER_SIZES)
         page = vr_page(controller_size=1.2)
@@ -1473,6 +1484,25 @@ class SettingsAdapter(unittest.TestCase):
         st.set_passthrough(False)
         self.assertEqual((module.passthrough_on, module.on), (False, False))
         self.assertIs(st.passthrough_offer(True), False)
+
+    def test_keeping_the_picture_moving(self):
+        self.assertIsNone(core.Settings(PassthroughSettings()).keep_moving(), "settings that do not know it")
+        self.assertIsNone(core.Settings(None).keep_moving())
+
+        class Module:
+            on = True
+
+            def keep_moving(self):
+                return self.on
+
+            def set_keep_moving(self, on):
+                self.on = on
+
+        module = Module()
+        st = core.Settings(module)
+        self.assertIs(st.keep_moving(), True)
+        st.set_keep_moving(False)
+        self.assertEqual((module.on, st.keep_moving()), (False, False))
 
     def test_apply_asks_vr_to_read_them_again(self):
         ctx = Ctx(apply=True)

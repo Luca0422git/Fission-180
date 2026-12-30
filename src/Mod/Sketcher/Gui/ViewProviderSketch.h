@@ -990,6 +990,8 @@ private:
 
     Gui::CoinPtr<SoSketchFaces> pcSketchFaces;
     Gui::CoinPtr<SoToggleSwitch> pcSketchFacesToggle;
+    bool sketchFacesTouched = false;  // FISSION180: not drawn yet, the sketch is hidden (core patch #47)
+    void drawSketchFaces();
 
     std::unique_ptr<ShortcutListener> listener;
 

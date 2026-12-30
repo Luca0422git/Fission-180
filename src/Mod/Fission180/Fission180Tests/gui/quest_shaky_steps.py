@@ -31,6 +31,10 @@ from Fission180Tests.gui import quest_journey_steps as qj
 V = App.Vector
 S = {"frames": None, "report": {}}
 AIM = 40  # frames a person rests on the spot before pulling (half a second)
+# The left hand, further out than the journey's (quest_journey_steps.LEFT). A new design is put in front of the
+# head as it is THEN, and Monado's head sways: from 0.25 m the number pad on that hand came into the laser's way
+# in one run of many, took it, as a panel should, and the click never reached the sketch.
+LEFT = (-0.55, -0.3, -0.35)
 
 
 # -- what is seen, frame by frame --------------------------------------------------------------------
@@ -172,6 +176,22 @@ def on_plane(x, y, z=0.0):
     return h.in_sketch().getGlobalPlacement().multVec(V(x, y, z))
 
 
+def panels_on_the_way(point):
+    """The panels the laser meets, aimed (from qj.EYE) at this point of the design: they take it. One behind the
+    sketch's plane too: the plane is endless and unseen, the panel is what a person sees there."""
+    from fission180 import vr_math, vr_panels, vr_panels_core
+
+    c = qj.ctx()
+    origin = c.world.to_room(tuple(qj.EYE))
+    direction, found = vr_math.normalized(vr_math.sub(c.world.to_room(tuple(point)), origin)), []
+    for panel in vr_panels.live():
+        pose = vr_panels.room_pose(panel, c) if panel.visible else None
+        hit = vr_panels_core.plane_hit(origin, direction, pose, panel.width_m, panel.height_m) if pose else None
+        if hit is not None and vr_panels_core.inside(hit[1], hit[2]):
+            found.append(panel.name)
+    return found
+
+
 # -- the steps ----------------------------------------------------------------------------------------
 def vs_start():
     from fission180 import sketch_infer, vr_settings
@@ -184,7 +204,7 @@ def vs_start():
     qj.ctx().apply_settings()
     qj.J.setdefault("doc", None)
     qj.J["hands"] = None
-    qj.hands()
+    qj.hands().then(2, left=dict(at=LEFT))
     qh.new_design()
     sketch()
 
@@ -233,10 +253,11 @@ def vs2_lands():
             (before, made))
     # with a grid that only pulls near its lines (not every point to a crossing): what the pull itself moves
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", False)
-    off, jumps, story = [], [], []
+    off, jumps, story, taken = [], [], [], []
     for x, y in ((63, 47), (34, 52), (12, 41), (-17, 33), (-33, 12), (-24, -13)):
         click(on_plane(x - 21, y + 13))  # (the middle; its end is what is measured)
         aim(on_plane(x, y))
+        taken += [((x, y), name) for name in panels_on_the_way(on_plane(x, y))]  # (the number pad is there by now)
         watch()
         qh.rest(72)  # (one second; a guide's reach ends near some of these spots)
         pull()
@@ -247,6 +268,7 @@ def vs2_lands():
         if off[-1] >= 0.3 or any(n > 2 or back for n, back in jumps[-1]):
             story.append(((x, y), dots[-90::9], tuple(got.StartPoint)[:2], tuple(got.EndPoint)[:2]))
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", True)
+    h.check("VS2 no panel lies in the laser's way", not taken, taken)
     say("off the grid", landed_off_mm_mean=round(statistics.mean(off), 3), worst=round(max(off), 3))
     h.check("VS2 off the grid: it lands within 0.3 mm of where it was seen", max(off) < 0.3, (off, story))
     h.check("VS2 off the grid: at rest it leaves a guide and settles on a line once at most, never to and fro",

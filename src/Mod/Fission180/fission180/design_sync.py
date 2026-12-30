@@ -164,14 +164,25 @@ def _aimed(obj, prop, names):
 def copy_all(doc, sources):
     """doc.copyObject(sources) with what they use -> (their copies, {name there: name here})."""
     everything = App.getDependentObjects(list(sources), 3)
-    made = doc.copyObject(list(sources), True, True)
-    if [one.TypeId for one in everything] != [one.TypeId for one in made]:
+    other = everything[0].Document if everything else None
+    if doc is other:
+        # Beside its original, a copy is made in the order that one was made in: where the name of an edge could
+        # begin with either of the two faces it is between, FreeCAD takes the one of the object made first
+        # (kept_copies: the copy has the names of its original, and has them still when it is computed again).
+        in_order = sorted(everything, key=lambda one: one.ID)
+        made = doc.copyObject(in_order, False)
+    else:
+        in_order = everything
+        made = doc.copyObject(list(sources), True, True)
+    if [one.TypeId for one in in_order] != [one.TypeId for one in made]:
         raise RuntimeError("its steps could not all be copied")
+    copy_of = {one.Name: copied for one, copied in zip(in_order, made)}
+    made = [copy_of[one.Name] for one in everything]
     names = {one.Name: copied.Name for one, copied in zip(everything, made)}
     aim_notes(made, names)
     own_ids(doc, made)
     if everything:
-        _same_order(everything, made, everything[0].Document)
+        _same_order(everything, made, other)
     return [doc.getObject(names[one.Name]) for one in sources], names
 
 

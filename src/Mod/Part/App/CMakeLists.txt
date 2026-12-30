@@ -242,6 +242,12 @@ SET(Features_SRCS
 SOURCE_GROUP("Features" FILES ${Features_SRCS})
 
 SET(Properties_SRCS
+    SameShape.cpp  # FISSION180: core-patches.md #49
+    SameShape.h
+    InsideOut.cpp  # FISSION180: core-patches.md #51
+    InsideOut.h
+    CopyNames.cpp  # FISSION180: core-patches.md #53
+    CopyNames.h
     PropertyTopoShape.cpp
     PropertyTopoShape.h
     PropertyGeometryList.cpp
@@ -577,6 +583,15 @@ SET(Part_SRCS
     TopoShapeMapper.h
     TopoShapeMapper.cpp
     TopoShapeOpCode.h
+    # FISSION180: a crash inside OpenCASCADE is a failed step (docs/fission180/core-patches.md #61)
+    KernelGuard.cpp
+    KernelGuard.h
+    # FISSION180: a round or chamfer leaves the step before it whole (core-patches.md #67)
+    KeptShape.cpp
+    KeptShape.h
+    # FISSION180: a draft does not stand still where round walls meet (core-patches.md #68)
+    DraftedWalls.cpp
+    DraftedWalls.h
     edgecluster.cpp
     edgecluster.h
     MeasureClient.cpp
@@ -605,6 +620,8 @@ if(FREECAD_USE_PCH)
             $<$<COMPILE_LANGUAGE:CXX>:"${CMAKE_CURRENT_LIST_DIR}/PreCompiled.h">
     )
 endif(FREECAD_USE_PCH)
+# FISSION180: this file defines OCC_CONVERT_SIGNALS before OpenCASCADE's headers
+set_source_files_properties(KernelGuard.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # Suppress some very long Eigen3 warnings of older versions
 if(EIGEN3_NO_DEPRECATED_COPY)

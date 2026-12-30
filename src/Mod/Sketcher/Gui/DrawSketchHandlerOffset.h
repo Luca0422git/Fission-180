@@ -52,6 +52,9 @@
 #include <Gui/CommandT.h>
 
 #include <Mod/Sketcher/App/SketchObject.h>
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include <Mod/Part/App/KernelGuard.h>
 
 #include <Mod/Sketcher/App/GeometryFacade.h>
 
@@ -251,10 +254,8 @@ private:
             mkOffset.AddWire(wire);
         }
         try {
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-            Base::SignalException se;
-#endif
-            mkOffset.Perform(offsetLength);
+            // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
+            Part::kernelCall([&] { mkOffset.Perform(offsetLength); });
         }
         catch (Standard_Failure&) {
             throw;

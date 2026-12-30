@@ -343,9 +343,7 @@ void Extrusion::extrudeShape(TopoShape& result, const TopoShape& source, const E
     if (std::fabs(params.taperAngleFwd) >= Precision::Angular()
         || std::fabs(params.taperAngleRev) >= Precision::Angular()) {
         // Tapered extrusion!
-#if defined(__GNUC__) && defined(FC_OS_LINUX)
-        Base::SignalException se;
-#endif
+        // FISSION180: without Base::SignalException, which ends the program (core-patches.md #61)
         std::vector<TopoShape> drafts;
         ExtrusionHelper::makeElementDraft(params, myShape, drafts, result.Hasher);
         if (drafts.empty()) {

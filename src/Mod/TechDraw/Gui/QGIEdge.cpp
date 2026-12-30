@@ -91,16 +91,13 @@ QColor QGIEdge::getHiddenColor()
 
 QRectF QGIEdge::boundingRect() const
 {
-    return shape().controlPointRect();
+    // FISSION180: kept while the line is the same (core-patches.md #63)
+    return m_outline.rect(path(), getEdgeFuzz());
 }
 
 QPainterPath QGIEdge::shape() const
 {
-    QPainterPath outline;
-    QPainterPathStroker stroker;
-    stroker.setWidth(getEdgeFuzz());
-    outline = stroker.createStroke(path());
-    return outline;
+    return KeptOutline::draw(path(), getEdgeFuzz());
 }
 
 void QGIEdge::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)

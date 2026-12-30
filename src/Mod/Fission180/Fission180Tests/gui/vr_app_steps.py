@@ -334,6 +334,22 @@ b_running.done = frames_since(10)
 b_running.done_what = "10 more frames"
 
 
+def b_speed():
+    from fission180 import busy
+
+    xr = S["xr"]
+    if xr is None:
+        return  # (only the Quest has such settings: xr_api_gui asks the real module)
+    h.check("B the headset is told which thread draws, and to run fast", xr.kinds == ["main", "renderer"]
+            and xr.speeds and xr.speeds[0] == ("cpu", "high"), (xr.kinds, xr.speeds))
+    with busy.doing("Trying it"):
+        h.check("B while Fission computes, faster still", xr.speeds[-1] == ("cpu", "boost"), xr.speeds)
+
+
+b_speed.done = lambda: S["xr"] is None or S["xr"].speeds[-1] == ("cpu", "high")
+b_speed.done_what = "the headset told that the computing is over"
+
+
 def b_picture():
     if not S["pictures"]:
         return
@@ -2509,7 +2525,7 @@ def t_checked():
 
 
 STEPS = [
-    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, b2_told, b2_told_seen, b2_tip, c_green, c_near_key, c_clear_of_key, c_black, c_black_clear,
+    a_design, a_ready, b_start, b_running, b_speed, b_picture, b_panel_over, b_panel_seen, b2_told, b2_told_seen, b2_tip, c_green, c_near_key, c_clear_of_key, c_black, c_black_clear,
     c_off, c_back, s_settings, s_falls, s_done, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     s_smooth, s_following, s_settled, s_trigger, s_hide, s_hidden, s_show, s_shown, s_seen,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,

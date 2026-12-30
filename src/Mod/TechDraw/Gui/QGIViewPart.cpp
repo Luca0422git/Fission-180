@@ -20,9 +20,13 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <QPainterPath>
 #include <QKeyEvent>
 #include <cstdio>
+#include <optional>
+#include <QPen>
+#include <QScopeGuard>
 #include <qmath.h>
 
 #include <App/Application.h>
@@ -88,6 +92,9 @@ QGIViewPart::QGIViewPart() :
     setFlag(QGraphicsItem::ItemSendsScenePositionChanges, true);
     setFlag(QGraphicsItem::ItemSendsGeometryChanges, true);
     setFlag(QGraphicsItem::ItemIsFocusable, true);
+    // FISSION180: nothing here is see-through, and with this flag Qt does not ask all the children about it
+    // for each line that is added: that made a drawing of many lines slow (core-patches.md #43)
+    setFlag(QGraphicsItem::ItemDoesntPropagateOpacityToChildren, true);
 }
 
 QGIViewPart::~QGIViewPart()
@@ -270,14 +277,19 @@ void QGIViewPart::draw()
     }
 
     drawViewPart();
+    drawDecorations();
+
+    prepareGeometryChange();
+}
+
+void QGIViewPart::drawDecorations()
+{
     drawAllHighlights();
     drawBreakLines();
     drawMatting();
     //this is old C/L
     drawCenterLines(true);//have to draw centerlines after border to get size correct.
     drawAllSectionLines();//same for section lines
-
-    prepareGeometryChange();
 }
 
 void QGIViewPart::drawViewPart()
@@ -301,6 +313,11 @@ void QGIViewPart::drawViewPart()
     prepareGeometryChange();
     removePrimitives();//clean the slate
     removeDecorations();
+
+    // FISSION180: Qt asks for the view's rectangle each time a line is added, and that went over all the lines
+    // already there. It says so again when all are there: draw() ends with it (core-patches.md #43)
+    m_rectWhileDrawing = boundingRect();
+    const auto allDrawn = qScopeGuard([this] { m_rectWhileDrawing.reset(); });
 
     if (viewPart->handleFaces() && !viewPart->CoarseView.getValue()) {
         drawAllFaces();
@@ -397,14 +414,109 @@ void QGIViewPart::drawAllFaces(void)
 
 void QGIViewPart::drawAllEdges()
 {
+    drawEdgesFrom(0);
+}
+
+// FISSION180: core-patches.md #60
+QGIViewPart::Drawn QGIViewPart::whatToDraw(TechDraw::DrawViewPart* viewPart)
+{
+    Drawn now {viewPart->getEdgeGeometry(), viewPart->getVertexGeometry(), viewPart->getFaceGeometry(), {}};
+    for (const auto* format : viewPart->GeomFormats.getValues()) {
+        now.looks.emplace_back(format, format->m_format);
+    }
+    for (const auto* line : viewPart->CenterLines.getValues()) {
+        now.looks.emplace_back(line, line->m_format);
+    }
+    for (const auto* edge : viewPart->CosmeticEdges.getValues()) {
+        now.looks.emplace_back(edge, edge->m_format);
+    }
+    return now;
+}
+
+// The geometry is made anew when the view is computed, so the same edges, points and faces mean the
+// same view. How a line looks can be changed in place.
+bool QGIViewPart::onlyOneAdded(const Drawn& before, const Drawn& now)
+{
+    auto sameLook = [](const auto& one, const auto& other) {
+        const TechDraw::LineFormat& a = one.second;
+        const TechDraw::LineFormat& b = other.second;
+        return one.first == other.first && a.getStyle() == b.getStyle() && a.getWidth() == b.getWidth()
+            && a.getColor() == b.getColor() && a.getVisible() == b.getVisible()
+            && a.getLineNumber() == b.getLineNumber();
+    };
+    return !before.edges.empty() && now.edges.size() == before.edges.size() + 1
+        && std::equal(before.edges.begin(), before.edges.end(), now.edges.begin())
+        && now.vertexes == before.vertexes && now.faces == before.faces
+        && now.looks.size() == before.looks.size() + 1
+        && std::equal(before.looks.begin(), before.looks.end(), now.looks.begin(), sameLook);
+}
+
+bool QGIViewPart::drawAddedEdge(int iEdge)
+{
+    auto* viewPart(dynamic_cast<TechDraw::DrawViewPart*>(getViewObject()));
+    if (!viewPart || !viewPart->hasGeometry() || !getViewProvider(viewPart) || !isVisible() || !scene()) {
+        return false;
+    }
+    auto* doc = viewPart->getDocument();
+    if (!doc || doc->testStatus(App::Document::Status::Restoring)) {
+        return false;
+    }
+    const Drawn now = whatToDraw(viewPart);
+    if (now.edges.size() != size_t(iEdge) + 1 || !onlyOneAdded(m_drawn, now)) {
+        return false;
+    }
+
+    prepareGeometryChange();
+    removeDecorations();
+    {
+        m_rectWhileDrawing = boundingRect();
+        const auto drawn = qScopeGuard([this] { m_rectWhileDrawing.reset(); });
+        drawEdgesFrom(iEdge);
+    }
+    drawDecorations();
+    prepareGeometryChange();
+
+    QGIView::updateView(true);
+    return true;
+}
+
+bool QGIViewPart::hasHatchedFace() const
+{
+    const QList<QGraphicsItem*> children = childItems();
+    return std::any_of(children.begin(), children.end(), [](QGraphicsItem* child) {
+        auto* face = dynamic_cast<QGIFace*>(child);
+        return face && face->isHatched();
+    });
+}
+
+void QGIViewPart::drawEdgesFrom(int first)
+{
     // dvp and vp already validated
     auto dvp(static_cast<TechDraw::DrawViewPart*>(getViewObject()));
     auto vp = static_cast<ViewProviderViewPart*>(getViewProvider(getViewObject()));
 
     const TechDraw::BaseGeomPtrVector& geoms = dvp->getEdgeGeometry();
-    auto itGeom = geoms.begin();
+    m_drawn = whatToDraw(dvp);  // FISSION180: #60
+    if (geoms.empty()) {
+        return;
+    }
+
+    // FISSION180: what is the same for all lines is looked up once, not for each of them: the colour in the
+    // preferences, and the pens, for which the folder of the line standards is read (core-patches.md #43)
+    const QColor normalColor = PreferencesGui::getAccessibleQColor(PreferencesGui::normalQColor());
+    std::optional<QPen> hiddenPen;
+    std::optional<QPen> visiblePen;
+    std::optional<QPen> isoPen;
+    auto penOnce = [this](std::optional<QPen>& pen, size_t lineNumber, double width) -> const QPen& {
+        if (!pen) {
+            pen = m_dashedLineGenerator->getLinePen(lineNumber, width);
+        }
+        return *pen;
+    };
+
+    auto itGeom = geoms.begin() + first;
     QGIEdge* item{};
-    for (int iEdge = 0; itGeom != geoms.end(); itGeom++, iEdge++) {
+    for (int iEdge = first; itGeom != geoms.end(); itGeom++, iEdge++) {
         bool showItem = true;
         if (!showThisEdge(*itGeom)) {
             continue;
@@ -415,7 +527,7 @@ void QGIViewPart::drawAllEdges()
         item->setPath(drawPainterPath(*itGeom));
         item->setSource((*itGeom)->source());
 
-        item->setNormalColor(PreferencesGui::getAccessibleQColor(PreferencesGui::normalQColor()));
+        item->setNormalColor(normalColor);
         if ((*itGeom)->getCosmetic()) {
             // cosmetic edge - format appropriately
             TechDraw::SourceType source = (*itGeom)->source();
@@ -447,14 +559,17 @@ void QGIViewPart::drawAllEdges()
             } else {
                 if (!(*itGeom)->getHlrVisible()) {
                     // hidden line without a format
-                    item->setLinePen(m_dashedLineGenerator->getLinePen(Preferences::HiddenLineStyle(),
-                                                                       vp->LineWidth.getValue()));
+                    if (!hiddenPen) {
+                        hiddenPen = m_dashedLineGenerator->getLinePen(Preferences::HiddenLineStyle(),
+                                                                      vp->LineWidth.getValue());
+                    }
+                    item->setLinePen(*hiddenPen);
                     item->setHiddenEdge(true);
                     item->setWidth(Rez::guiX(vp->HiddenWidth.getValue()));   //thin
                     item->setZValue(ZVALUE::HIDEDGE);
                 } else {
                     // unformatted visible line, draw as continuous line
-                    item->setLinePen(m_dashedLineGenerator->getLinePen(1, vp->LineWidth.getValue()));
+                    item->setLinePen(penOnce(visiblePen, 1, vp->LineWidth.getValue()));
                     item->setWidth(Rez::guiX(vp->LineWidth.getValue()));
                 }
             }
@@ -462,7 +577,7 @@ void QGIViewPart::drawAllEdges()
 
         if ((*itGeom)->getClassOfEdge() == EdgeClass::UVISO) {
             // we don't have a style option for iso-parametric lines so draw continuous
-            item->setLinePen(m_dashedLineGenerator->getLinePen(1, vp->IsoWidth.getValue()));
+            item->setLinePen(penOnce(isoPen, 1, vp->IsoWidth.getValue()));
             item->setWidth(Rez::guiX(vp->IsoWidth.getValue()));   //graphic
         }
 
@@ -490,6 +605,9 @@ void QGIViewPart::drawAllVertexes()
     auto vp(static_cast<ViewProviderViewPart*>(getViewProvider(getViewObject())));
     QColor vertexColor = PreferencesGui::getAccessibleQColor(PreferencesGui::vertexQColor());
 
+    const double vertexSize = getVertexSize();    // FISSION180: once, not for each (core-patches.md #43)
+    const bool showFrame = shouldShowFrame();
+
     const std::vector<TechDraw::VertexPtr>& verts = dvp->getVertexGeometry();
     auto vert = verts.begin();
     for (int i = 0; vert != verts.end(); ++vert, i++) {
@@ -498,7 +616,7 @@ void QGIViewPart::drawAllVertexes()
             addToGroup(cmItem);
             cmItem->setPos(Rez::guiX((*vert)->x()), Rez::guiX((*vert)->y()));
             cmItem->setThick(getLineWidth() / 2);    //need minimum?
-            cmItem->setSize(getVertexSize() * vp->CenterScale.getValue());
+            cmItem->setSize(vertexSize * vp->CenterScale.getValue());
             cmItem->setPrettyNormal();
             cmItem->setZValue(ZVALUE::VERTEX);
             cmItem->setVisible(showCenterMarks());
@@ -510,10 +628,10 @@ void QGIViewPart::drawAllVertexes()
                 item->setPos(Rez::guiX((*vert)->x()), Rez::guiX((*vert)->y()));
                 item->setNormalColor(vertexColor);
                 item->setFillColor(vertexColor);
-                item->setRadius(getVertexSize());
+                item->setRadius(vertexSize);
                 item->setPrettyNormal();
                 item->setZValue(ZVALUE::VERTEX);
-                item->setVisible(shouldShowFrame());
+                item->setVisible(showFrame);
             }
         }
     }
@@ -640,6 +758,7 @@ QGIFace* QGIViewPart::drawFace(TechDraw::FacePtr f, int idx)
 //note this triggers scene selectionChanged signal if vertex/edge/face is selected
 void QGIViewPart::removePrimitives()
 {
+    m_drawn = {};  // FISSION180: #60
     QList<QGraphicsItem*> children = childItems();
     MDIViewPage* mdi = getMDIViewPage();
     if (mdi) {
@@ -1184,6 +1303,9 @@ void QGIViewPart::dumpPath(const char* text, QPainterPath path)
 
 QRectF QGIViewPart::boundingRect() const
 {
+    if (m_rectWhileDrawing) {
+        return *m_rectWhileDrawing;  // FISSION180: core patch #43
+    }
     return QGIView::boundingRect();
 }
 

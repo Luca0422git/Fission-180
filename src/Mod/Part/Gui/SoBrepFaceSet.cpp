@@ -37,6 +37,7 @@
 #include <Inventor/SoPrimitiveVertex.h>
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
 #include <Inventor/actions/SoGLRenderAction.h>
+#include <Inventor/actions/SoRayPickAction.h>
 #include <Inventor/bundles/SoMaterialBundle.h>
 #include <Inventor/bundles/SoTextureCoordinateBundle.h>
 #include <Inventor/elements/SoLazyElement.h>
@@ -1110,7 +1111,9 @@ void SoBrepFaceSet::getBoundingBox(SoGetBoundingBoxAction* action)
     } \
     vertex.setPoint(coords->get3(idx)); \
     pointDetail.setCoordinateIndex(idx); \
-    this->shapeVertex(&vertex);
+    if (send) { \
+        this->shapeVertex(&vertex); \
+    }
 
 void SoBrepFaceSet::generatePrimitives(SoAction* action)
 {
@@ -1218,6 +1221,9 @@ void SoBrepFaceSet::generatePrimitives(SoAction* action)
     int num_partindices = this->partIndex.getNum();
     const int32_t* piendptr = piptr + num_partindices;
     int32_t v1, v2, v3, v4, v5 = 0, pi;  // v5 init unnecessary, but kills a compiler warning.
+    const auto* ray = action->isOfType(SoRayPickAction::getClassTypeId())
+        ? static_cast<const SoRayPickAction*>(action)
+        : nullptr;
 
     SoPrimitiveVertex vertex;
     SoPointDetail pointDetail;
@@ -1320,9 +1326,19 @@ void SoBrepFaceSet::generatePrimitives(SoAction* action)
             pointDetail.setTextureCoordIndex(tindices ? *tindices : texidx);
             vertex.setTextureCoords(tb.get(tindices ? *tindices++ : texidx++));
         }
+        // FISSION180: a pick (at each move of the mouse) sent every triangle to Coin, corner by corner, to
+        // ask there whether the ray hits it. It is asked here first, the same question, and only what is
+        // hit is sent (docs/fission180/core-patches.md #56)
+        SbVec3f hit, weights;
+        SbBool front;
+        const bool send = !ray || mode != TRIANGLES
+            || ray->intersect(coords->get3(v1), coords->get3(v2), coords->get3(v3), hit, weights, front);
+
         pointDetail.setCoordinateIndex(v1);
         vertex.setPoint(coords->get3(v1));
-        this->shapeVertex(&vertex);
+        if (send) {
+            this->shapeVertex(&vertex);
+        }
 
         DO_VERTEX(v2);
         DO_VERTEX(v3);

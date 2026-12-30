@@ -51,8 +51,14 @@ if(ANDROID)
         module.cpp
         xr_view.cpp
         xr_android.cpp
+        xr_still.cpp
+        xr_gl3.cpp
         xr_view.h
         xr_math.h
+        xr_still.h
+        xr_still_math.h
+        xr_gl3.h
+        xr_turn.h
         xr_platform.h
         xr_android.h
         xr_format.h
@@ -107,12 +113,20 @@ endif()
 add_library(Fission180XR SHARED
     module.cpp
     xr_view.cpp
+    xr_still.cpp
+    xr_gl3.cpp
     xr_view.h
     xr_math.h
     xr_platform.h
+    xr_still.h
+    xr_still_math.h
+    xr_gl3.h
+    xr_turn.h
 )
 set_target_properties(Fission180XR PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(Fission180XR PRIVATE fission180_openxr_loader OpenGL::GL)
+find_package(Threads REQUIRED)
+target_link_libraries(Fission180XR PRIVATE Threads::Threads)
 endif()  # ANDROID
 
 # Coin: FreeCAD's target or variables, else (standalone) the system's.
@@ -182,4 +196,18 @@ else()
     SET_BIN_DIR(Fission180XR Fission180XR)
     SET_PYTHON_PREFIX_SUFFIX(Fission180XR)
     INSTALL(TARGETS Fission180XR DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+
+# The second thread's check (tests/keeper_check.cpp) with Monado: tools/fission180/xr_check.sh. The module's
+# own sources, with the calls to OpenXR going through the check (--wrap).
+if(FISSION180_XR_KEEPER_CHECK AND UNIX AND NOT APPLE AND NOT ANDROID)
+    find_package(X11 REQUIRED)
+    add_executable(keeper_check tests/keeper_check.cpp xr_view.cpp xr_still.cpp xr_gl3.cpp)
+    set_target_properties(keeper_check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_definitions(keeper_check PRIVATE FISSION180_XR_XLIB FISSION180_XR_TEST_PAUSES)
+    target_link_libraries(keeper_check PRIVATE fission180_openxr_loader OpenGL::GL OpenGL::GLX ${X11_LIBRARIES} Coin Threads::Threads)
+    foreach(_f180_call PollEvent CreateSession BeginSession EndSession WaitFrame BeginFrame EndFrame
+            EnumerateSwapchainImages AcquireSwapchainImage ReleaseSwapchainImage)
+        target_link_options(keeper_check PRIVATE -Wl,--wrap=xr${_f180_call})
+    endforeach()
 endif()
