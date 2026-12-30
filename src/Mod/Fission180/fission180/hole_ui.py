@@ -317,6 +317,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         self._pieces = iter(())  # ... or are, piece by piece (_next_piece)
         self._alone = False  # the hole is computed for the value typed last, and nothing else is yet (_hole_first)
         self._told = False  # the pieces are done: the next preview is what follows them
+        self._asked = False  # which other bodies the hole meets is asked for this preview, and its steps in them are there
         self._placed = False  # a face was clicked, and no preview shows the hole there yet
         self.place_formulas = {}  # formulas of the hole's place (hole.POSITION_FORMULAS)
         self.target = feature
@@ -940,6 +941,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         that hangs on it but for the recompute at the end."""
         yield from self.bodies_row.pieces()
         self.bodies_row.refresh()
+        self._asked = True
         yield
         yield from rest_in_turns.ahead(self.doc, whole, self.target)
 
@@ -1608,7 +1610,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             return
         told, self._told = self._told and not self.dirty, False
         if not told:
-            self._took = 0.0
+            self._took, self._asked = 0.0, False
         if self.dirty:
             self._whole_ends(shown=False)  # (what was begun was for another value)
         placed, self._placed = self._placed, False
@@ -1703,7 +1705,8 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         if self.target is None or self.error:
             return
         try:
-            if self.bodies_row.refresh():
+            asked, self._asked = self._asked, False
+            if not asked and self.bodies_row.refresh():
                 preview.recompute(self.doc)
         except Exception as exc:
             warn("hole through other bodies: %s" % exc)
@@ -2021,6 +2024,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             self.dirty = False
             self._apply(final=True)  # the threads the preview left out are cut now
             self._whole_ends()
+            self._asked = False
             begun = self._all_in_turns()  # (in this order nothing is computed twice)
         if self.error:
             self.message.setText("⚠ " + self.error)

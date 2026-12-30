@@ -129,8 +129,11 @@ class PreviewInTurns:
             self._tick()
         for _turn in range(10000):
             if self._closed or self._timer.isActive() or not self._left_to_do():
-                return
+                break
             self._goes_on()
+        if not self._closed and self._one_preview is not None and len(self._one_preview.picture):
+            preview.recompute(self.doc)  # (the value typed last was refused, the one before is half computed)
+            self._whole_ends()
 
     def _left_to_do(self):
         return self._preview_goes_on()

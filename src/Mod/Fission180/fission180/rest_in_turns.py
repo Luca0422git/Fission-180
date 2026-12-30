@@ -24,7 +24,7 @@ FEWEST = 6  # steps: with fewer to compute, and no other body to cut, all of it 
 class Whole:
     """The pieces of one preview. For what follows the picks they are ONE recompute (picks.one_recompute): a chamfer
     computed in a later piece is told which edges were numbered anew in an earlier one. What mends the design, saves it
-    or gives keys typed ahead waits for the end (in_pieces.going)."""
+    or gives keys typed ahead waits for the end (in_pieces.going), what is drawn beside the bodies too (doc_epoch.hold)."""
 
     def __init__(self, finish=None):
         self._blocks = []
@@ -34,15 +34,14 @@ class Whole:
         if not self._blocks:
             self._enter(in_pieces.run())
             self._enter(picks.one_recompute(doc))
-
-    def rest(self, doc, names, lead):
-        """From here on what hangs on the dialog's own step `lead` is computed: what is drawn beside the bodies waits."""
-        self.picture.hold(doc, names, but=lead)
-        if len(self._blocks) == 2:
             self._enter(doc_epoch.hold())
 
+    def rest(self, doc, names, lead):
+        """From here on what hangs on the dialog's own step `lead` is computed."""
+        self.picture.hold(doc, names, but=lead)
+
     def last(self):
-        """The recompute at the end follows."""
+        """The recompute at the end follows, and what is drawn after it is right."""
         if len(self._blocks) > 2:
             self._leave()
 
@@ -74,9 +73,11 @@ def waiting(doc):
 def alone(doc, step):
     """`step` computed now, what it is made of first (an extrusion's profile), and nothing that hangs on it. False:
     something it is made of waits further back, or a step failed (the recompute of the design tells it all)."""
-    made_of = [obj for obj in step.OutListRecursive if obj.Document == doc]
-    names = {obj.Name for obj in made_of}
-    _all_of(doc, [name for name in waiting(doc) if name in names])
+    made_of, waits = [obj for obj in step.OutListRecursive if obj.Document == doc], []
+    if any("Touched" in obj.State or obj.MustExecute for obj in made_of):
+        names = {obj.Name for obj in made_of}
+        waits = [name for name in waiting(doc) if name in names]
+    _all_of(doc, waits)
     if any("Touched" in obj.State or not obj.isValid() for obj in made_of):
         return False
     _all_of(doc, [step.Name])
