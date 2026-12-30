@@ -1664,15 +1664,8 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         self.dirty = False
         extrude_bodies.forget_ahead()  # (worked out for the value before)
         self._apply()
-        if self.error or any("Touched" in obj.State for obj in target.OutList):
+        if self.error or not extrude_bodies.compute_alone(target):
             return False
-        with preview.quiet():
-            target.recompute()
-        if not target.isValid():
-            return False
-        target.purgeTouched()  # (as Document.recompute leaves one that it has computed)
-        for obj in target.InList:
-            obj.enforceRecompute()
         self._alone = self._others_wait = True
         self._others_later()
         return True

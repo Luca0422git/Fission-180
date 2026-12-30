@@ -1030,6 +1030,8 @@ class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                     return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
+            if self._others_wait():
+                return
             preview.recompute(self.doc)
             self._sync_dots()
             self.show_status()
