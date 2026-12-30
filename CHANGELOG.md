@@ -8,6 +8,15 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.0.7
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
+  a second now, where it took eight.
+
 ## 0.1.0-beta.7.0.6
 
 **Big designs, fifth round.** Only Fission 180's own files changed.
