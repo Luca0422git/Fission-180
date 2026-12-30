@@ -945,10 +945,16 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         yield
         yield from rest_in_turns.ahead(self.doc, whole, self.target)
 
-    def _all_in_turns(self):
+    def _before_the_steps(self):
+        """For OK (_built_at_ok): the hole, which other bodies it goes through and what is left of each, its steps in them.
+        In this order nothing is computed twice."""
         if (yield from rest_in_turns.alone(self.doc, self.target)):
             yield
-            yield from self._in_turns()
+            yield from self.bodies_row.pieces()
+            new = self.bodies_row.refresh()
+            self._asked = True
+            if new:  # (who asked for this does not know of them)
+                yield from rest_in_turns.ahead(self.doc)
 
     def _piece_soon(self):
         # (before what follows a change of the design: that is not whole yet)
@@ -2021,23 +2027,27 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             return False
         self._timer.stop()
         begun = self._pieces if self._others_wait else iter(())
-        if self.dirty or getattr(self, "threads_later", False):
+        anew = self.dirty or getattr(self, "threads_later", False) or self._stopped()
+        if anew:
             self.dirty = False
             self._apply(final=True)  # the threads the preview left out are cut now
-            self._whole_ends()
-            self._asked = False
-            begun = self._all_in_turns()  # (in this order nothing is computed twice)
         if self.error:
             self.message.setText("⚠ " + self.error)
             return False
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
-            self._whole_begins()
-            try:  # (what was begun is brought to its end: a body half cut is not cut again by its step)
-                piecewise.finish(begun)
-            except Exception as exc:
-                warn("hole through other bodies: %s" % exc)
-            preview.recompute(self.doc)
+            if anew:
+                self._asked = self._others_wait = self._alone = False
+                if not self._built_at_ok("Computing the hole", self._before_the_steps()):
+                    self.message.setText("⚠ " + proposed_operation.STOPPED)
+                    return False
+            else:
+                self._whole_begins()
+                try:  # (what was begun is brought to its end: a body half cut is not cut again by its step)
+                    piecewise.finish(begun)
+                except Exception as exc:
+                    warn("hole through other bodies: %s" % exc)
+                preview.recompute(self.doc)
             self._other_bodies()
         finally:
             self._whole_ends()
