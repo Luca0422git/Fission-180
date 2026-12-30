@@ -214,6 +214,15 @@ ROUGHLY = 0.45  # how far off, at most, a volume counted along rays may be (reac
 SMALL = 0.02  # ... that is at least so much of the solid's own
 
 
+def at_once(steps):
+    """What a question asked in steps (a generator) returns, all steps now."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
+
+
 class Way:
     """The bodies a new step's solid (`tool`, design coordinates) meets, each asked only when it matters and
     only as much as it matters: way[0] the bodies it passes through, way[1] those of them and of the bodies it only
@@ -294,27 +303,35 @@ class Way:
     def volumes(self, limit, ordered=False):
         """[(met, the volume the solid shares with it)] of the bodies it shares any with, oldest first: near it, but
         exact wherever that decides whether together they are more than `limit`, or (ordered) which is the most."""
+        return at_once(self.volumes_in_steps(limit, ordered))
+
+    def volumes_in_steps(self, limit, ordered=False):
+        """volumes(), as a generator that looks at one body at each step."""
         found = []
         for met in self.near:
             try:
                 about = None if met.known or met.gap < THIN else _about_shared(met.shape, self.tool, VOLUME_TOL, True)
+                if about is None and not met.known:
+                    yield  # (the kernel is asked: a step of its own)
                 volume = self._exact(met) if about is None else about
             except Exception:
                 continue
             if volume is not None and volume > VOLUME_TOL:
                 found.append([met, volume])
+            yield
 
         def exact(some):
             for one in some:
                 if not one[0].known:
                     one[1] = self._exact(one[0]) or 0.0
+                    yield
 
         if abs(sum(volume for _met, volume in found) - limit) <= ROUGHLY * limit:
-            exact(found)
+            yield from exact(found)
         if ordered and len(found) > 1:
             most = max(volume for _met, volume in found)
             small = most < SMALL * self.tool.Volume  # (triangles know little about slivers)
-            exact([one for one in found if small or one[1] >= (1.0 - ROUGHLY) * most])
+            yield from exact([one for one in found if small or one[1] >= (1.0 - ROUGHLY) * most])
         return [(met, volume) for met, volume in found if volume > VOLUME_TOL]
 
     # -- one body
@@ -565,13 +582,14 @@ def _is_flat_and_straight(face):
 TOUCH = 1e-6  # mm: a solid this near a body touches it (the tools' own rule for their body)
 
 
-def into_bodies(doc, tool, lead=None):
+def into_bodies_in_steps(doc, tool, lead=None):
     """For the operation a Revolve, Sweep, Loft, Pipe, Box (Cylinder, Sphere, Torus) or Gear
     proposes by itself (extrude_bodies_core.operation_into): ([(body, the volume the solid
     `tool` (design coordinates) shares with it)] for every shown body of ANY component it
     goes into, [the bodies of the active component it overlaps or touches]), oldest first,
     each body as it was before `lead` (the step previewed). A hidden body never counts
-    (Fusion leaves it alone: wave 7, fix-9), nor one a Combine used up."""
+    (Fusion leaves it alone: wave 7, fix-9), nor one a Combine used up. A generator: it looks at one body at each
+    step and returns the two lists at its end."""
     if tool is None or tool.isNull() or not tool.Solids:
         return [], []
     from . import components
@@ -583,7 +601,8 @@ def into_bodies(doc, tool, lead=None):
         if bodies.is_shown(body) and not bodies.solid_hidden(body)
     ]
     way = Way(shown, tool, lead, lists=2)
-    shared = way.volumes(core.INTO_SHARE * tool.Volume, ordered=True)
+    yield
+    shared = yield from way.volumes_in_steps(core.INTO_SHARE * tool.Volume, ordered=True)
     into = {id(met) for met, _volume in shared}
     touching = []
     for met in way.near:
@@ -596,18 +615,25 @@ def into_bodies(doc, tool, lead=None):
                 touching.append(met.body)
         except Exception:
             continue
+        yield
     return [(met.body, volume) for met, volume in shared], touching
 
 
 def auto_into(doc, tool, lead=None):
     """(the operation proposed, [the bodies the solid `tool` goes into, most shared first],
-    [the bodies of the active component it touches]): into_bodies + operation_into. A Cut
+    [the bodies of the active component it touches]): into_bodies_in_steps + operation_into. A Cut
     the person picks while the solid is less than half inside acts on the first of the
     second list too (extrude_bodies_core.one_body). Any trouble: ("new_body", [], [])."""
+    return at_once(auto_into_in_steps(doc, tool, lead))
+
+
+def auto_into_in_steps(doc, tool, lead=None):
+    """auto_into(), as a generator that looks at one body at each step (proposed_operation.py: the window lives on
+    in between)."""
     from . import extrude_bodies_core as core
 
     try:
-        shared, joinable = into_bodies(doc, tool, lead)
+        shared, joinable = yield from into_bodies_in_steps(doc, tool, lead)
         operation, _cut = core.operation_into(tool.Volume, shared, joinable)
         into = [b for b, _v in sorted(shared, key=lambda item: -item[1])]
         return operation, into, joinable

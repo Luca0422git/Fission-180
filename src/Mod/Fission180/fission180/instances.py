@@ -823,42 +823,40 @@ class InstanceCopy:
             obj.Shape = shape
             _note_built(obj, inputs, shape)
             return
-        shape = bodies.global_shape(source)
         if pattern is not None:
-            try:  # the definition moved to another occurrence: as it stood for the pattern
-                from . import component_pattern
+            from . import component_pattern
 
-                shift = component_pattern.seed_shift(pattern, obj.Root)
-                if shift is not None:
-                    shape.transformShape(shift.toMatrix(), True)
-            except Exception as exc:
-                warn("copy %s: %s" % (obj.Label, exc))
             moves = list(getattr(pattern, "Moves", []) or [])
             if obj.Index >= len(moves):
                 return  # about to be removed (the pattern has fewer copies now)
-            shape.transformShape(moves[obj.Index].toMatrix(), True)
+            move, body = moves[obj.Index], copy_body(obj)
+            try:  # the definition moved to another occurrence: as it stood for the pattern
+                shift = component_pattern.seed_shift(pattern, obj.Root)
+                if shift is not None:
+                    move = move.multiply(shift)
+            except Exception as exc:
+                warn("copy %s: %s" % (obj.Label, exc))
+            plane = component_pattern.mirror_plane(pattern)
+            if plane is None:
+                back = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+                obj.Shape = _moved(source, back.multiply(move))
+                _note_built(obj, inputs)
+                return
+            shape = _moved(source, move)
             try:  # a Mirror of components: the solids mirrored across its plane
-                from . import component_pattern
+                shape = shape.mirror(plane[0], plane[1])
+                # (the other hand of a sheet metal part is sheet metal: it has a flat
+                # pattern of its own, bent the other way)
+                from . import sheetmetal
 
-                plane = component_pattern.mirror_plane(pattern)
-                if plane is not None:
-                    shape = shape.mirror(plane[0], plane[1])
-                    # (the other hand of a sheet metal part is sheet metal: it has a flat
-                    # pattern of its own, bent the other way)
-                    from . import sheetmetal
-
-                    sheetmetal.follow_copied(copy_body(obj), source)
+                sheetmetal.follow_copied(body, source)
             except Exception as exc:
                 warn("mirrored copy %s: %s" % (obj.Label, exc))
-            body = copy_body(obj)
             obj.Shape = bodies.to_local(shape, body) if body is not None else shape
             _note_built(obj, inputs)
             return
         root = obj.Root
-        if root is not None:
-            place = root.getGlobalPlacement()
-            if not place.isIdentity():
-                shape.transformShape(place.inverse().toMatrix(), True)
+        shape = _moved(source, root.getGlobalPlacement().inverse() if root is not None else App.Placement())
         if across is not None:
             shape = shape.mirror(App.Vector(), across)
         obj.Shape = shape
@@ -872,6 +870,18 @@ class InstanceCopy:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _moved(source, move):
+    """The solid of the body `source`, where it stands in the design and from there by `move`: a copy, its geometry
+    copied once (a pattern's copy went through four such steps, one for each place on the way). The body's own place
+    goes into the geometry too: FreeCAD drops the one of a shape set while a step is computed (bodies.baked)."""
+    parent, shape = source.getParentGeoFeatureGroup(), source.Shape.copy(False)
+    if parent is not None:
+        move = move.multiply(parent.getGlobalPlacement())
+    move, shape.Placement = move.multiply(shape.Placement), App.Placement()
+    shape.transformShape(move.toMatrix(), True)
+    return shape
 
 
 def _stands_in(source, root):
