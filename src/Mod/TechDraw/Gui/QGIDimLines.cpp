@@ -47,11 +47,7 @@ void QGIDimLines::draw()
 
 QPainterPath QGIDimLines::shape() const
 {
-    QPainterPath outline;
-    QPainterPathStroker stroker;
-    stroker.setWidth(getEdgeFuzz());
-    outline = stroker.createStroke(path());
-    return outline;
+    return KeptOutline::draw(path(), getEdgeFuzz());
 }
 
 double QGIDimLines::getEdgeFuzz() const
@@ -62,5 +58,6 @@ double QGIDimLines::getEdgeFuzz() const
 
 QRectF QGIDimLines::boundingRect() const
 {
-    return shape().controlPointRect().adjusted(-3, -3, 3, 3);
+    // FISSION180: kept while the line is the same (core-patches.md #63)
+    return m_outline.rect(path(), getEdgeFuzz()).adjusted(-3, -3, 3, 3);
 }

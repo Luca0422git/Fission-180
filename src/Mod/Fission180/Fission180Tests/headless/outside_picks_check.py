@@ -47,11 +47,12 @@ def _say(ok, what, detail=""):
 def _build():
     """A plate 80 x 50 x 20 with a pocket (40..70 x 10..40, 8 deep) and a hole (15, 25, radius 4),
     its right side pushed out 2 mm by a Press Pull."""
-    from fission180 import picks, timeline_ops
+    from fission180 import doc_epoch, picks, timeline_ops
     from fission180.ai import ops  # noqa: F401  (every step kind registered)
     from Fission180Tests.golden.builder import Builder
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     b = Builder(App.newDocument("Outside"))
     b.doc.UndoMode = 1
     for step in (
@@ -331,11 +332,12 @@ def _turned_volume(w):
 def _revolves(older):
     """Faces and edges of the part as the profile, the axis and the end of a Revolve. `older`: a design
     saved before the hidden helpers of a Revolve held links to them."""
-    from fission180 import picks, timeline_ops
+    from fission180 import doc_epoch, picks, timeline_ops
     from Fission180Tests.headless.edits_kept_check import line
 
     what = "revolves%s: " % (", an older design" if older else "")
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     from fission180.ai import ops  # noqa: F401
     from Fission180Tests.golden.builder import Builder
 

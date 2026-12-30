@@ -76,7 +76,7 @@ import contextlib
 import math
 import time
 
-from . import blend, edge_kind, fillet_section
+from . import blend, edge_kind, fillet_section, kernel_blend
 from . import merge_faces, shape_read
 
 TOL = 1e-6
@@ -151,9 +151,14 @@ def source(feature):
 
 def used():
     """The route the last successful retry() took ("thread", "refine", "chains", "sections",
-    "turns", "overhang", "runout", "tolerance"), or None
+    "turns", "overhang", "runout", "tolerance"; "seam": the one run's solid, mended), or None
     when the kernel's one run worked."""
     return _STATE["used"]
+
+
+def mended():
+    """The one run's solid had a fault that was put right (blend_seam)."""
+    _STATE["used"] = "seam"
 
 
 def reset():
@@ -209,7 +214,10 @@ def sound(result, base, kind=None, items=None):
                 valid = False
     except Exception:
         return False
-    if valid:
+    if not valid:
+        kernel_blend.put_back(base)
+    else:
+        kernel_blend.used(base)
         # remembered (the object itself, so it cannot be mistaken for another) until the
         # next blend starts (reset): passed() spares the caller checking it again
         _STATE["passed"].insert(0, result)
@@ -226,14 +234,24 @@ def blown(result, base):
     blend that "succeeds" with a solid it cannot use itself. The three inside corners at the
     foot of Luca's prism on a cylinder's top (2 mm ledge), 1.5 to 3.59 mm: valid, but its
     edges at 6 to 14 mm, faces crossing (BOPCheck), and the part common with it was empty;
-    the corners had bitten into the prism's unpicked upright edges. False when it cannot be
-    told."""
+    the corners had bitten into the prism's unpicked upright edges. And True when a round
+    face's edge runs past its seam (blend_seam.past_seam): the picture is right, the volume is
+    not, and a cut through the solid gives nothing. False when it cannot be told."""
+    from . import blend_seam
+
     try:
-        worst = result.getTolerance(1)
-        own = base.getTolerance(1)
+        if result.getTolerance(1) > max(BLOWN, 10.0 * own_tolerance(base)):
+            return True
     except Exception:
         return False
-    return worst > max(BLOWN, 10.0 * own)
+    return blend_seam.past_seam(result)
+
+
+def own_tolerance(base):
+    """The largest tolerance of `base` as it was before a blend was tried on it: OpenCASCADE writes larger ones into
+    corners the result shares with the part, and measured afterwards the part's own seemed as large as the result's (a
+    bevel at a ball: 1.4 mm passed for sound)."""
+    return kernel_blend.own_tolerance(base)
 
 
 def passed(result):
@@ -280,6 +298,8 @@ def strays(kind, result, base, items):
       along them may lose area (the plate's round off its front face cuts the bottom there).
     - "too far": a face the result has anew reaches out of the box of the faces the blend
       changed (measured on the edges' curves, within STRAY_GAP).
+    - "wrong way": the part is bigger with only outside edges blended, or smaller with only
+      inside corners (_wrong_way).
 
     The blended edges are the picked ones and those OpenCASCADE carries the blend on to (edges
     of the changed faces that run on smoothly from them). Only faces the blend changed are
@@ -398,7 +418,32 @@ def _strays(kind, result, base, items):
                 continue  # (a degenerated edge: a point, on the faces around it)
             if not around.isInside(box):
                 return "too far"
-    return ""
+    return "wrong way" if _wrong_way(base, items, gone, new) else ""
+
+
+def _wrong_way(base, items, gone, new):
+    """True when the blend added material though each of its edges is an outside one, or took some though each is an
+    inside corner: a bevel deeper than the hole its edge is the rim of filled the hole's rim up instead. The edges a
+    blend runs on to count too, and an edge that changes from one to the other allows both."""
+    import Part
+
+    from . import blend
+
+    # (the changed faces, the old ones turned over, close around what came and what went)
+    change = Part.makeCompound(new + [face.reversed() for face in gone]).Volume
+    if abs(change) <= 1e-9 * abs(base.Volume) + 1e-6:
+        return False
+    info, seen = blend.info_of(base), set()
+    for item in items:
+        for name in info.chain("Edge%d" % item[0]):
+            if name in seen:
+                continue
+            seen.add(name)
+            for place in (0.5, 0.05, 0.95):
+                data = info.frame(name, place)
+                if data is None or data["convex"] == (change < 0):
+                    return False
+    return bool(seen)
 
 
 def _among(by_hash, shape):

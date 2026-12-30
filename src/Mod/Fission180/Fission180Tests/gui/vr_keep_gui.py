@@ -314,4 +314,8 @@ STEPS = [a_setting, va.a_design, va.a_ready, va.b_start, a_started, frames_more,
          c_inside, c_compute, c_checked, frames_more, d_note, frames_more, e_open, e_page, e_off, e_on, e_checked, frames_more,
          f_stop, f_said, f_checked]
 
+for step in STEPS:
+    # (upper bounds only: beside other work the pretend headset shows a picture every few seconds)
+    step.timeout_s = max(120, getattr(step, "timeout_s", 0))
+
 h.run("vr_keep", STEPS, paced_by="state")

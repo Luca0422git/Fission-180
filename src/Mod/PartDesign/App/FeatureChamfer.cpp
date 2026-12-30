@@ -37,6 +37,7 @@
 #include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Base/Tools.h>
+#include <Mod/Part/App/KeptShape.h>
 #include <Mod/Part/App/TopoShape.h>
 
 #include "FeatureChamfer.h"
@@ -158,6 +159,7 @@ App::DocumentObjectExecReturn* Chamfer::execute()
     }
     try {
         TopoShape shape(0);
+        const Part::KeptShape input(TopShape.getShape());  // FISSION180: core-patches.md #67
         shape.makeElementChamfer(
             TopShape,
             edges,
@@ -176,13 +178,9 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         TopTools_ListOfShape aLarg;
         aLarg.Append(TopShape.getShape());
         if (!BRepAlgo::IsValid(aLarg, shape.getShape(), Standard_False, Standard_False)) {
-            ShapeFix_ShapeTolerance aSFT;
-            aSFT.LimitTolerance(
-                shape.getShape(),
-                Precision::Confusion(),
-                Precision::Confusion(),
-                TopAbs_SHAPE
-            );
+            // FISSION180: not of what the result shares with the step before, which was no longer
+            // valid after it (core-patches.md #67)
+            input.limitTolerance(shape.getShape(), Precision::Confusion());
         }
 
         // store shape before refinement

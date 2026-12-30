@@ -28,11 +28,14 @@ his own (never in this repository, nor its names, sizes or pictures): everything
   - [x] **0.1.0-beta.7.0.4 is out** (2026-12-29 19:43 UTC, run 52584079944, tag and `Release` on 95f6c6bfe6, seven files, checksums right): the third round,
     and the Quest's choppy drop-downs (Luca: "Everything gets choppy when those drop downs are open": the palette paints only what changed,
     `PaletteUI._paint_changed`, `vr_paint.py`), and the joints' origins, which took 27 ms of every picture (`vr_scene._Markers`). Not tried in a real headset.
-  - [ ] 0.1.0-beta.7.0.5: the fourth round: the Quest keeps the bodies on its graphics chip like the PC (`draw_cache.py`; its triangles went there one by
+  - [x] **0.1.0-beta.7.0.5 is out** (2026-12-30 00:39 UTC, run 52636665253, tag and `Release` on 2a3bf68ee2, seven files, checksums right): the fourth round: the Quest keeps the bodies on its graphics chip like the PC (`draw_cache.py`; its triangles went there one by
     one, for each eye, in each picture); no search under the laser while the design is carried (`vr_pointer._carried`); a start no longer compiles
     Fission's Python again (`compile_bundle.py`); Shell asks the program beside it before a call OpenCASCADE may crash on (`tries_outside.vetted`);
     Finish Sketch leaves steps alone whose areas are the same (`sketch_same_areas.py`); a paste is no Revert (`doc_opened.on_copied`); Undo after a
     sketch, contact ready ahead (`contact_ahead.py`), drawings, STEP files. Checked through the Quest's OpenGL on Linux, not in a real headset.
+  - [ ] 0.1.0-beta.7.0.6: the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
+    Properties and Center of Mass a body at a time, joints' origins as kept lists (`origin_marker.py`), a refused fillet leaves the part as it was
+    (`kernel_blend.py`), no old centre marks in reopened drawings (`drawing_added.py`), no hole in exported meshes (`whole_mesh.py`).
   - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 58 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch solver, names right from
     the first computing, picking, hidden steps) and the Quest's processor levels, on the local branch `speed/full`. It comes to `develop` as one squashed commit.
 

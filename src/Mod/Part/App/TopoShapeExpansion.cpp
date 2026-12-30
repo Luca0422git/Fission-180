@@ -72,6 +72,7 @@
 #include <GeomConvert.hxx>
 #include <GeomFill_BezierCurves.hxx>
 #include <GeomFill_BSplineCurves.hxx>
+#include <Poly_Triangulation.hxx>
 #include <Precision.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
 #include <ShapeBuild_ReShape.hxx>
@@ -105,6 +106,7 @@
 // FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
 // of the program (docs/fission180/core-patches.md #61)
 #include "KernelGuard.h"
+#include "KeptShape.h"
 
 #include <App/ElementMap.h>
 #include <App/ElementNamingUtils.h>
@@ -3554,6 +3556,24 @@ TopoShape& TopoShape::makeElementGTransform(
     return *this;
 }
 
+// FISSION180: OpenCASCADE copies the triangles of a face, but not for which accuracy they were made (only
+// Poly_Triangulation::Copy() forgets that). Without it nobody knows that they are right, and the view makes
+// new ones (docs/fission180/core-patches.md #62)
+static void copyAccuracyOfTriangles(const TopoDS_Shape& from, const TopoDS_Shape& to)
+{
+    TopExp_Explorer xpFrom(from, TopAbs_FACE);
+    TopExp_Explorer xpTo(to, TopAbs_FACE);
+    for (; xpFrom.More() && xpTo.More(); xpFrom.Next(), xpTo.Next()) {
+        TopLoc_Location loc;
+        const Handle(Poly_Triangulation) had = BRep_Tool::Triangulation(TopoDS::Face(xpFrom.Current()), loc);
+        const Handle(Poly_Triangulation) has = BRep_Tool::Triangulation(TopoDS::Face(xpTo.Current()), loc);
+        if (!had.IsNull() && !has.IsNull() && had != has && has->Parameters().IsNull()
+            && had->NbTriangles() == has->NbTriangles() && had->NbNodes() == has->NbNodes()) {
+            has->Parameters(had->Parameters());
+        }
+    }
+}
+
 TopoShape& TopoShape::makeElementCopy(const TopoShape& shape, const char* op, bool copyGeom, bool copyMesh)
 {
     if (shape.isNull()) {
@@ -3562,6 +3582,9 @@ TopoShape& TopoShape::makeElementCopy(const TopoShape& shape, const char* op, bo
 
     TopoShape tmp(shape);
     tmp.setShape(BRepBuilderAPI_Copy(shape.getShape(), copyGeom, copyMesh).Shape(), false);
+    if (copyMesh) {
+        copyAccuracyOfTriangles(shape.getShape(), tmp.getShape());
+    }
 
     if (op || (shape.Tag && shape.Tag != Tag)) {
         setShape(tmp._Shape);
@@ -4132,6 +4155,7 @@ TopoShape& TopoShape::makeElementFillet(
     if (edges.empty()) {
         FC_THROWM(NullShapeException, "Null input shape");
     }
+    KeptInput input(shape.getShape());  // FISSION180: core-patches.md #67
     BRepFilletAPI_MakeFillet mkFillet(shape.getShape());
     for (auto& e : edges) {
         if (e.isNull()) {
@@ -4143,7 +4167,9 @@ TopoShape& TopoShape::makeElementFillet(
         }
         kernelCall([&] { mkFillet.Add(radius1, radius2, TopoDS::Edge(edge)); });
     }
-    return makeElementShape(mkFillet, shape, op);
+    makeElementShape(mkFillet, shape, op);
+    input.done();
+    return *this;
 }
 
 TopoShape& TopoShape::makeElementChamfer(
@@ -4165,6 +4191,7 @@ TopoShape& TopoShape::makeElementChamfer(
     if (edges.empty()) {
         FC_THROWM(NullShapeException, "Null input shape");
     }
+    KeptInput input(shape.getShape());  // FISSION180: core-patches.md #67
     BRepFilletAPI_MakeChamfer mkChamfer(shape.getShape());
     for (auto& e : edges) {
         const auto& edge = e.getShape();
@@ -4195,7 +4222,9 @@ TopoShape& TopoShape::makeElementChamfer(
                 break;
         }
     }
-    return makeElementShape(mkChamfer, shape, op);
+    makeElementShape(mkChamfer, shape, op);
+    input.done();
+    return *this;
 }
 
 TopoShape& TopoShape::makeElementGeneralFuse(

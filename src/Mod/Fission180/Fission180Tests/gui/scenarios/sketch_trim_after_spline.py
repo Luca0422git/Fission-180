@@ -46,15 +46,6 @@ def session():
     return sketch_mode.current()
 
 
-def check_button():
-    from fission180 import sketch_check
-
-    for button in h.gl_widget().findChildren(QtWidgets.QAbstractButton, sketch_check.NAME):
-        if button.isVisible():
-            return button
-    return None
-
-
 def real_click(widget, pos=None):
     """The pointer goes to the widget and clicks it (as a hand: the 3D view sees it leave)."""
     pos = widget.rect().center() if pos is None else pos
@@ -209,8 +200,8 @@ def pole_clicks():
 
 
 def check_click():
-    h.wait_for(lambda: check_button() is not None, "the green check by the spline's end")
-    real_click(check_button())
+    h.wait_for(lambda: si.check_button() is not None, "the green check by the spline's end")
+    real_click(si.check_button())
 
 
 def spline_made():
@@ -313,8 +304,8 @@ def e_forced_check():
 
     sketch_mode.QtGui.QKeyEvent = not_escape
     try:
-        h.wait_for(lambda: check_button() is not None, "the green check by the spline's end")
-        real_click(check_button())
+        h.wait_for(lambda: si.check_button() is not None, "the green check by the spline's end")
+        real_click(si.check_button())
         h.settle("the spline")
     finally:
         sketch_mode.QtGui.QKeyEvent = real

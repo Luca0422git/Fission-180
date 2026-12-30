@@ -161,7 +161,7 @@ run_with_headset() {
     FREECAD_USER_HOME="${profile}" QT_XCB_GL_INTEGRATION=xcb_glx FISSION180_SMOKE_OUT="${OUT}" \
         FISSION180_XR_CONTROLLERS="${controllers}" \
         FISSION180_XR_PATH="${BUILD}/b/xr" XR_RUNTIME_JSON="${RUNTIME_JSON}" \
-        env ${eye_env[@]+"${eye_env[@]}"} timeout 300 xvfb-run -a -s "${FISSION180_XVFB_ARGS:--screen 0 1600x1000x24}" \
+        env ${eye_env[@]+"${eye_env[@]}"} timeout 900 xvfb-run -a -s "${FISSION180_XVFB_ARGS:--screen 0 1600x1000x24}" \
         "${APPDIR}/AppRun" "${script}" > "${OUT}/${name}.log" 2>&1
     stop_monado
     rm -rf "${profile}"

@@ -153,6 +153,14 @@ class _Watch:
     def slotDeletedObject(self, obj):
         self.slotChangedObject(obj, "")
 
+    def slotUndoDocument(self, doc):
+        from . import drawing_added
+
+        try:
+            drawing_added.undone(doc)
+        except Exception as exc:
+            warn("old lines of %s: %s" % (doc.Label, exc))
+
 
 def _watch():
     if not _WATCH:
