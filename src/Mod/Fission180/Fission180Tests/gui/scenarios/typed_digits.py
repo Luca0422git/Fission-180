@@ -13,6 +13,7 @@ value typed key by key into its first number:
      values propose;
   3  the solid they are asked with is made once for each rebuild, for the operation and the bodies row;
   4  a dialog that opens with its picks asks them once, not twice.
+Then all of it again with each body asked in a turn of its own, as where that takes long (operation_in_turns.py).
 And an arrow dragged (Revolve): no question in a move of the mouse either.
 """
 
@@ -90,8 +91,8 @@ def watch():
 
         setattr(module, name, count)
 
-    counted(extrude_bodies, "auto_into", "asked")
-    counted(coil, "auto_into", "asked")
+    counted(extrude_bodies, "auto_into_in_steps", "asked")
+    counted(coil, "auto_into_in_steps", "asked")
     counted(gear, "_tool_shape", "made")
     for module in (loft, pipe, primitives, revolve, sweep):
         counted(module, "tool_shape", "made")
@@ -309,11 +310,23 @@ def loft_changed():
     h.task_button("Cancel")
 
 
+def one_in_each_turn():
+    from fission180 import proposed_operation
+
+    proposed_operation.AT_ONCE = 0.0
+
+
 STEPS = [new_design]
-for _label, _before, _key, _keys in DIALOGS:
-    STEPS += [
-        _open(_label, _before), _place(_label, _before is not None), _type(_label, _key, _keys), _typed(_label, _key, _keys), _closed(_label)
-    ]  # fmt: skip
-STEPS += [loft_opens, loft_changes, loft_changed, drag_start, drag, dragged]
+for _slow in (False, True):
+    STEPS += [one_in_each_turn] if _slow else []
+    for _label, _before, _key, _keys in DIALOGS:
+        STEPS += [
+            _open(_label, _before),
+            _place(_label, _before is not None),
+            _type(_label, _key, _keys),
+            _typed(_label, _key, _keys),
+            _closed(_label),
+        ]
+    STEPS += [loft_opens, loft_changes, loft_changed, drag_start, drag, dragged]
 
 h.run("typed_digits", STEPS, paced_by="state")

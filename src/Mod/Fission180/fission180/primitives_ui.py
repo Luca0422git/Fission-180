@@ -32,6 +32,7 @@ from . import design_units
 from . import bodies_row_ui, extrude_bodies, primitive_bodies
 from . import extrude_bodies_core as bodies_core
 from . import preview
+from . import proposed_operation
 from . import primitives
 from . import profile_pick, taskui, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtGui, QtWidgets
@@ -853,7 +854,7 @@ def on_circle(center, mouse, radius):
 
 
 # -- the dialog base ----------------------------------------------------------------------------------------
-class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
+class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     """A primitive placed on a plane with the mouse (Box, Cylinder, Sphere, Torus, Coil).
 
     A size dragged or typed past what the shape can take (a torus ring too thick for its
@@ -903,8 +904,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
-        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
-        self._to_propose = False  # the operation, for the change that waits
+        self._solid = proposed_operation.TestSolid()  # what the change is tested with
         self.state = "plane"
         self.points = []
         self.handles = {}
@@ -1716,30 +1716,36 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
 
     def _tested(self):
         """_tool(), once for each change."""
-        return self._solid.of(self.ref, self.options, self._tool)
+        return self._solid.of(self._made_of(), self._tool)
+
+    def _picks(self):
+        return self.ref
 
     def _into(self):
         """(the operation the rule proposes, [bodies the step goes into, most first],
         [bodies of the active component it touches]) for the step as the dialog shows it
-        (extrude_bodies.auto_into); None when it cannot be told yet. Subclasses."""
+        (extrude_bodies.auto_into); None when it cannot be told yet. Asked in steps. Subclasses."""
         tool = self._tested()
         if tool is None:
             return None
-        return extrude_bodies.auto_into(self.doc, tool, self.target)
+        return (yield from extrude_bodies.auto_into_in_steps(self.doc, tool, self.target))
 
-    def _auto_operation(self):
+    def _proposal(self):
         """Until the person picks one, the operation Fusion proposes. Every shown body
         counts, of any component (extrude_bodies_core.operation_into): pushed into the
         block beside its plane's body, a box cuts that block; before 2026-12-17 only the
         plane's body counted and it stayed a New Body or a Join. The body the step acts on
         is the one it goes into (one_body), for an operation the person picked too; a step
-        being edited stays in its body. A hidden body never counts (wave 7, fix-9)."""
+        being edited stays in its body. A hidden body never counts (wave 7, fix-9).
+        Asked in steps (proposed_operation.py); None: nothing to propose."""
         if self.editing or self.ref is None or self.state != "ready":
-            return  # (an edited step keeps its operation and its body)
+            return None  # (an edited step keeps its operation and its body)
         try:
-            found = self._into()
+            return (yield from self._into())
         except Exception:
-            found = None  # (sizes that make no shape yet: decided once they do)
+            return None  # (sizes that make no shape yet: decided once they do)
+
+    def _proposed(self, found):
         if found is None:
             return
         wanted, into, joinable = found
@@ -1761,9 +1767,10 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self._collect()
         self._hold_collected()
         self.options["operation"] = self.operation.currentData()
-        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
-        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
-        self._to_propose = self.dirty = True
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, so the digits of
+        # a typed value and the moves of a drag do not each wait for it)
+        self._propose_anew()
+        self.dirty = True
         if new_geometry:
             self._geometry_changed = True
         self.schedule()
@@ -1778,6 +1785,8 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
             if self.limit_waits():
                 return  # the search of the largest value that fits previews when it ends
             if self.dirty and self.state == "ready":
+                if self._proposal_waits():
+                    return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
@@ -1792,9 +1801,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         """The change worked in: the operation proposed for it (once: a value held at the largest that works
         keeps it), then the step."""
         with self._solid:
-            if self._to_propose:
-                self._to_propose = False
-                self._auto_operation()
+            self._propose()
             self._apply_now()
 
     def _apply_now(self):
