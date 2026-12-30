@@ -201,9 +201,63 @@ def fast_writing(packed=True):
             group.SetBool("SaveBinaryBrep", was[1]) if chosen[1] else group.RemBool("SaveBinaryBrep")
 
 
+class _Changes:
+    """The designs something was changed in while it listens."""
+
+    def __init__(self):
+        self.names = set()
+
+    def slotChangedObject(self, obj, _prop):
+        self.names.add(obj.Document.Name)
+
+    def slotCreatedObject(self, obj):
+        self.names.add(obj.Document.Name)
+
+    slotDeletedObject = slotCreatedObject
+
+
+def _unmarked_but(doc):
+    """The windows' sides of the other open designs that are not marked as changed."""
+    try:
+        import FreeCAD as App
+        import FreeCADGui as Gui
+
+        others = [Gui.getDocument(name) for name in App.listDocuments() if name != doc.Name] if App.GuiUp else []
+        return [other for other in others if other is not None and not other.Modified]
+    except Exception:  # (no window, no marks)
+        return []
+
+
+@contextlib.contextmanager
+def holders_as_they_are(doc):
+    """While a copy of `doc` is written: FreeCAD marks the open designs it is inserted in as changed then, as if its own
+    file had been saved. Those that were not marked are not afterwards, unless something really changed in them meanwhile
+    (an AI's work: the person's waits, the window does not answer)."""
+    unmarked = _unmarked_but(doc)
+    if not unmarked:
+        yield
+        return
+    import FreeCAD as App
+
+    changes = _Changes()
+    App.addDocumentObserver(changes)
+    try:
+        yield
+    finally:
+        App.removeDocumentObserver(changes)
+        for other in unmarked:
+            if other.Modified and other.Document.Name not in changes.names:
+                other.Modified = False
+
+
 def save_copy(doc, target):
     """doc.saveCopy(target), the fast way."""
     turns.finish()
+    with holders_as_they_are(doc):
+        _save_copy(doc, target)
+
+
+def _save_copy(doc, target):
     try:
         with fast_writing(packed=False):
             doc.saveCopy(target)
@@ -221,6 +275,11 @@ def write_copy(doc, target, design="", packed=True):
     stands for (final_path, is_stage). Raises SaveError; a broken copy is removed. packed=False:
     whole too, but not packed and maybe not on the disk itself yet: finish_copy() does both, on
     any thread (packed all the same when there is no room for the bigger file)."""
+    with holders_as_they_are(doc):
+        return _write_copy(doc, target, design, packed)
+
+
+def _write_copy(doc, target, design, packed):
     if getattr(doc, "Partial", False):
         raise SaveError(
             "only a part of this design was read (for another design that uses it): open it "
@@ -783,7 +842,7 @@ def save(
                 note = _note(scratch, doc, design, stage, base)
             except OSError:
                 pass  # (this computer's own disk is full: the save itself may still go)
-        stage = write_copy(doc, stage, design, packed=False)
+        stage = _write_copy(doc, stage, design, packed=False)  # (a real save: the designs that hold it are told)
         keep = _backups() if backups is None else backups
 
         def finish(report, stopped):

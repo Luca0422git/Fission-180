@@ -104,7 +104,8 @@ def long_work():
 
     change_a()
     r = rec()
-    S["early"], recovery_core.EARLY = recovery_core.EARLY, 0.0
+    S["early"], recovery_core.EARLY = recovery_core.EARLY, -1.0  # (Qt rounds: a new timer can have more than its
+    # interval left, so 0 was red in half of the runs)
     r._took[S["a"].Name] = 3.0
     r.timer.start(10**8)
     S["written"] = r.written
