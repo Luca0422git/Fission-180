@@ -70,7 +70,10 @@ KEPT = {
 
 # ... and these are dictionaries whose names stay: only what stands under them goes (None: under all of them)
 NOTES = {
-    "fillet_robust": ("_STATE", None),
+    # (not "source" and "pick": they are of the blend being made, and go with it. A design closed while one of another
+    # design is made in pieces must not take them away: the blend would skip a look at its result)
+    "fillet_robust": ("_STATE", ("blockers", "twins", "ungrooved", "between", "refined", "fails", "memo", "suspects",
+                                 "tables", "clean", "passed", "corners", "tokens")),  # fmt: skip
     "merge_faces": ("_LAST", None),
     "properties_readout_ui": ("_STATE", ("measured",)),
 }
