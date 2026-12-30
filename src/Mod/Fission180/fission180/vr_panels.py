@@ -1405,6 +1405,7 @@ class Layer:
 
         self.router = core.Router()
         self.wheel = core.WheelStepper()
+        self.picture_first = core.PictureFirst()
         self.windows = vr_windows.Windows()
         self.hit = None  # (panel, x_px, y_px, distance) under the laser this frame (tests)
         self._by_key = {}
@@ -1436,7 +1437,9 @@ class Layer:
                 panel.tick(now)
             except Exception as exc:
                 _warn_once("refreshing %s" % panel.name, exc)
-        self._grab_one(panels, now)
+        if not self.picture_first.put_off(time.perf_counter()):
+            self._grab_one(panels, now)
+        self.picture_first.ended(time.perf_counter())
         self._by_key = {p.key: p for p in panels}
         for key in [self.router.owner(), self.router.hovered] + list(self.router.captured.values()):
             if key is not None and key not in self._by_key:
