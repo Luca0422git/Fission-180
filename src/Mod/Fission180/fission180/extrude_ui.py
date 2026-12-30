@@ -3062,13 +3062,11 @@ class ExtrudePanel(
         else:
             labels = [obj.Label if obj is not None else n for n, obj in zip(names, found)]
         self.fields["bodies"].set_text(bodies_core.count_text(len(labels)))
-        text = bodies_core.names_text(labels)
+        elsewhere = ""
+        if operation == "join" and self._way is not None:  # the picked face's body, left out for its component
+            elsewhere = extrude_bodies.left_in_component(self._source_body(), self._way.meets, self.target)
+        text = extrude_bodies.row_text(labels, operation, "The extrusion goes through no body.", elsewhere)
         if not labels:
-            text = (
-                "Touches no body: a new body is made."
-                if operation == "join"
-                else "The extrusion goes through no body."
-            )
             if self._hidden_left_out:  # (wave 7, fix-10) it reaches hidden bodies: say so
                 text = text.replace("no body", "no shown body")
                 if operation == "join":  # (a refused Cut says it in the dialog's message)
