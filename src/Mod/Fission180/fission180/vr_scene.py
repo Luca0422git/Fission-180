@@ -27,7 +27,7 @@ it and draws exactly as before):
    headset. The same size is what VR's pointer events use: the SoShapeScales hold it then
    (picking(): FreeCAD's own picks, datum planes) and Fission's handle maths gets it through
    pointer.pixel_mm (handle_look.mm_per_px, handle_look.reach_px). So the laser grabs what is
-   drawn. A joint's origins (FreeCAD's SoSwitchMarker: four SoShapeScales each) are done another
+   drawn. A joint's origins (origin_marker: one SoShapeScale each; FreeCAD's own SoSwitchMarker: four) are done another
    way, because a big assembly has hundreds of them (it cost 27 ms of every picture on a PC and
    20 ms of every look of the laser; the headset has 14 ms a picture): _Markers.
 3. The depth test. FreeCAD's 3D view draws with OpenGL's GL_LESS; VR's eyes start with GL_LEQUAL.
@@ -64,7 +64,7 @@ import math
 import sys
 import time
 
-from . import handle_look_core, log, pointer, warn
+from . import handle_look_core, log, origin_marker, pointer, warn
 from . import vr_math as m
 from . import vr_scene_core as core
 from . import vr_scene_find
@@ -209,6 +209,7 @@ class _Kit:
         self.inner_scale = self.inner.getField("scaleFactor")
         self.caching = self.top.getField("renderCaching")
         self.our_scale = self.scale.getField("scaleFactor")
+        self.whole = False  # whether it is all of a joint's origin (origin_marker's), not a quarter (FreeCAD's)
         self.marker = self._marker(coin)
         # the separators on its path and its own top, with their pickCulling fields (picking()
         # switches their culling off for each laser event), found once: valid while the path keeps
@@ -220,11 +221,12 @@ class _Kit:
 
     def _marker(self, coin):
         """What it is a part of, for _Markers: (the key of the node above it, its size), when that
-        is an SoAnnotation of an object of the design (FreeCAD's SoSwitchMarker: a joint's origin);
-        None for anything else (a handle, a datum plane)."""
+        is an SoAnnotation of an object of the design (origin_marker's or FreeCAD's SoSwitchMarker: a
+        joint's origin); None for anything else (a handle, a datum plane)."""
         above = self.full.getNode(self.length - 2) if self.length > 2 else None
         if above is None or not above.isOfType(coin.SoAnnotation.getClassTypeId()):
             return None
+        self.whole = above.getName().getString() == origin_marker.NAME
         names = (self.full.getNode(i).getTypeId().getName().getString() for i in range(self.length - 2))
         return (_key(above), float(self.size.getValue())) if "SoFCSelectionRoot" in names else None
 
@@ -322,6 +324,8 @@ class _Markers:
                 kit.kit.touch()  # (the desktop draws it, at its own size)
 
     def _reach(self, kit):
+        if kit.whole:
+            return origin_marker.REACH  # (the corner of its box is further out than anything in it)
         action = self.coin.SoGetBoundingBoxAction(self.coin.SbViewportRegion(100, 100))
         action.apply(kit.kit.getPart("shape", False))
         box = action.getBoundingBox()
@@ -754,7 +758,7 @@ class Scene:
             for kit in kits:
                 if kit.marker is not None:
                     groups.setdefault(kit.marker, []).append(kit)
-            groups = {marker: parts for marker, parts in groups.items() if len(parts) > 1}
+            groups = {marker: parts for marker, parts in groups.items() if len(parts) > 1 or parts[0].whole}
             self.markers.take(groups)  # (gives back those not found again, before they are let go below)
             kits = [kit for kit in kits if kit.marker not in groups]
         finally:

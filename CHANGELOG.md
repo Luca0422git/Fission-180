@@ -40,6 +40,11 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Adding a view to the drawing of a big design** starts sooner, and a detail view is quicker.
 - **Exporting a big drawing as PDF** is quicker, and the window stays alive. Cancel leaves the old file as it was.
 
+### On the Quest
+
+- **An assembly with many joints is much smoother:** the small axes at each joint took most of the time of every picture. In a big assembly the
+  processor has about a third of the work it had.
+
 ### Fixed
 
 - **A round or bevel that ends at a corner**, three quarters round a boss for example, is built along its whole edge. A piece at its end could be missing,

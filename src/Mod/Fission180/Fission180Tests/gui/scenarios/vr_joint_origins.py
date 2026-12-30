@@ -6,7 +6,8 @@ big assembly has hundreds of these small axes, and VR gave each its size by hand
 A  Three blocks and four joints, two of them with their origins on the same spots: VR takes every
    origin the design shows as one (none is sized by hand), and a picture sets one number.
 B  Drawn (VR's own OpenGL context, an eye's camera), near and far, at 1:1 and at twice the size:
-   every origin has the size a handle has in the headset (vr_scene_core.DEG_PER_PX a pixel).
+   every origin has the size a handle has in the headset (vr_scene_core.DEG_PER_PX a pixel). The
+   picture is the one with FreeCAD's own markers in their place, to the last pixel (origin_marker).
 C  The laser on the tip of an origin's axis hits it as drawn; beside it, it does not. Of the origins
    on one spot only one is given a size for that, the ones far from the laser none.
 D  A joint hidden: its origins are given back as they were at the next search; shown: taken again.
@@ -26,6 +27,7 @@ from PySide6 import QtCore
 
 from Fission180Tests.gui import fake_xr, vr_drive
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui.origin_steps import change_to, far_off, kinds
 
 V = App.Vector
 S = {}
@@ -106,7 +108,7 @@ def a_taken():
     vr_view.STATE["timer"].stop()  # (the test makes the pictures)
     tick(2)
     markers = scene().markers
-    S["kits"] = [kit for kits, _reach in markers.groups.values() for kit in kits]
+    taken()
     h.check("A every origin shares the one scale", len(S["kits"]) == S["origins"] and not scene().kits,
             (len(S["kits"]), S["origins"], len(scene().kits)))
     S["caching"] = dict(markers.caching)
@@ -198,8 +200,40 @@ def b_drawn():
                     len(own) >= 3 and not far, (own, shared))
     finally:
         vr_scene._Kit._marker = plain
-        world.scale, world.position = before
         forget_kits()
+    # and with FreeCAD's own markers: four SoShapeScales for each origin
+    ours, theirs = kinds()
+    views = [(scale, ahead) for scale, ahead, _shared in S["pictures"]]
+    mine = [seen_at(*view) for view in views]
+    change_to(S["joints"], theirs)
+    forget_kits()
+    taken()
+    h.check("B FreeCAD's own markers share the scale too", len(S["kits"]) == 4 * S["origins"] and not scene().kits,
+            (len(S["kits"]), S["origins"], len(scene().kits)))
+    wanted = [seen_at(*view) for view in views]
+    change_to(S["joints"], ours)
+    forget_kits()
+    taken()
+    for view, one, other in zip(views, mine, wanted):
+        h.check("B %g m away at %g:1 the eye's picture is the one with FreeCAD's own markers" % view[::-1],
+                far_off(one, other) == 0, far_off(one, other))
+    world.scale, world.position = before
+    tick()
+
+
+def seen_at(scale, ahead):
+    from fission180 import vr_view
+
+    world = vr_view.STATE["ctx"].world
+    world.scale, world.position = scale, (0.0, 1.5, -ahead)
+    tick()
+    draw_eye()
+    return draw_eye()[1]
+
+
+def taken():
+    """The origins VR sizes together now."""
+    S["kits"] = [kit for kits, _reach in scene().markers.groups.values() for kit in kits]
 
 
 def forget_kits():
@@ -260,7 +294,7 @@ def c_laser():
         del markers.near
     h.check("C the laser hits an origin's axis near its tip", hit is not None and (V(*hit) - tip).Length < 3 * per_px,
             (hit, tuple(tip), per_px))
-    h.check("C ... only the origins it passes near are given a size", given and len(given[0]) == 4,
+    h.check("C ... only the origins it passes near are given a size", given and len(given[0]) == 1,
             [len(g) for g in given])
     far = V(*centre) + axis * (per_px * 40 * 1.6)
     hit = look(far)
@@ -281,7 +315,7 @@ def d_hidden():
     tick()
     now = {id(kit) for kits, _reach in markers.groups.values() for kit in kits}
     back = [kit for kit in gone if id(kit) not in now]
-    h.check("D a hidden joint's origins are given back", len(back) == 8 and count - len(now) == 8, (count, len(now)))
+    h.check("D a hidden joint's origins are given back", len(back) == 2 and count - len(now) == 2, (count, len(now)))
     h.check("D ... as they were", all(kit.kit.isNotifyEnabled() and kit.top.findChild(markers.node) < 0
                                       and kit.top.renderCaching.getValue() in S["caching"].values() for kit in back))
     joint.ViewObject.Visibility = True
