@@ -14,7 +14,8 @@ the last thing done in it one edit of its first step. Then, with real keys, each
   E  another design opened from its file while Into is open, and back to Into
 is followed by Ctrl+Z until it and the edit before it are gone, and Ctrl+Y until both are back: nothing is built, not
 one step of Into is computed, and the shapes are those of a whole rebuild. After A and B the browser and the timeline
-hold what a read of the whole design gives.
+hold what a read of the whole design gives. And nothing that follows the opening of a design runs for a paste: that is
+what forgot the undo steps (in a small design such as this one they were kept all the same).
 F  Copies made by a script outside any undo step: the next Ctrl+Z vouches for nothing and builds.
 G  Into reverted to its file: that is still what forgets the steps, and what is asked for after an opening runs.
 """
@@ -68,7 +69,7 @@ def _box(doc, part, size):
 
 
 def setup():
-    from fission180 import components, instances
+    from fission180 import components, doc_opened, instances
 
     Gui.activateWorkbench("Fission180Workbench")
     doc = App.newDocument("From")
@@ -95,6 +96,9 @@ def setup():
     doc.saveAs(os.path.join(state["folder"], "Into.FCStd"))
     state["own"] = {o.Name for o in doc.Objects}
     App.addDocumentObserver(state.setdefault("watch", Computed()))
+    state["called"] = []
+    doc_opened.on_opened(lambda doc: state["called"].append(("opened", doc.Name)))
+    doc_opened.on_copied(lambda doc, objs: state["called"].append(("copied", doc.Name)))
     h.fit()
 
 
@@ -188,6 +192,15 @@ def same_lists():
     h.check("the timeline holds what is there", kept[1] == anew[1], (len(kept[1].items), len(anew[1].items)))
 
 
+def told(copied):
+    def check():
+        wanted = [("copied", "Into")] if copied else []
+        got = [call for call in state["called"] if call[1] == "Into"]
+        h.check("a paste is no opening", got == wanted, got)
+
+    return check
+
+
 def there():
     state["with"] = shapes()
     state["steps"] = into().UndoCount - state["depth"]
@@ -252,11 +265,12 @@ def _rebuilt_same(what):
 def around(name, *steps, least=2, lists=False):
     def case():
         state["least"] = least
+        del state["called"][:]
 
     case.__name__ = "case_" + name
     return [
         edit, h.idle_step(), case, *steps, h.idle_step(),
-        there, *([same_lists] if lists else []),
+        there, told(lists), *([same_lists] if lists else []),
         *_undo(), nothing_built(name + ", Ctrl+Z", "without"),
         *_redo(), nothing_built(name + ", Ctrl+Y", "with"),
         *_undo(), nothing_built(name + ", Ctrl+Z again", "without"),
@@ -282,11 +296,7 @@ def f_built():
 
 
 def g_revert():
-    from fission180 import doc_opened
-
-    state["called"] = []
-    doc_opened.on_opened(lambda doc: state["called"].append(("opened", doc.Name)))
-    doc_opened.on_copied(lambda doc, objs: state["called"].append(("copied", doc.Name)))
+    del state["called"][:]
     into().restore()
 
 

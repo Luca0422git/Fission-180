@@ -2125,9 +2125,9 @@ def lost_joints(doc):
 
 
 class _only_active:
-    """While entered, FreeCAD's own code (the solver, isPartConnected) does not see the
-    joints Fission 180 leaves out: rolled back by the history marker, or with a lost
-    reference. FreeCAD skips a joint that is Suppressed; they are, for that moment."""
+    """While entered, FreeCAD's solver does not see the joints Fission 180 leaves out: rolled
+    back by the history marker, or with a lost reference. FreeCAD skips a joint that is
+    Suppressed; they are, for that moment, and are not left marked to be computed for it."""
 
     def __init__(self, doc):
         self.off = []
@@ -2143,6 +2143,7 @@ class _only_active:
 
     def __enter__(self):
         _SOLVER_HIDES[0] += 1
+        self.clean = [obj for obj in self.off if "Touched" not in obj.State]
         for obj in self.off:
             try:
                 obj.Suppressed = True
@@ -2154,10 +2155,27 @@ class _only_active:
         for obj in self.off:
             try:
                 obj.Suppressed = False
+                if any(obj is c for c in self.clean):
+                    obj.purgeTouched()
             except Exception:
                 pass
         _SOLVER_HIDES[0] -= 1
         return False
+
+
+_RENAMED = []  # (references_wait)
+
+
+@contextlib.contextmanager
+def references_wait():
+    """Bodies are made one after the other in this block. FreeCAD gives the faces picked on each their names on its new
+    shape, in the joints too, and a joint then looked where it is at once, twice for one between two of them. The
+    block gets the set of their names: they are to be computed after it."""
+    _RENAMED.append(set())
+    try:
+        yield _RENAMED[-1]
+    finally:
+        _RENAMED.pop()
 
 
 class JointProxy(_JointBase):
@@ -2194,6 +2212,9 @@ class JointProxy(_JointBase):
             # wrong and stayed so: after Undo and Redo the pin no longer slid in its slot
             return
         if prop in ("Reference1", "Reference2"):
+            if _RENAMED:
+                _RENAMED[-1].add(joint.Name)
+                return
             try:
                 joint.recompute()
             except Exception:
@@ -2823,8 +2844,7 @@ class _Tied:
         self._of = {}  # design -> [change_log.number, {question: answer}]
         change_log._KEEPERS.append(self)
 
-    def ask(self, doc, question, work, back=False):
-        """`back`: the work switches joints off and on again, so all is as it was when it is done."""
+    def ask(self, doc, question, work):
         now = change_log.number(doc, errors=False, places=False)
         if now is None:
             return work()
@@ -2833,11 +2853,8 @@ class _Tied:
             held = self._of[doc.Name] = [now, {}]
         if question not in held[1]:
             answer = work()
-            then = change_log.number(doc, errors=False, places=False)
-            if then != now:
-                if not back:
-                    return answer
-                held[0], self._of[doc.Name] = then, held
+            if change_log.number(doc, errors=False, places=False) != now:
+                return answer
             held[1][question] = answer
         return held[1][question]
 
@@ -2852,26 +2869,26 @@ _TIED = _Tied()
 
 
 def connected(part, excluding=None):
-    """True when joints chain the part to a grounded part (excluding one joint and its
-    helpers, if given)."""
-    question = "connected", part.Name, excluding.Name if excluding is not None else None
-    return _TIED.ask(part.Document, question, lambda: _connected(part, excluding), back=True)
+    """True when joints chain the part to a grounded part (excluding one joint and its helpers, if
+    given). FreeCAD's isPartConnected says the same, but a joint is left out there only by suppressing
+    it for that moment: a question changed the design, and left the joint marked to be computed."""
+    return part.Name in _held(part.Document, excluding)
 
 
-def _connected(part, excluding):
-    asm = assembly(part.Document)
-    if asm is None:
-        return False
-    skipped = _with_helpers(excluding)
-    was = [bool(getattr(j, "Suppressed", False)) for j in skipped]
-    with _only_active(part.Document):
-        for j in skipped:
-            j.Suppressed = True
-        try:
-            return bool(asm.isPartConnected(part))
-        finally:
-            for j, state in zip(skipped, was):
-                j.Suppressed = state
+def _held(doc, excluding=None):
+    """{name: part} of the grounded parts and all that joints chain to them (see connected)."""
+    question = "held", excluding.Name if excluding is not None else None
+    return _TIED.ask(doc, question, lambda: _held_now(doc, excluding))
+
+
+def _held_now(doc, excluding):
+    if assembly(doc) is None:
+        return {}
+    pairs, held = _joints_between(doc, excluding=excluding), {}
+    for g in grounds(doc):
+        if g.ObjectToGround is not None and g.ObjectToGround.Name not in held:
+            held.update(_reachable(g.ObjectToGround, pairs))
+    return held
 
 
 def _joints_between(doc, excluding=None):
@@ -2908,12 +2925,8 @@ def downstream(part, joint):
 
 def _downstream(part, joint):
     doc = part.Document
-    pairs = _joints_between(doc, excluding=joint)
-    held = {}
-    for g in grounds(doc):
-        if g.ObjectToGround is not None:
-            held.update(_reachable(g.ObjectToGround, pairs))
-    hanging = _reachable(part, pairs)
+    held = _held(doc, joint)
+    hanging = _reachable(part, _joints_between(doc, excluding=joint))
     return [p for name, p in hanging.items() if name not in held and p is not part]
 
 
@@ -2950,6 +2963,34 @@ def move_parts(targets, transform):
         set_global_placement(target, transform * global_placement(target))
     for part, stood in sorted(held, key=lambda h: _depth(h[0])):
         set_global_placement(part, stood)
+
+
+def riding(doc, targets):
+    """[(part, the turned round place of what it is in, where it stands)] when `targets` can move as one block and
+    leave every joint as it is: all that is jointed to one of them is among them. () when something else has a say:
+    a joint to another part or one that does not hold, a tangent relationship."""
+    from . import tangent
+
+    movers = top_movers(targets)
+    if not movers or tangent.tangents(doc) or _held_inside(movers, targets) or not _all_exact(doc):
+        return ()
+    names = {part.Name for part in movers}
+
+    def goes(part):
+        return part.Name in names or any(a.Name in names for a in ancestors(part))
+
+    if any(goes(part1(link)) != goes(part2(link)) for link in active_links(doc)):
+        return ()
+    return [(part, parent_global(part).inverse(), global_placement(part)) for part in movers]
+
+
+def ride(block, transform):
+    """The parts of riding() moved by `transform` from where they stood then: each is put there once. A drag of a big
+    group set every part back first and asked every joint of the design after it, for each move of the mouse."""
+    for part, back, stood in block:
+        place = back * (transform * stood)
+        if not same_place(part.Placement, place):
+            part.Placement = place
 
 
 def _held_inside(movers, targets):
@@ -3226,15 +3267,40 @@ def after_rebuild(doc, now=False):
     `now`: with the window too, for who reads the design before its watch comes round."""
     if (App.GuiUp and not now) or assembly(doc) is None:
         return
+    from . import moved_parts
+
+    step = moved_parts.Step(doc)
     try:
         if repair_references(doc):
             doc.recompute()
         note_lost(doc)
-        follow_geometry(doc)
-        if needs_solve(doc):
-            solve(doc)
+        for _round in range(ROUNDS):
+            if parts_follow(doc, step):
+                break
+        moved_parts.ties_alone(doc)
     except Exception as exc:
         warn("joints after a rebuild: %s" % exc)
+    finally:
+        step.drop()
+
+
+ROUNDS = 3  # (a joint on a copy of a part that moved moves the next part, and that one's copies)
+
+
+def parts_follow(doc, step, skip=None):
+    """The parts go along with what they are joined at, and what is built from where they stand with them: a Mirror or
+    a pattern of a part stayed at its old place when a change of a size moved the part, until something else was
+    computed (2026-12-29). `step`: a moved_parts.Step begun before the joints were looked at. True when nothing had
+    to be computed. `skip`: as for follow_geometry."""
+    from . import preview
+
+    follow_geometry(doc, skip=skip)
+    if needs_solve(doc):
+        solve(doc)
+    if step.settle(more=True):
+        return True
+    preview.recompute(doc)
+    return False
 
 
 def own_solver_off():
@@ -5379,13 +5445,22 @@ def apply_placements(doc, stored):
         store_angle(joint, angles.get(joint.Name))
 
 
+def _note_places(asm, places):
+    """The hidden assembly remembers where the parts stand: nothing is computed from it, so it is not left
+    marked to be computed (every OK of a joint's dialog did, and the history marker took the long way)."""
+    clean = "Touched" not in asm.State
+    bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
+    _set_json(asm, PROPS["baseline"], places)
+    if clean:
+        asm.purgeTouched()
+
+
 def save_baseline(doc):
     """Remember where the joints put everything (Revert without a captured position)."""
     asm = assembly(doc)
     if asm is None:
         return
-    bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
-    _set_json(asm, PROPS["baseline"], placements(doc))
+    _note_places(asm, placements(doc))
 
 
 def is_baseline(doc):
@@ -5433,8 +5508,7 @@ def remember_places(doc, moving):
     if changed or not base:
         if not base:
             base = placements(doc)
-        bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
-        _set_json(asm, PROPS["baseline"], base)
+        _note_places(asm, base)
 
 
 def accept_places(doc, parts):
@@ -5450,8 +5524,7 @@ def accept_places(doc, parts):
     base = baseline(doc)
     for part in parts:
         base[part.Name] = _plc_list(part.Placement)
-    bodies.add_prop(asm, "App::PropertyString", PROPS["baseline"], "Fission180")
-    _set_json(asm, PROPS["baseline"], base)
+    _note_places(asm, base)
     found = positions(doc)
     if found:  # the newest captured position says where the parts it knows belong
         stored = _json(found[-1], PROPS["placements"]) or {}

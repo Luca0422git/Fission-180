@@ -24,7 +24,7 @@ import json
 
 import FreeCAD as App
 
-from . import drawing
+from . import drawing, drawing_added
 from . import drawing_core as core
 from . import log, warn
 
@@ -406,11 +406,7 @@ def hatch_of(view):
 
 
 def clear_hatch(view):
-    for tag in list(drawing._get(view, "Fission180BreakoutTags", []) or []):
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    drawing_added.erase(view, drawing._get(view, "Fission180BreakoutTags", []))
     drawing._add(view, "App::PropertyStringList", "Fission180BreakoutTags", [])
     drawing._add(view, "App::PropertyString", "Fission180BreakoutHatch", "[]")
 

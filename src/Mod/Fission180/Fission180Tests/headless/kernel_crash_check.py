@@ -19,6 +19,7 @@ import FreeCAD as App
 import Part
 
 from Fission180Tests.headless.core_patches_check import built, near, patched
+from Fission180Tests.headless.kernel_crash_calls import CALLS
 
 V = App.Vector
 _checks = {"n": 0}
@@ -107,6 +108,22 @@ def steps():
     App.closeDocument(doc.Name)
 
 
+def many_parts():
+    """Each of CALLS is refused, and an everyday fillet right after it gives its exact size. The unit
+    test looks for the line that says the kernel crashed after each "kernel crash start": some of
+    OpenCASCADE's own code would answer "not done" to a crash, so a refusal alone shows nothing."""
+    heard = App.Console.GetStatus("Console", "Log")
+    App.Console.SetStatus("Console", "Log", True)
+    box = Part.makeBox(10, 10, 10)
+    want = 1000 - (1 - math.pi / 4) * 10
+    for what, call in CALLS:
+        print("kernel crash start %s" % what, flush=True)
+        said = _refused(call)
+        right = near(box.makeFillet(1, box.Edges[:1]).Volume, want)
+        _print(said and right, "%s: %s" % (what, said or "not refused"))
+    App.Console.SetStatus("Console", "Log", bool(heard))
+
+
 def main():
     import traceback
 
@@ -114,7 +131,7 @@ def main():
         print("kernel crash SKIP: a program without #61", flush=True)
         print("kernel crash done 0", flush=True)
         return
-    for case in (calls, steps):
+    for case in (calls, steps, many_parts):
         try:
             case()
         except Exception as exc:

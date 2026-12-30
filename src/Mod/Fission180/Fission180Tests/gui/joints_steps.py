@@ -177,16 +177,11 @@ def sample(joint, part, cycles=1.0):
     record each time the part moved. Ends early if the animation stops."""
     from Fission180Tests.gui.film import Film
 
-    film = Film(cycles)
     jm = joints_module()
     out = []
     last = [None]
 
-    def look():
-        animator = playing()
-        if animator is None:
-            return True
-        film.follow(animator)
+    def seen():
         try:
             plc = App.Placement(part.Placement)
             key = (jm.value(joint), tuple(plc.Base), tuple(plc.Rotation.Q))
@@ -206,6 +201,14 @@ def sample(joint, part, cycles=1.0):
                 )
         except Exception:
             pass
+
+    film = Film(cycles, seen)
+
+    def look():
+        animator = playing()
+        if animator is None:
+            return True
+        film.follow(animator)
         return film.over()
 
     h.wait_for(look, "the joint animation to play %g cycle(s)" % cycles)

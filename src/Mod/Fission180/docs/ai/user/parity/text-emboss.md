@@ -82,7 +82,9 @@ No FreeCAD core file was changed.
 - Unit (no FreeCAD): `Fission180Tests/unit/test_fonts.py`, `test_text_core.py`, `test_emboss_core.py`.
 - Golden models (hand-worked numbers): `emboss_flat_rect`, `emboss_flat_deboss`, `emboss_cylinder_rect`, `emboss_cylinder_deboss`.
 - Scenarios (real mouse and keys): `sketch_text_basic`, `sketch_text_edit`, `sketch_text_path`,
-  `sketch_text_cut`, `sketch_text_more`, `sketch_text_wrap`, `emboss_cylinder`, `emboss_flat`.
+  `sketch_text_cut`, `sketch_text_more`, `sketch_text_wrap`, `emboss_cylinder`, `emboss_flat`, `emboss_in_assembly`
+  (the part is the one whose face is clicked, in any component; every CREATE, CONSTRUCT and MODIFY command opens
+  at the top of an assembly what it opens in a design with one part).
 
 ## Not built (yet), and why
 

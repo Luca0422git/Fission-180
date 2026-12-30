@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import change_log, design_units, doc_epoch, moved_parts, preview, ui_icon_path, undo_fast, warn
+from . import change_log, design_units, doc_epoch, moved_parts, preview, turns, ui_icon_path, undo_fast, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -3381,8 +3381,9 @@ class Watch:
     origins on their geometry, a moment after FreeCAD's own callbacks."""
 
     def __init__(self):
-        self._pending = set()
         self._tidy = set()
+        self._rounds = {}  # document name -> how often in a row _follow had to compute
+        self._following = None  # the design _follow computes at this moment
 
     def _later(self, doc, tidy=False):
         try:
@@ -3391,10 +3392,7 @@ class Watch:
             return
         if tidy:
             self._tidy.add(name)
-        if name in self._pending:
-            return
-        self._pending.add(name)
-        QtCore.QTimer.singleShot(0, lambda: self._run(name))
+        turns.soon(lambda: self._run(name), (self, name), doc=name)
 
     def slotDeletedObject(self, obj):
         try:
@@ -3407,6 +3405,11 @@ class Watch:
             pass
 
     def slotRecomputedDocument(self, doc):
+        try:
+            if doc.Name != self._following:
+                self._rounds.pop(doc.Name, None)
+        except Exception:
+            pass
         self._later(doc)
 
     def slotUndoDocument(self, doc):
@@ -3417,14 +3420,29 @@ class Watch:
 
     def slotDeletedDocument(self, doc):
         try:
-            self._pending.discard(doc.Name)
             self._tidy.discard(doc.Name)
+            self._rounds.pop(doc.Name, None)
         except Exception:
             pass
 
+    def _follow(self, doc, step):
+        """joints.parts_follow. What it computes starts this watch again: a part joined to a copy of itself would
+        run ahead of it for ever, so it stops after joints.ROUNDS times in a row."""
+        name = doc.Name
+        rounds = self._rounds.pop(name, 0)
+        if rounds >= joints.ROUNDS:
+            log("joints: a part goes on moving with its own copies; left where they are now")
+            return
+        self._following = name
+        try:
+            done = joints.parts_follow(doc, step, skip=_dialog_joint())
+        finally:
+            self._following = None
+        if not done:
+            self._rounds[name] = rounds + 1
+
     def _run(self, name):
-        self._pending.discard(name)
-        tidy = name in self._tidy
+        tidy, step = name in self._tidy, None
         self._tidy.discard(name)
         try:
             if name not in App.listDocuments():
@@ -3438,8 +3456,7 @@ class Watch:
             if undo_fast.unsettled(name):  # (first what the undo put back)
                 if tidy:
                     self._tidy.add(name)
-                self._pending.add(name)
-                QtCore.QTimer.singleShot(20, lambda: self._run(name))
+                QtCore.QTimer.singleShot(20, lambda: turns.soon(lambda: self._run(name), (self, name), doc=name))
                 return
             attach_views(doc)
             # Never inside a dialog's undo step (opening a step would close the dialog's:
@@ -3457,6 +3474,8 @@ class Watch:
                     _close_step(doc, abort=not removed)
                 if removed:
                     preview.recompute(doc)
+            if not getattr(doc, "Transacting", False) and not getattr(doc, "HasPendingTransaction", False):
+                moved_parts.ties_alone(doc)
             calm = (
                 joints.assembly(doc) is not None
                 and not getattr(doc, "Transacting", False)
@@ -3478,6 +3497,7 @@ class Watch:
             # also while a dialog is open (its own joint is left to it); a joint whose face
             # is really gone says so on its step and next to the mouse, once
             if calm:
+                step = moved_parts.Step(doc)
                 waiting = {o.Name for o in joints._python_objects(doc) if "Touched" in o.State}
                 fixed = joints.repair_references(doc, skip=_dialog_joint())
                 _say_lost(doc, joints.note_lost(doc))
@@ -3487,11 +3507,12 @@ class Watch:
             # parts follow their joints, as in Fusion (FreeCAD's own solve on recompute is
             # off: see theme.VIEWER_SETTINGS), each joint keeping its value
             if calm:
-                joints.follow_geometry(doc, skip=_dialog_joint())
-            if calm and joints.needs_solve(doc):
-                joints.solve(doc)
+                self._follow(doc, step)
         except Exception as exc:
             warn("joints watch: %s" % exc)
+        finally:
+            if step is not None:
+                step.drop()
 
 
 _WATCH = {"observer": None}

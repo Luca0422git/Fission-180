@@ -25,6 +25,7 @@
 #include <QFile>
 #include <QGraphicsSceneEvent>
 #include <QPainter>
+#include <QScopeGuard>
 #include <QSvgGenerator>
 #include <QTemporaryFile>
 #include <QTextStream>
@@ -1023,6 +1024,42 @@ void QGSPage::redraw1View(TechDraw::DrawView* dView)
     }
 }
 
+// FISSION180: refreshViews() has just drawn the lines. In a file only frames, points, centre marks and
+// hatched faces look different, and the first three only have to be shown or hidden
+// (core-patches.md #65)
+void QGSPage::endExport(bool allAnew) noexcept
+{
+    try {
+        setExportingPdf(false);
+        if (getExportingSvg()) {
+            setExportingSvg(false);
+        }
+        // (the views first: a view that is drawn again has other lines then)
+        std::vector<QGIView*> found;
+        const QString viewFamily = QStringLiteral("QGIV");
+        const QList<QGraphicsItem*> allItems = items();
+        for (auto* item : allItems) {
+            if (item->data(0).toString() == viewFamily) {
+                if (auto* itemView = dynamic_cast<QGIView*>(item)) {
+                    found.push_back(itemView);
+                }
+            }
+        }
+        for (auto* itemView : found) {
+            auto* part = dynamic_cast<QGIViewPart*>(itemView);
+            try {
+                itemView->updateView(allAnew || !part || part->hasHatchedFace());
+            }
+            catch (...) {
+                Base::Console().warning("[Fission 180] A drawing view could not be drawn again\n");
+            }
+        }
+    }
+    catch (...) {
+        Base::Console().warning("[Fission 180] The drawing sheet could not be refreshed\n");
+    }
+}
+
 // RichTextAnno needs to know when it is rendering an Svg as the font size
 // is handled differently in Svg compared to the screen or Pdf.
 // Also true of QGraphicsSvgItems.
@@ -1043,6 +1080,18 @@ void QGSPage::saveSvg(QString filename)
     // TODO: We only have m_vpPage because constructor gets passed a view provider...
     //NOTE: this makes wrong size pages in low-Rez
     TechDraw::DrawPage* page(m_vpPage->getDrawPage());
+
+    // FISSION180: the look of the screen is back at the end, also when the file fails half way
+    // (core-patches.md #65)
+    QGISVGTemplate* svgTemplate = dynamic_cast<QGISVGTemplate*>(pageTemplate);
+    bool templateVisible = false;
+    bool drawn = false;
+    const auto screenLook = qScopeGuard([&] {
+        if (templateVisible && svgTemplate) {
+            svgTemplate->show();
+        }
+        endExport(!drawn);
+    });
 
     const QString docName(QString::fromUtf8(page->getDocument()->getName()));
     const QString pageName(QString::fromUtf8(page->getNameInDocument()));
@@ -1076,8 +1125,6 @@ void QGSPage::saveSvg(QString filename)
     // Here we temporarily hide the page template, because Qt would otherwise convert the SVG template
     // texts into series of paths, making the later document edits practically unfeasible.
     // We will insert the SVG template ourselves in the final XML postprocessing operation.
-    QGISVGTemplate* svgTemplate = dynamic_cast<QGISVGTemplate*>(pageTemplate);
-    bool templateVisible = false;
     if (svgTemplate) {
         templateVisible = svgTemplate->isVisible();
         svgTemplate->hide();
@@ -1096,13 +1143,7 @@ void QGSPage::saveSvg(QString filename)
     p.begin(&svgGen);
     render(&p, targetRect, sourceRect);//note: scene render, not item render!
     p.end();
-
-    setExportingSvg(false);
-    if (templateVisible && svgTemplate) {
-        svgTemplate->show();
-    }
-
-    refreshViews();
+    drawn = true;
 
     temporaryFile.close();
     postProcessXml(temporaryFile, filename, pageName);

@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled 3D view and drawings (docs/fission180/core-patches.md
-#38, #43, #47, #48, #49, #52 and #55 to #59), on the running program; on a program built before them only
-the results are checked.
+#38, #43, #47, #48, #49, #52, #55 to #60, #62, #63 and #65), on the running program; on a program built before
+them only the results are checked.
 
   A  a body with a round part, asked to show itself: a closed drawing, as large as its last step's
   B  triangles that are right stay: drawn again, the view uses the ones the shape has; a thread drawn
-     twice gets the same ones
+     twice gets the same ones; a copy is drawn with the triangles that were copied with it
   C  a hole more: the drawing is closed again, so new and old triangles meet
   D  Undo and Redo: the drawing of each shape
   E  another accuracy asked for: new triangles
   F  a hidden sketch: its areas are drawn when it is shown, as they are then
   G  the box around an object: measured when it is shown, and right then
-  H  a drawing sheet: a view of four times as many lines takes about four times as long
+  H  a drawing sheet: a view of four times as many lines takes about four times as long; a line added
+     to it is drawn alone, and the sheet looks as if all had been drawn again; the rectangle of a
+     line is measured once; a sheet saved as a file is not computed again for it
   I  a design saved and opened: a body and its last step are one shape again, drawn alike, with the
      names, places and sizes the file has; opening is no change
   J  files in which a body is not quite its last step: each keeps the shape it was saved with
@@ -28,19 +30,21 @@ import collections
 import ctypes
 import math
 import os
+import re
 
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
 from PySide import QtCore, QtGui, QtWidgets
 
-from fission180 import commands
+from fission180 import commands, drawing_print_ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.headless.core_patches_check import _least, built
 
 V = App.Vector
 LIMIT_56 = 0.8  # (a miss: part of the time Coin's own shapes take)
 LIMIT_57 = 2.0  # (a picture with 160,000 hidden parts, times one with none)
+EDGE, POINT = 65536 + 19, 65536 + 33  # (TechDrawGui::UserType: QGIEdge, QGIVertex)
 st = {}
 
 
@@ -154,29 +158,33 @@ def a_look():
     h.check("A the body has its last step's faces", same or not built("2026/12/29"))
 
 
+def meshed(shape, asked, more, angle):
+    """Makes the triangles of a shape anew, `more` times as coarse as asked for: how many."""
+    import MeshPart
+
+    shape.tessellate(10 * asked, True)  # (far too coarse: all are made anew)
+    return MeshPart.meshFromShape(
+        Shape=shape, LinearDeflection=asked * more, AngularDeflection=angle, Relative=False
+    ).CountFacets
+
+
 def b_kept():
     """Triangles a little coarser than the view would make them: right for OpenCASCADE (within a tenth), but
     another number than fresh ones."""
-    import MeshPart
-
     tip = App.ActiveDocument.Hole2
     vp = tip.ViewObject
     fine = vp.Deviation
     box = tip.Shape.copy(False).BoundBox
     asked = (box.XLength + box.YLength + box.ZLength) / 300.0 * fine
     angle = math.radians(vp.AngularDeflection)
-
-    def make(shape, more):
-        shape.tessellate(10 * asked, True)  # (far too coarse: all are made anew)
-        return MeshPart.meshFromShape(
-            Shape=shape, LinearDeflection=asked * more, AngularDeflection=angle, Relative=False
-        ).CountFacets
-
-    counts = {more: make(tip.Shape.copy(), more) for more in (1.0, 1.02, 1.04, 1.06, 1.08)}
+    counts = {
+        more: meshed(tip.Shape.copy(), asked, more, angle) for more in (1.0, 1.02, 1.04, 1.06, 1.08)
+    }
     other = [more for more, n in counts.items() if n != counts[1.0]]
     if not other:
         return h.check("B an accuracy with another number of triangles", False, counts)
-    make(tip.Shape, other[-1])
+    st["coarser"] = (asked, other[-1], angle)
+    meshed(tip.Shape, *st["coarser"])
     vp.Deviation = fine * 1.001
     now = drawn(tip)
     h.check(
@@ -187,6 +195,24 @@ def b_kept():
     h.check("B and the drawing is closed", now[2] == 0, now)
     tip.Shape.tessellate(10 * asked, True)  # (the view's own again for the steps that follow)
     vp.Deviation = fine
+
+
+def b_copy():
+    """A copy that is made with the triangles of a drawn shape (each linked copy of a part is one): the view
+    uses them, a number that fresh ones do not have."""
+    doc = App.ActiveDocument
+    shape = doc.Hole2.Shape.copy()
+    count = meshed(shape, *st["coarser"])
+    for geometry in (True, False):
+        copied = doc.addObject("Part::Feature", "Copied")
+        copied.ViewObject.Deviation = doc.Hole2.ViewObject.Deviation
+        copied.ViewObject.AngularDeflection = doc.Hole2.ViewObject.AngularDeflection
+        copied.Shape = shape.copy(geometry, True)
+        now = drawn(copied)
+        kept = now[1] == count or not built("2026/12/29 23:02")
+        h.check("B a copy brings its triangles", kept, (geometry, now, count))
+        h.check("B and its drawing is closed", now[2] == 0, now)
+        doc.removeObject(copied.Name)
 
 
 def b_twice():
@@ -339,19 +365,28 @@ def h_sheet():
     page.ViewObject.doubleClicked()
 
 
-def groups():
-    """The graphics items of the two views, the one with fewer lines first."""
+def sheet(page=None):
+    """What is drawn on the sheet, as Qt's scene, or None."""
     import shiboken6
     import TechDrawGui
 
-    page = App.ActiveDocument.Page
+    page = page or App.ActiveDocument.Page
     scene = TechDrawGui.getSceneForPage(page) if page.ViewObject.isVisible() else None
-    if scene is None:
-        return []
-    if not isinstance(scene, QtWidgets.QGraphicsScene):
-        scene = shiboken6.wrapInstance(shiboken6.getCppPointer(scene)[0], QtWidgets.QGraphicsScene)
-    items = sorted((len(i.childItems()), n) for n, i in enumerate(scene.items()))
-    return [count for count, _n in items if count > 100]
+    if scene is None or isinstance(scene, QtWidgets.QGraphicsScene):
+        return scene
+    return shiboken6.wrapInstance(shiboken6.getCppPointer(scene)[0], QtWidgets.QGraphicsScene)
+
+
+def views(page=None):
+    """The graphics items of the two views, the one with fewer lines first."""
+    scene = sheet(page)
+    found = [(len(i.childItems()), n, i) for n, i in enumerate(scene.items() if scene else [])]
+    return [item for count, _n, item in sorted(found, key=lambda f: f[:2]) if count > 100]
+
+
+def groups():
+    """How many graphics items each of the two views has."""
+    return [len(item.childItems()) for item in views()]
 
 
 h_sheet.done = lambda: len(groups()) == 2
@@ -369,6 +404,294 @@ def h_look():
         times[1] / times[0] < 2.0 * many / few or not built("2026/12/29"),
         said,
     )
+
+
+def h_line():
+    """A line, a circle and an arc more: what was there stays, and it looks as if all was drawn again."""
+    view, item = App.ActiveDocument.View1, views()[1]
+    mark = 0x46180
+
+    def look():
+        place = item.sceneBoundingRect()
+        picture = QtGui.QImage(900, 900, QtGui.QImage.Format_RGB32)
+        picture.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(picture)
+        item.scene().render(painter, QtCore.QRectF(0, 0, 900, 900), place)
+        painter.end()
+        levels = collections.Counter(round(child.zValue(), 3) for child in item.childItems())
+        return bytes(picture.constBits()), levels
+
+    before, tags = look()[0], []
+    red = (1.0, 0.0, 0.0, 1.0)
+    for what, make in (
+        ("line", lambda: view.makeCosmeticLine(V(-15, -20, 0), V(12, 18, 0), 1, 0.7, red)),
+        ("circle", lambda: view.makeCosmeticCircle(V(0, 0, 0), 9, 2, 0.5, red)),
+        ("arc", lambda: view.makeCosmeticCircleArc(V(3, 3, 0), 14, 20, 200, 1, 0.5, red)),
+    ):
+        children = item.childItems()
+        for child in children:
+            child.setData(mark, True)
+        tags.append(make())
+        left = sum(bool(child.data(mark)) for child in item.childItems())
+        said = "%d of %d are left" % (left, len(children))
+        h.check(
+            "H a %s more is drawn alone" % what,
+            left > 0.9 * len(children) or not built("2026/12/29 22:19"),
+            said,
+        )
+        now = look()
+        view.requestPaint()
+        h.check("H with the %s more: as if all was drawn again" % what, now == look())
+    h.check("H they are to be seen", now[0] != before)
+    for tag in tags:
+        view.removeCosmeticEdge(tag)  # (gone from the sheet with the next computing of the view)
+
+
+def h_rects():
+    """The rectangle Qt asks a line for is kept, and right again for another line or pick width."""
+    import shiboken6
+
+    settings = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    lines = [child for child in views()[0].childItems() if child.type() == EDGE]
+    h.check("H the lines of the view", len(lines) > 90, len(lines))
+
+    def right(what):
+        wrong = sum(one.boundingRect() != one.shape().controlPointRect() for one in lines)
+        h.check("H the rectangle of each line is right: " + what, not wrong, wrong)
+
+    right("as drawn")
+    fuzz = settings.GetFloat("EdgeFuzz", 10.0)
+    small = lines[0].boundingRect().width()
+    settings.SetFloat("EdgeFuzz", fuzz + 7)
+    right("another width to pick")
+    h.check("H it is wider then", lines[0].boundingRect().width() > small + 3)
+    settings.RemFloat("EdgeFuzz")
+    right("no width in the settings")
+    settings.SetFloat("EdgeFuzz", fuzz)
+    right("the old one")
+    h.check("H it is as wide as it was", abs(lines[0].boundingRect().width() - small) < 1e-6)
+    one = shiboken6.wrapInstance(shiboken6.getCppPointer(lines[0])[0], QtWidgets.QGraphicsPathItem)
+    was = one.path()
+    long = QtGui.QPainterPath()
+    for k in range(500):
+        long.cubicTo(k, k + 9, k + 5, k - 9, k + 9, k)
+    one.setPath(long)
+    right("another line")
+    kept = _least(lambda: [one.boundingRect() for _ in range(20)])
+    drawn_ = _least(lambda: [one.shape() for _ in range(20)])
+    said = "%.4f of the time to draw its outline" % (kept / drawn_)
+    print("[Fission 180] core_patches_view: H a rectangle takes " + said, flush=True)
+    fast = kept < drawn_ / 5 or not built("2026/12/29 23:04")
+    h.check("H the rectangle of a line is kept", fast, said)
+    one.setPath(was)
+    right("the line it was")
+
+
+class Computed:
+    """Counts the drawing views that are computed while it is there."""
+
+    def __enter__(self):
+        self.heard = 0
+        App.addDocumentObserver(self)
+        return self
+
+    def __exit__(self, *_error):
+        App.removeDocumentObserver(self)
+
+    def slotRecomputedObject(self, obj):
+        self.heard += obj.isDerivedFrom("TechDraw::DrawViewPart")
+
+
+FRAMES = "User parameter:BaseApp/Preferences/Mod/TechDraw/View"
+
+
+def pages():
+    return [App.ActiveDocument.Page, App.ActiveDocument.Second]
+
+
+def h_pages():
+    """A second page, with a view of its own."""
+    doc = App.ActiveDocument
+    page = doc.addObject("TechDraw::DrawPage", "Second")
+    page.Template = doc.addObject("TechDraw::DrawSVGTemplate", "Template2")
+    page.Template.Template = doc.Template.Template
+    view = doc.addObject("TechDraw::DrawViewPart", "View2")
+    page.addView(view)
+    view.Source, view.Direction, view.X = [doc.Plate0], V(-1, -2, 1), 100
+    doc.recompute()
+    page.ViewObject.doubleClicked()
+
+
+h_pages.done = lambda: len(views(pages()[1])) == 1
+h_pages.done_what = "the lines of the view on the second sheet"
+
+
+def show_frames(mode):
+    """1: the frames and points of the views are shown on the sheets, 2: they are not."""
+    st.setdefault("frames", App.ParamGet(FRAMES).GetInt("ViewFrameMode", 0))
+    App.ParamGet(FRAMES).SetInt("ViewFrameMode", mode)
+    for view in App.ActiveDocument.findObjects("TechDraw::DrawViewPart"):
+        view.requestPaint()
+
+
+def shown():
+    """What is on both sheets: each item, whether it is to be seen, and where."""
+    result = []
+    for page in pages():
+        for item in sheet(page).items():
+            result.append((item.type(), item.isVisible(), item.sceneBoundingRect().getRect()))
+    return sorted(result)
+
+
+def same_after(what, before, watcher):
+    """Nothing was computed for a file, and the sheets on the screen look as they did."""
+    none = not watcher.heard or not built("2026/12/29 23:47")
+    h.check("H no view is computed again: " + what, none, watcher.heard)
+    if not watcher.heard:  # (what is computed comes with its thread, later)
+        h.check("H the sheets look as before: " + what, shown() == before)
+
+
+def h_print():
+    """Both sheets as files, one after the other, with frames and points on the screen and without:
+    these are not in the file."""
+    import TechDrawGui
+
+    changing = rb'\(D:[^)]*\)|(xmp:\w+Date)="[^"]*"|uuid:[-0-9a-f]+|/ID \[[^\]]*\]'
+    path, files = os.path.join(h.OUT_DIR, "sheet.pdf"), {}
+    for mode, what in ((1, "with frames"), (2, "without frames")):
+        show_frames(mode)
+        before = shown()
+        seen = any(visible for kind, visible, _box in before if kind == POINT)
+        h.check("H points are shown " + what, seen == (mode == 1))
+        with Computed() as watcher:
+            for page in pages():
+                TechDrawGui.exportPageAsPdf(page, path)
+                with open(path, "rb") as file:
+                    files[mode, page.Name] = re.sub(changing, b"", file.read())
+        same_after("PDF files, " + what, before, watcher)
+        with Computed() as watcher:
+            TechDrawGui.exportPageAsSvg(pages()[0], path + ".svg")
+        same_after("an SVG file, " + what, before, watcher)
+    for page in pages():
+        one, other = files[1, page.Name], files[2, page.Name]
+        h.check("H a file of the sheet", one[:5] == b"%PDF-" and len(one) > 5000, len(one))
+        h.check("H no frame or point is in it", one == other, (len(one), len(other)))
+
+
+def h_print_fails():
+    """A file that cannot be written, a sheet without a size: the frames are there after it."""
+    import TechDrawGui
+
+    show_frames(1)
+    page, before = pages()[0], shown()
+    with Computed() as watcher:
+        try:
+            TechDrawGui.exportPageAsPdf(page, os.path.join(h.OUT_DIR, "no folder", "sheet.pdf"))
+        except Exception as error:
+            print("[Fission 180] core_patches_view: H no file:", error, flush=True)
+    same_after("a file that cannot be written", before, watcher)
+    template, page.Template = page.Template, None
+    try:
+        TechDrawGui.exportPageAsSvg(page, os.path.join(h.OUT_DIR, "sheet.svg"))
+        h.check("H a sheet without a template has no size", False)
+    except Exception as error:
+        print("[Fission 180] core_patches_view: H no template:", error, flush=True)
+    page.Template = template
+    for view in (App.ActiveDocument.View0, App.ActiveDocument.View1):
+        view.requestPaint()
+    back = any(item.type() == POINT and item.isVisible() for item in sheet(page).items())
+    h.check("H the frames are back after a file that failed", back or not built("2026/12/29 23:47"))
+
+
+def on_screen(page):
+    """The sheet in front: commands work on that one."""
+    page.ViewObject.show()
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    window = area.activeSubWindow()
+    name = window.widget().metaObject().className() if window else ""
+    h.check("H the sheet is on the screen", name == "TechDrawGui::MDIViewPage", name)
+
+
+def preview():
+    """What the preview of a print shows, closed again."""
+    support = drawing_print_ui._support()
+    pictures = []
+
+    def seen(do=lambda sheet: sheet.pageCount() == 1):
+        # (the dialog is kept in a name: without it Python lets go of what is in it)
+        dialog = QtWidgets.QApplication.activeModalWidget()
+        return bool(dialog) and do(dialog.findChild(support.QPrintPreviewWidget))
+
+    def take():
+        seen(lambda sheet: pictures.append(sheet.grab().toImage()))
+        QtWidgets.QApplication.activeModalWidget().reject()
+
+    h.when(seen, take, "the preview of the print")
+    Gui.runCommand("Std_PrintPreview")
+    return pictures
+
+
+def h_preview():
+    """The preview of a print has no frames, and the sheet has them again after it."""
+    pictures = []
+    on_screen(pages()[0])
+    for mode, what in ((1, "with frames"), (2, "without frames")):
+        show_frames(mode)
+        before = shown()
+        with Computed() as watcher:
+            pictures += preview()
+        same_after("the preview of a print, " + what, before, watcher)
+    h.check(
+        "H no frame or point is in the preview", len(pictures) == 2 and pictures[0] == pictures[1]
+    )
+
+
+h_preview.native_dialogs = True
+
+
+def h_print_all():
+    """All sheets in one file, by the command that prints them all."""
+    support = drawing_print_ui._support()
+    path = os.path.join(h.OUT_DIR, "all.pdf")
+
+    def dialog():
+        found = QtWidgets.QApplication.activeModalWidget()
+        return found if isinstance(found, support.QPrintDialog) else None
+
+    def write():
+        found = dialog()
+        found.findChild(QtWidgets.QLineEdit, "filename").setText(path)
+        found.accept()
+
+    show_frames(1)
+    before = shown()
+    with Computed() as watcher:
+        h.when(dialog, write, "the print dialog")
+        Gui.runCommand("TechDraw_PrintAll")
+    with open(path, "rb") as file:
+        found = re.findall(rb"/Type\s*/Page\b", file.read())
+    h.check("H both sheets are in the file", len(found) == 2, len(found))
+    same_after("all sheets in a file", before, watcher)
+
+
+h_print_all.native_dialogs = True
+
+
+def h_no_template():
+    """Frames switched by hand on a sheet without a template: the program ended there."""
+    page = pages()[0]
+    on_screen(page)
+    show_frames(3)
+    if built("2026/12/29 23:47"):
+        template, page.Template = page.Template, None
+        points = []
+        for _press in range(2):
+            Gui.runCommand("TechDraw_ToggleFrame")
+            items = sheet(page).items()
+            points.append(any(item.type() == POINT and item.isVisible() for item in items))
+        h.check("H frames without a template: on and off", points[0] != points[1], points)
+        page.Template = template
+    show_frames(st["frames"])
 
 
 def i_save():
@@ -1081,7 +1404,7 @@ def windows():
 def p_labels():
     from pivy import coin
 
-    if not built("2026/12/29 20:55"):
+    if not built("2026/12/29 21:00"):
         return
     App.newDocument("Labels")
     view = Gui.ActiveDocument.ActiveView
@@ -1162,6 +1485,7 @@ h.run(
         a_body,
         a_look,
         b_kept,
+        b_copy,
         b_twice,
         c_hole,
         c_look,
@@ -1173,6 +1497,14 @@ h.run(
         g_box,
         h_sheet,
         h_look,
+        h_line,
+        h_rects,
+        h_pages,
+        h_print,
+        h_print_fails,
+        h_preview,
+        h_print_all,
+        h_no_template,
         i_save,
         i_opened,
         j_save,

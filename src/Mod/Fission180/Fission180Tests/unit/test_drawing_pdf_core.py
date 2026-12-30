@@ -135,6 +135,25 @@ class ObjectTests(unittest.TestCase):
         self.assertTrue(raw.startswith(b"\xfe\xff"))
         self.assertEqual(po.decode_text_string(raw), "Staffa Ø20")
 
+    def test_plain_operations_are_read_as_all_others(self):
+        content = (
+            b"q\n1 0 0 -1 .5 -.25 cm 12.5 40 m\r\n+3. 7 l S % 1 2 l\n[3 2] 0 d 0 0 5 5 re W* n true 1 x 5 0 R y f*\n"
+            b"BI /W 1 ID \x01 EI Q 1 2 (a) \" T*/F1 12 Tf h"
+        )
+
+        def said(op):
+            return op.op, [(type(a).__name__, a) for a in op.args], op.start, op.stop
+
+        slowly, pos = [], 0
+        while True:
+            op = po._operation(content, pos)
+            if op is None:
+                break
+            slowly.append(said(op))
+            pos = op.stop
+        self.assertEqual([said(op) for op in po.operations(content)], slowly)
+        self.assertEqual(slowly[1][:2], (b"cm", [("int", 1), ("int", 0), ("int", 0), ("int", -1), ("float", 0.5), ("float", -0.25)]))
+
     def test_operations_keep_their_bytes(self):
         content = (
             b"q 1 0 0 1 5 5 cm\nBT /F1 12 Tf [(A) -120 (B)] TJ ET\nBI /W 1 /H 1 ID \x00\x01 EI\nQ"
@@ -520,6 +539,16 @@ class EnhanceTests(unittest.TestCase):
         ]
         merged = drawing_pdf.merge([first, second])
         return core.enhance(merged, sheets, META, pf.StandardFont())
+
+    def test_each_page_is_read_once(self):
+        """(A big drawing has some 100,000 operations: reading them twice held the window for seconds.)"""
+        seen, read = [], po.operations
+        po.operations = lambda content: seen.append(len(content)) or read(content)
+        try:
+            self.two_sheets()
+        finally:
+            po.operations = read
+        self.assertEqual(len(seen), 2)
 
     def test_layers_text_links_metadata(self):
         out, report = self.two_sheets()

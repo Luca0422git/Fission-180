@@ -1080,15 +1080,17 @@ def stale_dependents(doc, names):
     drawing still showed the edited part after Ctrl+Z, and its dimensions the edited values)."""
     import FreeCAD as App
 
+    from . import change_log
+
     wanted = {(doc.Name, name) for name in names}
     out = []
     if not wanted:
         return out
     for other in App.listDocuments().values():
-        for obj in other.Objects:
+        for obj in change_log.listed(
+            other, "outside", lambda other=other: [o for o in other.Objects if _computes_outside_properties(o)]
+        ):
             try:
-                if not _computes_outside_properties(obj):
-                    continue
                 if any((dep.Document.Name, dep.Name) in wanted for dep in obj.OutListRecursive):
                     out.append(obj)
             except Exception:

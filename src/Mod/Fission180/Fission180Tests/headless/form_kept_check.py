@@ -128,6 +128,27 @@ def boxes(shape):
         check("the exact box, " + side, abs(a - b) < 1e-6, a, b)
 
 
+def ellipses_and_extrusions():
+    """A rod cut at a slant and an extruded spline, turned: their exact boxes ask the kernel about few edges only."""
+    from fission180.ai import geometry_facts
+
+    away = Part.makeBox(80, 80, 40, App.Vector(-40, -40, 0))
+    away.Placement = App.Placement(App.Vector(0, 0, 25), App.Rotation(App.Vector(1, 0.3, 0), 35))
+    spline = Part.BSplineCurve()
+    spline.interpolate([App.Vector(*p) for p in ((8, 0, 0), (3, 7, 0), (-6, 5, 0), (-9, -4, 0), (4, -8, 0))], PeriodicFlag=True)
+    solids = [Part.makeCylinder(6, 40), Part.Face(Part.Wire(spline.toShape())).extrude(App.Vector(0, 0, 40))]
+    kinds = {type(f.Surface).__name__ for f in solids[1].Faces}
+    check("an extruded face", "SurfaceOfExtrusion" in kinds, kinds)
+    for number, solid in enumerate(solids):
+        solid = solid.cut(away)
+        for angle in (0, 20, 111):
+            solid.Placement = App.Placement(App.Vector(3, 4, 5), App.Rotation(App.Vector(1, 2, 0.5), angle))
+            before = geometry_facts.WORK["measured"]
+            boxes(solid)
+            asked = geometry_facts.WORK["measured"] - before
+            check("the kernel measures no ellipse and no extruded face", asked <= 2 * number, asked)
+
+
 def told_apart(name):
     """A step that changes nothing is still told from one that does, and a Shell with every face taken away gives no
     whole part back (its exact volume was four billionths off the part's, and that passed for a wall)."""
@@ -162,4 +183,5 @@ def main(names=("mouse", "grip")):
         prints(shape)
         nearest(shape)
         boxes(shape)
+    ellipses_and_extrusions()
     print("kept done %d" % COUNT[0], flush=True)

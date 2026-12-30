@@ -1041,7 +1041,7 @@ def _trim_exact(sketch, geo, g, found):
         c0 = t0 > first + 1e-9
         c1 = t1 < last - 1e-9
         if not c0 and not c1:
-            sketch.delGeometries([geo])
+            sketch.delGeometries([geo], True)  # (no solve of FreeCAD's: _trim_piece solves)
             return
         if c0 and c1:
             sketch_split.split(sketch, geo, p1)  # geo = [first, p1], the new last curve = [p1, last]

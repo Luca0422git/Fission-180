@@ -16,11 +16,13 @@ analysis' own view provider. refresh(doc) puts both in order again after anythin
 FreeCAD's view providers are looked up fresh every time, never kept.
 """
 
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import appearance, bodypick, commands, construct, handles3d, hole_common, log, pickpanel
-from . import body_visibility, mesh, preview, section, section_mesh, warn
+from . import appearance, bodies, bodypick, commands, construct, handles3d, hole_common, log, pickpanel
+from . import body_visibility, mesh, preview, section, section_mesh, turns, warn
 from . import ui_icon_path
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -274,12 +276,7 @@ def _placed(obj):
     """The solid of a body where it stands in the design: a component that was moved carries
     its bodies, whose own Shape does not say so (the cut faces were drawn where the part was
     modelled). The same shape each time while neither changes (_Cap.holds)."""
-    shape = obj.Shape
-    parent = obj.getParentGeoFeatureGroup()
-    place = parent.getGlobalPlacement() if parent is not None else None
-    if place is None or place.isIdentity() or shape.isNull():
-        return shape
-    return shape.transformed(place.toMatrix())
+    return bodies.placed_shape(obj)
 
 
 def cut_shapes(doc):
@@ -297,6 +294,45 @@ def cut_shapes(doc):
         except Exception:
             continue
     return found
+
+
+FIRST_S = 0.12  # the bodies are cut so long at once when a cut moved (this thread's seconds; most designs are done then)
+PIECE_S = 0.04  # ... and so long, one body at least, in each turn after that
+
+
+def _cut_on(doc_name, name):
+    """The next bodies of a section that is still being cut, in a turn of their own (turns.soon)."""
+    doc = App.getDocument(doc_name)
+    obj = doc.getObject(name)
+    proxy = getattr(getattr(obj, "ViewObject", None), "Proxy", None)
+    if not isinstance(proxy, ViewProviderSection):
+        return
+    if not proxy.cut_on(PIECE_S):
+        _cut_soon(obj)
+        return
+    from . import display_ui
+
+    display_ui.schedule(doc)  # (the reflection shows the cut faces too)
+
+
+def _cut_soon(obj):
+    names = (obj.Document.Name, obj.Name)
+    # (shows: a save does not wait for it)
+    turns.soon(lambda: _cut_on(*names), key=("cut faces",) + names, shows=True, doc=names[0])
+
+
+def complete():
+    """The sections show the design as it is, with all their cut faces: before a picture is taken."""
+    try:
+        if _PENDING["docs"]:
+            _run()
+        for doc in list(App.listDocuments().values()):
+            for analysis in section.sections(doc):
+                proxy = getattr(analysis.ViewObject, "Proxy", None) if analysis.ViewObject else None
+                if isinstance(proxy, ViewProviderSection):
+                    proxy.cut_on()
+    except Exception as exc:
+        warn("section display: %s" % exc)
 
 
 class _Cap:
@@ -386,14 +422,13 @@ class ViewProviderSection:
 
     def redraw(self, obj, shown):
         """Fill the cut faces of every shown body (clipped by the other shown sections)."""
-        from pivy import coin
-
         content = getattr(self, "content", None)
+        self._left = None
         if content is None:
             return
         content.removeAllChildren()
         if obj not in shown:
-            self._caps = {}  # (nothing drawn: the bodies' cuts are not kept)
+            self._caps, self._took = {}, {}  # (nothing drawn: the bodies' cuts are not kept)
             return
         place = obj.CutPlacement
         n = section.normal_of(place)
@@ -410,29 +445,70 @@ class ViewProviderSection:
         # their hatch are kept while the body's solid and the cut stay the very same: a change
         # elsewhere in the design (another body, a colour, a sketch) no longer redoes the cut
         # of every body. Bodies no longer cut are let go.
+        # The bodies to be cut again follow a few at a time while the window lives (all of them at
+        # each place the cut is dragged to stood still for a second or two on a big design); those
+        # that took least the last time go first, so that most are there soon.
         kept = getattr(self, "_caps", None) or {}
         where = (tuple(place.Base), tuple(place.Rotation.Q))
-        self._caps = caps = {}
+        self._caps = {}
+        self._took = getattr(self, "_took", None) or {}  # {body: seconds its last cut took}
+        self._how = {
+            "place": App.Placement(place),
+            "where": where,
+            "lift": lift,
+            "color": tuple(obj.CustomColor)[:3] if obj.SectionColor == "Custom" else None,
+            "spacing": max(0.5, size / 45.0) if obj.ShowHatch else None,
+        }
+        left = []
         for target, shape in cuts:
             cap = kept.get(target.Name)
-            if cap is None or not cap.holds(shape, where):
-                cap = _Cap(shape, where, section.cap_faces(shape, place))
-            caps[target.Name] = cap
-            faces = cap.faces
-            if not faces:
-                continue
-            if obj.SectionColor == "Custom":
-                color = tuple(obj.CustomColor)[:3]
+            if cap is not None and cap.holds(shape, where):
+                self._caps[target.Name] = cap
+                self._draw_cap(target, cap)
             else:
-                color = _body_color(target)
-            for i, face in enumerate(faces):
-                self._face(coin, content, face, color, lift, cap.meshes, i)
-            if obj.ShowHatch:
-                spacing = max(0.5, size / 45.0)
-                if spacing not in cap.hatch:  # (the last spacing only)
-                    cap.hatch = {spacing: section.hatch_lines(faces, place, spacing)}
-                for a, b in cap.hatch[spacing]:
-                    self._line(coin, content, a + lift * 2, b + lift * 2)
+                left.append((target.Name, target, shape))
+        self._took = {t.Name: self._took[t.Name] for t, _s in cuts if t.Name in self._took}
+        self._left = sorted(left, key=lambda one: self._took.get(one[0], 0.0))
+        if not self.cut_on(FIRST_S):
+            _cut_soon(obj)
+
+    def cut_on(self, seconds=None):
+        """Cuts the bodies that still wait for it and draws their cut faces, for about so long (None: all of them).
+        True when none waits any more."""
+        left = getattr(self, "_left", None)
+        until = None if seconds is None else time.thread_time() + seconds
+        while left:
+            name, target, shape = left.pop(0)
+            began = time.thread_time()
+            try:
+                cap = _Cap(shape, self._how["where"], section.cap_faces(shape, self._how["place"]))
+                self._caps[name] = cap
+                self._draw_cap(target, cap)
+            except Exception as exc:  # (a body deleted meanwhile: the cut display is put in order again anyway)
+                warn("section display: %s" % exc)
+            now = time.thread_time()
+            self._took[name] = now - began
+            if until is not None and now >= until:
+                break
+        if left:
+            return False
+        self._left = None
+        return True
+
+    def _draw_cap(self, target, cap):
+        from pivy import coin
+
+        if not cap.faces:
+            return
+        how = self._how
+        color, lift, spacing = how["color"] or _body_color(target), how["lift"], how["spacing"]
+        for i, face in enumerate(cap.faces):
+            self._face(coin, self.content, face, color, lift, cap.meshes, i)
+        if spacing is not None:
+            if spacing not in cap.hatch:  # (the last spacing only)
+                cap.hatch = {spacing: section.hatch_lines(cap.faces, how["place"], spacing)}
+            for a, b in cap.hatch[spacing]:
+                self._line(coin, self.content, a + lift * 2, b + lift * 2)
 
     def _face(self, coin, parent, face, color, lift, meshes=None, i=0):
         mesh = meshes.get(i) if meshes is not None else None
@@ -486,6 +562,7 @@ class ViewProviderSection:
         parent.addChild(sep)
 
     def onDelete(self, vobj, subelements):
+        self._left = None
         try:
             schedule(vobj.Object.Document)
         except Exception:

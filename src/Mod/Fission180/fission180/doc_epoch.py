@@ -27,18 +27,21 @@ import contextlib
 import time
 import weakref
 
-from . import change_log
+from . import change_log, turns
 
 SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
 COST_PAUSE = 100.0  # ... or so many times what the last read cost, if that is longer (1 %)
 LOOK_PAUSE = 1000.0  # ... for a poll that looks at a few things all the time (change_log.Kept.look)
 LONGEST = 60.0  # ... but never longer than this
+CALM = 0.35  # seconds without a recompute after which a dialog's preview stands still
+PREVIEWS = 2.0  # ... but the longest a panel waits for that
 
 _count = [0]
 _eyes = [0]  # how many of them were only something shown or hidden
 _moved = [None]  # when a component last moved (monotonic)
 _movers = weakref.WeakSet()  # what moves components now, frame by frame (in_motion)
 _undos = [0]  # how many of them were an Undo or a Redo
+_computed = [None]  # when a document was last recomputed (monotonic)
 _observers = {"app": None, "gui": None}
 
 
@@ -115,9 +118,20 @@ def _new_or_closed(doc=None, *_args):
     change_log.closed(doc)
 
 
+def _closed(doc=None, *_args):
+    _new_or_closed(doc)
+    turns.closed(getattr(doc, "Name", None))
+
+
 def _undone(*_args):
     _count[0] += 1
     _undos[0] += 1
+
+
+def _recomputed(doc=None, *_args):
+    _count[0] += 1
+    _computed[0] = time.monotonic()
+    change_log.recomputed_design(doc)
 
 
 def _opened(doc=None, *_args):
@@ -149,6 +163,21 @@ class Gate:
         self.key = None
         self.at = None
         self.cost = 0.0
+        self.since = None  # when it first waited for a preview (calm)
+
+    def calm(self, running=None):
+        """False while a dialog computes its preview again and again (`running`; a value typed, an arrow dragged): the
+        poll reads the design once, when it stands still, or after PREVIEWS seconds. What it shows is the same."""
+        if not (previewing() if running is None else running):
+            self.since = None
+            return True
+        now = self.clock()
+        if self.since is None:
+            self.since = now
+        if now - self.since < PREVIEWS:
+            return False
+        self.since = None
+        return True
 
     def ready(self, key):
         if self.at is None or key != self.key:
@@ -229,8 +258,9 @@ def _watcher(slots):
         for name in ("slotAppendDynamicProperty", "slotRemoveDynamicProperty"):
             calls[name] = staticmethod(_property)
         calls["slotChangedDocument"] = staticmethod(_document)
-        for name in ("slotCreatedDocument", "slotDeletedDocument"):
-            calls[name] = staticmethod(_new_or_closed)
+        calls["slotRecomputedDocument"] = staticmethod(_recomputed)
+        calls["slotCreatedDocument"] = staticmethod(_new_or_closed)
+        calls["slotDeletedDocument"] = staticmethod(_closed)
     for name in ("slotUndoDocument", "slotRedoDocument"):
         if name in calls:
             calls[name] = staticmethod(_undone)
@@ -312,6 +342,16 @@ def moving():
     2500 objects they read it again and again under a drag, half a second each time (2026-12-28).
     They look once it stands."""
     return playing() or (_moved[0] is not None and time.monotonic() - _moved[0] < STILL_AFTER)
+
+
+def previewing():
+    """True while a dialog is open and the design was recomputed a moment ago."""
+    try:
+        import FreeCADGui as Gui
+
+        return _computed[0] is not None and time.monotonic() - _computed[0] < CALM and bool(Gui.Control.activeDialog())
+    except Exception:
+        return False
 
 
 def opening():

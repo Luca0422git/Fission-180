@@ -46,7 +46,7 @@ import json
 
 import FreeCAD as App
 
-from . import drawing, log, warn
+from . import drawing, drawing_added, log, warn
 
 MODULE = "fission180.animation"
 MODEL = "Model"  # the Representation that is no storyboard: the design as it is
@@ -235,11 +235,7 @@ def sync_trails(view):
     from the view's next recompute on): the old ones go, each piece is drawn where the view
     sees it. Returns True when every piece could be drawn (a view TechDraw has not made
     ready yet takes no cosmetic line: refresh tries again)."""
-    for tag in list(drawing._get(view, "Fission180TrailTags", []) or []):
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    drawing_added.erase(view, drawing._get(view, "Fission180TrailTags", []))
     pieces = trail_pieces(view)
     tags = []
     for (u1, v1), (u2, v2) in pieces:

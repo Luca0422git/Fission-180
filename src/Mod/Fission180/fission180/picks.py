@@ -51,7 +51,7 @@ import re
 
 import FreeCAD as App
 
-from . import curves, failed_steps, lineage, log, params_recompute, pattern_copies, projected_curves
+from . import change_log, curves, failed_steps, lineage, log, params_recompute, pattern_copies, projected_curves
 from . import revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
@@ -1085,11 +1085,12 @@ def waiting(doc):
     """A step goes on without a face or edge it lost: after an Undo / Redo that is looked for again
     even when nothing is left to compute (put_back)."""
     try:
-        return any(
-            sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
-        )
+        return bool(_WAITS.of(doc))
     except Exception:
         return False
+
+
+_WAITS = change_log.Chosen(lambda obj: sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, ""), shapes=False)
 
 
 def go_on_without(doc):
@@ -1400,6 +1401,7 @@ class Keeper:
         self._renamed = set()  # (document, object, property) of picks renamed in this recompute
         self._were_lost = {}  # (document, object) -> {(object, property)} of lost picks on it
         self._undone = set()  # documents whose last change was an Undo or a Redo
+        self._whole = set()  # (document, body) whose _never_noted were gone through in this recompute
         self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
 
     def _hush(self, obj):
@@ -1469,6 +1471,7 @@ class Keeper:
             key = (obj.Document.Name, obj.Name)
             if key in self._before or _busy(obj.Document) or curves.is_sketch(obj):
                 return
+            self._never_noted(obj)
             self._before[key] = _numbering(obj.Shape)
             self._were_lost[key] = {
                 (user.Name, prop)
@@ -1487,6 +1490,22 @@ class Keeper:
                         _noted_late(user)
         except Exception:
             pass
+
+    def _never_noted(self, step):
+        """What stands on the finished part from outside and was never noted (a milling contour of a design made
+        before operations noted their edges) is, while no step of the part is computed yet: when the part itself
+        gets its new shape its last step has it already, and what is on a pattern's copy cannot be told."""
+        body = step.getParentGeoFeatureGroup()
+        if body is None or body.TypeId != "PartDesign::Body" or operating(step.Document):
+            return
+        key = (step.Document.Name, body.Name)
+        if key in self._whole:
+            return
+        self._whole.add(key)
+        for user in {user.Name: user for user in body.InList}.values():
+            if _stands_outside(user) and (PICKS not in user.PropertiesList or _of_before(user)):
+                _remember_picks(user)
+                _noted_late(user)
 
     def slotChangedObject(self, obj, prop):
         if prop == "Shape":
@@ -1636,6 +1655,7 @@ class Keeper:
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._patterned.discard(doc.Name)
+            self._whole = {key for key in self._whole if key[0] != doc.Name}
             for kept in (self._before, self._were_lost):
                 for key in [key for key in kept if key[0] == doc.Name]:
                     del kept[key]
