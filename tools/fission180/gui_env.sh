@@ -27,10 +27,13 @@ if [ "${1:-}" = "--install" ]; then
     # unit tests of the Electronics workspace
     # (three tries, a minute apart: runs #72-#74 of the tests lost every Linux job to one
     # passing "Temporary failure resolving azure.archive.ubuntu.com" on GitHub's runners)
+    # (each with a time limit: on 2026-12-30 one of a build's 11 runners stood still in here for 89 minutes,
+    # without a word, until the job's own limit ended it. They take under half a minute)
     set +e
     for _try in 1 2 3; do
-        sudo apt-get -o Acquire::Retries=3 update -qq
-        if sudo apt-get -o Acquire::Retries=3 install -y -qq \
+        sudo timeout -k 10 180 apt-get -o Acquire::Retries=3 update -qq
+        [ "${_try}" -gt 1 ] && sudo timeout -k 10 120 dpkg --configure -a  # (one that was cut off)
+        if sudo timeout -k 10 420 apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60 install -y -qq \
             xvfb xauth libgl1-mesa-dri fonts-dejavu-core python3-numpy python3-pytest; then
             exit 0
         fi
