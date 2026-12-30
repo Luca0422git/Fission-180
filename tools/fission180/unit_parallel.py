@@ -34,7 +34,7 @@ import time
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MODULE = os.path.join(ROOT, "src", "Mod", "Fission180")
 UNIT = os.path.join(MODULE, "Fission180Tests", "unit")
-LIMIT = 3600  # seconds one file may take (for one that hangs: cooling took 25 minutes on a slow machine of GitHub)
+LIMIT = 7200  # seconds one file may take (for one that hangs: cooling took 41 minutes on Luca's server, 2026-12-30)
 _ALONE = re.compile(r"^ALONE = True\b", re.M)
 _PYTEST = re.compile(r"^(?:import pytest|from pytest import|(?:async )?def test_)", re.M)  # (unittest passes such functions over)
 _RAN = re.compile(r"^Ran (\d+) tests? in", re.M)
