@@ -26,7 +26,7 @@ from . import bodies, commands, drag_guard, extrude_bodies, hole, hole_bodies, l
 from . import design_units
 from . import ui_icon_path, warn
 from . import hole_common as common
-from . import hole_tables, proposed_operation, turns
+from . import hole_tables, piecewise, proposed_operation, turns
 from . import thread_tables as tables
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, BoxCarrier, DistanceField, Panel, ValueBoxes, on_top_root
@@ -931,7 +931,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
 
     def _others_later(self):
         if self._others_wait and not self._closed:
-            self._pieces = self.bodies_row.pieces()
+            self._pieces = piecewise.in_turns(self.bodies_row.pieces(), proposed_operation.AT_ONCE)
             self._piece_soon()
 
     def _piece_soon(self):
@@ -1997,16 +1997,24 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             self.message.setText("⚠ " + TO_WAITING)
             return False
         self._timer.stop()
+        begun = self._pieces if self._others_wait else None
         if self.dirty or getattr(self, "threads_later", False):
-            self.dirty = False
+            self.dirty, begun = False, None
             self._apply(final=True)  # the threads the preview left out are cut now
         if self.error:
             self.message.setText("⚠ " + self.error)
             return False
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
+            told = False
+            if begun is not None:  # (what was begun is brought to its end: a body half cut is not cut again by its step)
+                try:
+                    piecewise.finish(begun)
+                    told = True
+                except Exception as exc:
+                    warn("hole through other bodies: %s" % exc)
             preview.recompute(self.doc)
-            self._other_bodies()
+            self._other_bodies(told)
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         text = self.problem()

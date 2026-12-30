@@ -939,13 +939,15 @@ def result_parameters(master):
 
 
 def orphan_solids(doc):
-    """Hidden solids of derived bodies that are gone (deleted with their body)."""
+    """Hidden solids of derived bodies that are gone (deleted with their body). One that something still stands on
+    stays (the steps Paste New took along for a component that refers to a derived body)."""
     used = set()
     for body in bodies.list_bodies(doc):
         base = getattr(body, "BaseFeature", None)
         if base is not None:
             used.add(base.Name)
-    return [o for o in doc.Objects if bodies.kind(o) == SOLID_TYPE and o.Name not in used]
+    solids = [o for o in doc.Objects if bodies.kind(o) == SOLID_TYPE and o.Name not in used]
+    return [o for o in solids if not bodies.stood_on(o)]
 
 
 def _solid_holder(body):

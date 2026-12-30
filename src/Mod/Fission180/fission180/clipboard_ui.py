@@ -230,6 +230,8 @@ def paste(into=None, new=False):
             commands.tell(" ".join(words))
         for said in [] if new else filter(None, map(instances.without_words, made)):
             commands.tell(said)
+        for part, copy in zip(parts, made) if new else ():
+            other_than_first(part, copy)
         step = "Paste New" if new else "Paste"
         QtCore.QTimer.singleShot(0, lambda: _move_after(doc.Name, [p.Name for p in made], step))
     elif others:
@@ -241,6 +243,21 @@ def paste(into=None, new=False):
             return made
         QtCore.QTimer.singleShot(0, lambda: _copy_bodies(doc.Name, [b.Name for b in bodies]))
     return made
+
+
+def other_than_first(part, copy):
+    """Says so when a Paste New did not come out as what was copied (it came without a word before)."""
+    try:
+        labels = instances.not_alike(part, copy)
+    except Exception as exc:
+        warn("paste: is %s like its original: %s" % (copy.Label, exc))
+        return
+    if labels:
+        names = ", ".join(labels[:5]) + (" and %d more" % (len(labels) - 5) if len(labels) > 5 else "")
+        commands.tell(
+            "%s is not the same as %s: look at %s before you go on. Undo takes the copy away again."
+            % (copy.Label, part.Label, names)
+        )
 
 
 def _paste_cut(doc, found, into):

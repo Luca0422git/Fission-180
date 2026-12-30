@@ -53,6 +53,7 @@ from .extrude import (
     start_offset_of,
 )
 from . import change_log
+from .piecewise import in_pieces
 
 WARNING = "Fission180Warning"  # timeline_ops.WARNING: the timeline shows it in yellow
 USED_UP = bodies.USED_UP  # a cut that takes all of a body: the body is used up (hidden)
@@ -2106,7 +2107,8 @@ class ExtrudeFollower:
             obj.Shape = bodies.baked(base.Shape)
             _set_note(obj, "")
             return
-        shape, reaches = _worked_out(base, lead, obj.Operation, bool(obj.Refine))
+        since = bodies.moved_since(obj, body, lead)  # (a pasted copy: the extrude goes through it where it did)
+        shape, reaches = _worked_out(base, lead, obj.Operation, bool(obj.Refine), since=since)
         if shape is None:
             if obj.Operation == "Intersect":
                 raise ExtrudeError(
@@ -2137,22 +2139,28 @@ class ExtrudeFollower:
 _AHEAD = []  # [(what it was made of, the base's shape (its key is its own while it lives), what came out)]
 
 
-def _worked_out(base, lead, operation, refine, ahead=False):
+@in_pieces
+def _worked_out(base, lead, operation, refine, ahead=False, since=None):
     """(what the lead leaves of `base`, a step of another body, in design coordinates, or None: nothing; does a cut
-    reach it at all). A dialog may have worked it out already, of the same shapes (work_ahead)."""
+    reach it at all). A dialog may have worked it out already, of the same shapes (work_ahead). since: how the lead's
+    part moved since (bodies.moved_since): the other body is laid where it stood for it, and what is left laid back."""
     before = bodies.global_shape(base)
+    if since is not None:
+        before = bodies.moved_by(before, since)
+        shape, reaches = yield from _cut_or_kept.pieces(before, follower_tool(lead, before), operation, refine)
+        return (None if shape is None else bodies.moved_by(shape, since.inverse())), reaches
     tool = follower_tool(lead, before)
     if not ahead and not _AHEAD:
-        return _cut_or_kept(before, tool, operation, refine)
-    parent = owner_body(base)
+        return (yield from _cut_or_kept.pieces(before, tool, operation, refine))
+    parent, kept = owner_body(base), base.Shape  # (read once: the design may change between two pieces)
     place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
-    key = (_shape_key(base.Shape), place, tool.exportBrepToString(), operation, refine)
+    key = (_shape_key(kept), place, tool.exportBrepToString(), operation, refine)
     for known, _kept, found in _AHEAD:
         if known == key:
             return found
-    found = _cut_or_kept(before, tool, operation, refine)
+    found = yield from _cut_or_kept.pieces(before, tool, operation, refine)
     if ahead:
-        _AHEAD.append((key, base.Shape, found))
+        _AHEAD.append((key, kept, found))
     return found
 
 
@@ -2160,25 +2168,31 @@ def _shape_key(shape):
     return (shape.hashCode(), shape.ShapeType, shape.Placement.toMatrix().A)
 
 
+@in_pieces
 def _cut_or_kept(before, tool, operation, refine):
     from . import boolean_guard
 
     try:  # checked: a cut never adds material... (tried again, else refused)
         half = boolean_guard.BUDGET // 2  # (recomputed often: fewer points looked at)
         how = "intersect" if operation == "Intersect" else "cut"
-        result = boolean_guard.run(before, [tool], how, what="Extrude", pieces=False, budget=half)
+        result = yield from boolean_guard.run.pieces(before, [tool], how, what="Extrude", pieces=False, budget=half)
     except boolean_guard.BooleanRefused as exc:
         raise ExtrudeError(str(exc))
+    yield
     solids = bodies.solids_of(result)
     if not solids:
         return None, True
     shape = bodies.as_result(solids, refine=refine)
     if operation != "Cut":
         return shape, True
+    yield
     changed = any(shape.countElement(what) != before.countElement(what) for what in ("Face", "Edge", "Vertex"))
     if changed and _shares(before, tool):
         return shape, True  # (measuring two big bodies took longer than cutting one)
-    return shape, abs(shape_checks.volume(shape) - shape_checks.volume(before)) >= 1e-9
+    yield
+    left = shape_checks.volume(shape)
+    yield
+    return shape, abs(left - shape_checks.volume(before)) >= 1e-9
 
 
 def _shares(shape, tool):
@@ -2191,20 +2205,21 @@ def _shares(shape, tool):
         return False
 
 
+@in_pieces
 def work_ahead(lead, body, operation="Cut"):
     """What the lead's new step in `body` will come out as, worked out before the step is made: a dialog does it
-    between two events, one body at a time. The step finds it when it is computed (_worked_out); once the steps
-    are there: forget_ahead()."""
+    between two events, a piece at a time (work_ahead.pieces). The step finds it when it is computed (_worked_out);
+    once the steps are there: forget_ahead()."""
     base = place_in(body, lead) or body.Tip
     if base is not None and not base.Shape.isNull() and base.Shape.Solids:
         try:
-            _worked_out(base, lead, operation, refine=True, ahead=True)
+            yield from _worked_out.pieces(base, lead, operation, refine=True, ahead=True)
         except ExtrudeError:
             pass  # (said by the step itself)
 
 
 def ahead_in_steps(lead):
-    """The lead computed, then work_ahead() for each other body it already has a step in: a generator, one at each
+    """The lead computed, then work_ahead() for each other body it already has a step in: a generator, a piece at each
     step. The recompute after it finds all of that done. Nothing at all where the lead stays in its own body, or is a
     shape whose steps in other bodies cut for themselves (primitive_bodies.py)."""
     if not lead_kind(lead):
@@ -2216,7 +2231,7 @@ def ahead_in_steps(lead):
     for step in others:
         body = owner_body(step)
         if body is not None:
-            work_ahead(lead, body, step.Operation)
+            yield from work_ahead.pieces(lead, body, step.Operation)
             yield
 
 

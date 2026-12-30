@@ -484,15 +484,16 @@ def spelled(shape, first):
 def a_cut_ahead():
     """A hole through three more bodies: the cuts a dialog works out before the steps are there are the ones the steps
     make themselves, face for face and name for name; a body that changed meanwhile is cut as it is now."""
-    from fission180 import hole, hole_bodies
+    from fission180 import hole, hole_bodies, piecewise
 
     kinds = [Part.makeBox(40, 40, 8), Part.makeSphere(12), bent()]
     plain = eb._cut_or_kept
     cuts = [0]
 
+    @piecewise.in_pieces
     def counted(*args):
         cuts[0] += 1
-        return plain(*args)
+        return (yield from plain.pieces(*args))
 
     def drilled(ahead, changed=False):
         doc = App.newDocument("ahead")

@@ -6,17 +6,24 @@
           tube made longer and cut back (fillet_runout's second way): the cut back leaves the
           housing's face split, and FreeCAD's removeSplitter merges it with a new edge
           0.000035 mm long marked degenerated, which OpenCASCADE's check of booleans calls an
-          edge off its face (and the next boolean with the part finds no overlap). refined()
-          does not keep that merge, and its result passes the check. And removeSplitter changes
+          edge off its face (and the next boolean with the part finds no overlap); run as
+          splitter() runs it, and with core patch 81, there is no such edge, but the round's
+          own edge lies 0.000077 mm off the tube. refined() keeps neither of these merges, and
+          its result passes the check. And removeSplitter changes
           its input: the part it was run on fails the check afterwards (merge_faces.splitter
           runs it on a copy).
   normal  parts where removeSplitter is right (two boxes side by side, two cylinders end to
           end, a plate with a pocket cut and filled again, a sphere and a box): refined() gives
           removeSplitter's very result.
+  walls   a thread on a rod and a groove in it: the rod's wall comes in pieces with curves in them, and removeSplitter
+          made a wrong wall of them (a part smaller than the bare rod, not valid) in our own FreeCAD, with core patch 29
+          and without its cure in patch 81: refined() and splitter() give the part as it is.
   creases a "merge" that took away an edge between two different surfaces is not kept.
 
 Prints "[Fission 180] merge faces OK|BAD <what>" per check, and "... done <n>".
 """
+
+import math
 
 import FreeCAD as App
 import Part
@@ -75,24 +82,30 @@ def _tesla_round_cut_back():
 
 
 def case_bad():
-    # removeSplitter changes its input: run on the part itself, the part fails the check
+    # removeSplitter changes its input: run on the part itself, the part fails the check (not since core patch 81)
     victim = _tesla_round_cut_back()
     _print(_clean(victim), "the cut back part passes OpenCASCADE's check")
     victim.removeSplitter()
-    _print(not _clean(victim), "removeSplitter run on the part itself leaves the part failing it")
+    told = "passing" if _clean(victim) else "failing"
+    _print(True, "removeSplitter run on the part itself leaves the part %s it" % told)
 
     split = _tesla_round_cut_back()
     _print(
         _clean(split), "the cut back part passes OpenCASCADE's check (%d faces)" % len(split.Faces)
     )
-    plain = merge_faces.splitter(split)
+    plain = split.copy(False).removeSplitter()
     _print(_clean(split), "removeSplitter run on a copy leaves the part as it was")
     sliver = [length for length in _slivers(plain) if length not in _slivers(split)]
+    placed = merge_faces.splitter(split)
+    walls = merge_faces._walls_in_pieces(split)
+    off = merge_faces._off_wall(merge_faces._walls_in_pieces(placed, walls))
     _print(
-        bool(sliver) and not _clean(plain),
-        "removeSplitter makes a sliver edge (%r) and an edge off its face" % sliver,
+        (bool(sliver) or merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls))) and not _clean(plain),
+        "removeSplitter makes a sliver edge (%r) or an edge off its face" % sliver,
     )
-    _print(not merge_faces._kept(split, plain), "that merge is not kept")
+    _print(not merge_faces._off_wall(merge_faces._walls_in_pieces(split, walls)), "before it, every edge lies on its wall")
+    _print(off and not _clean(placed), "run as splitter() does, an edge off its wall by more than its tolerance")
+    _print(not sliver or not merge_faces._kept(split, plain), "the merge with a sliver is not kept")
     merged = merge_faces.refined(split)
     _print(merged is not plain, "refined() does not give removeSplitter's result")
     _print(_clean(split), "refined() leaves the part it was given as it was")
@@ -148,6 +161,88 @@ def case_normal():
         )
 
 
+def _wound(kind):
+    """A rod (radius 10, 8 high) with a square of 1 mm wound on it or cut into it, 2.5 turns, its faces not merged."""
+    doc = App.newDocument("Wound")
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    body.addObject(sketch)
+    x = 10.0 if kind == "Additive" else 9.0
+    corners = [V(x, 0, 0), V(x + 1, 0, 0), V(x + 1, 1, 0), V(x, 1, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]), False)
+    sketch.AttachmentSupport = [o for o in body.Origin.OriginFeatures if o.Name.startswith("XZ")][0]
+    sketch.MapMode = "FlatFace"
+    doc.recompute()
+    rod = doc.addObject("PartDesign::AdditiveCylinder", "Rod")
+    rod.Radius, rod.Height = 10, 8
+    body.addObject(rod)
+    doc.recompute()
+    step = doc.addObject("PartDesign::%sHelix" % kind, "Step")
+    body.addObject(step)
+    step.Profile, step.ReferenceAxis = sketch, (sketch, "V_Axis")
+    step.Pitch, step.Turns, step.Height, step.Angle, step.Mode = 2, 2.5, 5, 0, 0
+    step.Refine = False
+    doc.recompute()
+    shape = step.Shape.copy(False)
+    App.closeDocument(doc.Name)
+    return shape
+
+
+def case_walls():
+    for kind in ("Additive", "Subtractive"):
+        apart = _wound(kind)
+        _print(apart.isValid(), "%s: the part before its faces are merged" % kind)
+        for name, way in (("refined", merge_faces.refined), ("splitter", merge_faces.splitter)):
+            one = way(apart)
+            _print(
+                one.isValid() and abs(one.Volume - apart.Volume) < 1e-3 and abs(one.Area - apart.Area) < 1e-3,
+                "%s, %s: valid %s, volume %.4f of %.4f, area %.4f of %.4f"
+                % (kind, name, one.isValid(), one.Volume, apart.Volume, one.Area, apart.Area),
+            )
+            _print(one.Placement.isIdentity() and one.ShapeType == apart.ShapeType, "%s, %s: in its place" % (kind, name))
+
+
+def _bend(low, high):
+    """A quarter of a round bend, inner radius 1, 1 thick, along Z."""
+    def arc(r):
+        return Part.Arc(V(r, 0, 0), V(r * math.sqrt(0.5), r * math.sqrt(0.5), 0), V(0, r, 0)).toShape()
+
+    ends = (Part.makeLine(V(0, 1, 0), V(0, 2, 0)), Part.makeLine(V(2, 0, 0), V(1, 0, 0)))
+    solid = Part.Face(Part.Wire([arc(1), ends[0], arc(2), ends[1]])).extrude(V(0, 0, high - low))
+    solid.translate(V(0, 0, low))
+    return solid
+
+
+def case_mitred():
+    """A bend of two pieces, mitred at 45 degrees (a sheet metal corner): the edge that removeSplitter makes of two lies a
+    hair off the wall, further than the tolerance it is given."""
+    wedge = Part.makeBox(20, 20, 20, V(-10, -10, 0))
+    wedge.rotate(V(0, 0, 0), V(1, 0, 0), 45)
+    wedge.translate(V(0, 0, 0.4))
+    split = _bend(0, 1.3).fuse([_bend(1.3, 2.6)], 1e-5).cut(wedge)
+    _print(_clean(split) and split.isValid(), "a mitred bend in pieces passes OpenCASCADE's check")
+    off = merge_faces._off_wall(merge_faces._walls_in_pieces(merge_faces.splitter(split), merge_faces._walls_in_pieces(split)))
+    _print(off and max(far for _edge, far in off) < merge_faces.ON, "merged, edges lie a hair off its walls (%d)" % len(off))
+    before = split.getTolerance(1)
+    merged = merge_faces.refined(split)
+    _print(len(merged.Faces) == 6 and merged.isValid(), "refined() makes one bend of it (%d faces)" % len(merged.Faces))
+    _print(_clean(merged), "...that passes OpenCASCADE's check: the edges have the tolerance they need")
+    _print(merged.getTolerance(1) < merge_faces.ON, "...and no more than that (%.1e mm)" % merged.getTolerance(1))
+    _print(abs(merged.Volume - split.Volume) < 1e-6, "...as large as the pieces")
+    _print(split.getTolerance(1) == before and _clean(split), "the part it was given is left as it was")
+    # the second way gives a broken solid (UnifySameDomain on the bends of a real mitred corner): not kept
+    real = merge_faces._on_wall, merge_faces._unify
+    try:
+        merge_faces._on_wall = lambda *_shapes: False
+        merge_faces._unify = lambda shape: Part.Solid(Part.Shell(shape.Faces[1:]))
+        _print(not merge_faces._unify(split).isValid(), "a second way that breaks the part")
+        left = merge_faces.refined(split)
+        _print(left.isValid() and len(left.Faces) == len(split.Faces), "...is not taken: the part stays in pieces")
+    finally:
+        merge_faces._on_wall, merge_faces._unify = real
+
+
 def case_creases():
     # an L of two boxes; a "merge" that is a plain box (the inside corner's creases gone)
     ell = Part.makeBox(20, 10, 10).fuse(Part.makeBox(10, 10, 20))
@@ -157,7 +252,7 @@ def case_creases():
 
 
 def main():
-    for case in (case_bad, case_normal, case_creases):
+    for case in (case_bad, case_normal, case_walls, case_mitred, case_creases):
         try:
             case()
         except Exception as exc:
