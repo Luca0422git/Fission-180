@@ -298,7 +298,7 @@ def _has_view(doc):
 
 
 def sync_soon(*_args):
-    if not _WATCH["due"]:
+    if App.GuiUp and not _WATCH["due"]:  # (without a window it never fired, and crashed PySide at the program's end)
         _WATCH["due"] = True
         QtCore.QTimer.singleShot(0, sync)
 
