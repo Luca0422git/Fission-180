@@ -72,7 +72,7 @@ def new_design():
 def watch():
     """Notes in which turn a body is asked and an extrusion built. s["between"]: run once, in the turn after the
     first question of a change."""
-    from fission180 import extrude, extrude_bodies, extrude_ui, proposed_operation
+    from fission180 import extrude, extrude_bodies, extrude_ui, piecewise, proposed_operation
 
     QtCore.QAbstractEventDispatcher.instance().awake.connect(next_turn)
     s["at_once"], proposed_operation.AT_ONCE = proposed_operation.AT_ONCE, 0.0  # (every answer counts as slow)
@@ -96,12 +96,13 @@ def watch():
     way.overlaps, way.touches, extrude.build = asked(overlaps), asked(touches), built
     cut = extrude_bodies._cut_or_kept
 
+    @piecewise.in_pieces
     def one_cut(*args):
         s["cut"].append(s["turn"])
         between, s["at_cut"] = s["at_cut"], None
         if between is not None:
             QtCore.QTimer.singleShot(0, between)
-        return cut(*args)
+        return (yield from cut.pieces(*args))
 
     extrude_bodies._cut_or_kept = one_cut
     hide = extrude_ui.ExtrudePanel.live_hide
@@ -144,7 +145,7 @@ def number(text):
 
 
 def typed(text, between=None, at_cut=None):
-    """`between` is run while the bodies are asked, `at_cut` once the first of them is cut."""
+    """`between` is run while the bodies are asked, `at_cut` in the middle of the first cut."""
 
     def step():
         p = panel()
@@ -299,7 +300,7 @@ def ok_at_the_cut():
 
 def h_made():
     h.check("H: OK closes the dialog", panel() is None)
-    h.check("H: each body is cut once, the second one by OK", len(s["cut"]) == 2, s["cut"])
+    h.check("H: each body is cut once: OK brings the first to its end, and cuts the second", len(s["cut"]) == 2, s["cut"])
     h.check("H: nothing is broken", not [o.Label for o in doc().Objects if "Invalid" in o.State])
     nothing_kept("H, OK")
     lost("H, OK", 0.0, 10.0, 13.0, 8.0)
