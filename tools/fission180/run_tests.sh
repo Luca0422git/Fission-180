@@ -422,7 +422,7 @@ run_gui_base() {
 #
 # run_one_scenario FILE NAME OUTDIR LABEL: one run in a fresh profile; 0 when it passed.
 run_one_scenario() {
-    local file="$1" name="$2" out="$3" label="$4" profile rc=0 marker left
+    local file="$1" name="$2" out="$3" label="$4" profile rc=0 marker left ended=0
     mkdir -p "${out}"
     profile="$(mktemp -d)"
     cp -a "${TEMPLATE}/." "${profile}/"
@@ -438,7 +438,9 @@ run_one_scenario() {
         FISSION180_SMOKE_OUT="${out}" XDG_CONFIG_HOME="$(own_documents "${profile}")" \
         timeout 900 "${PIN[@]}" xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
         "${FC_GUI[@]}" "${MODULE}/Fission180Tests/gui/scenario_launcher.py" \
-        > "${out}/scenario-${name}.log" 2>&1
+        > "${out}/scenario-${name}.log" 2>&1 || ended=$?
+    # (a crash after Fission 180 has closed: its marker is gone by then, only the exit code tells)
+    [ "${ended}" -ge 128 ] && echo "  NOTE ${name}: the program ended with signal $((ended - 128)) as it closed"
     # what failed, step by step, in the job log; on CI also as ::error:: lines and in the
     # job summary, so the run page names the broken scenario without an artifact download
     python3 "${REPO}/tools/fission180/scenario_result.py" "${out}" "${name}" \
