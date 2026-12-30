@@ -1715,3 +1715,14 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without
   it (FreeCAD's own fault, not repaired yet, 2026-12-30). `loft_skin.py`, `shell_past.py`, `thread.py` and `mesh_fit.py` pass a number that does nothing
   today. The repair is one word, but lofts, shells, threads and mesh fits may come out differently with it: run their checks and the golden models then.
+- **What still holds the window when a drawing of a very big design is looked at after an edit** (2026-12-30, with core patches 44, 63 and 65): one piece of
+  1.3 to 2.6 s of processor time for each view, before TechDraw's own thread begins. `DrawViewPart::execute` copies all parts of the view
+  (`BRepBuilderAPI_Copy` in `makeGeometryForShape`), then copies them again to scale and turn them (`centerScaleRotate`), and does so for each view of
+  the same parts. Painting the new lines is in pieces of up to 1 s. All of it is C++. Idea: the copies in the thread that finds the lines, or one copy
+  for all views of a sheet. Our own part is some tenths of a second.
+- **A view does not lose lines when the design is used while it is worked out** (2026-12-30): turned, meshed again, its bodies computed, saved, another
+  outline search in the window, each during the job of each of four views: 40 of 40 as when nothing happens, with core patch 84 and four threads, and
+  without it with one. TechDraw's copies are enough. To test such a thing, write down that the action ran *during* the job and that the lines are new
+  objects: two earlier tries were "all right" because neither was the case.
+- **What a trial program lacks shows in its stack.** Two thirds of a wait were `BRepBndLib::AddOptimal` out of `findCentroid`: that is FreeCAD without core
+  patch 44, which is in the program since 0.1.0-beta.7.1. Look which patches a trial program has before a figure from it is believed.
