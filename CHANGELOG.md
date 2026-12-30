@@ -8,6 +8,26 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1.2
+
+**Big designs, seventh round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
+- **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
+  that change a jointed body also compute its joints fewer times.
+- **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
+- **Changing a value of a Code part through the AI** takes half as long.
+
+### Fixed
+
+- **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
+- **After Cancel, a joint again finds its face or corner** when the part changes later.
+- **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
+  word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
+  the surface it has until you edit it and press OK.
+
 ## 0.1.0-beta.7.1.1
 
 **Big designs, sixth round.** Only Fission 180's own files changed.
