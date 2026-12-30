@@ -8,6 +8,26 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1.1
+
+**Big designs, sixth round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Draft:** while a long draft is being worked out, the view keeps turning, and you can type another angle, press OK or Cancel at any time.
+- **OK of Fillet in a big sketch** solves the sketch once instead of five times.
+- **The safety copy of a big design** is written when nobody minds: right after work you waited for, or while another program is in front. It used to
+  come two and a half seconds after your last move, which is just when you go on.
+- **Finish Sketch and Undo** no longer build steps again because of a rounding in the last digit of the areas they are made from.
+
+### Fixed
+
+- **Draft of walls that cross**, or stand beside a curved wall that is not drafted, is made right in more parts where it was refused.
+- **Undo after a step got another sketch area** builds the step again where it has to. In rare cases it was left as it was.
+- **Updating** no longer leaves a copy of every version you ever had: the last two are kept. After an update that needs administrator rights, Fission starts
+  again sooner.
+- **The temporary folders of a run that crashed** are taken away after a week. Work that is saved nowhere else is never touched.
+
 ## 0.1.0-beta.7.1
 
 **A faster engine.** This time the compiled part underneath, FreeCAD itself, was made quicker as well: what could not be reached with the small updates.
