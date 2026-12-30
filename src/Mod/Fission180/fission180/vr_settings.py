@@ -19,7 +19,12 @@
   default, and the levels mean something else now): VRSmoothing is removed the first time
   smoothing() is read, with a line in the report view;
 - VRResolutionScale: how much of the headset's own picture size VR draws (0.5 to 1.0; 1.0 by
-  default). Read when VR starts.
+  default). Read when VR starts;
+- VRKeepMoving (on / off): a second thread of the VR module keeps the picture moving with the head
+  while Fission computes. On by default on the Quest, off on a PC (Virtual Desktop and SteamVR do
+  that themselves). VRKeepMovingOffFor: the version it was switched off for because Fission crashed
+  while it was tried for the first time after a start (keep_moving_start); switching it on by hand
+  clears that.
 
 Before round 2, VRBackground held a preset's name ("black", "green" ...): the first time the new
 settings are read it is migrated (vr_settings_core.migrate) and removed.
@@ -41,6 +46,9 @@ SKYBOX_KEY = "VRSkybox"
 SMOOTHING_KEY = "VRSmoothingLevel"
 OLD_SMOOTHING_KEY = "VRSmoothing"  # (vr.2.2: a level of the old smoothing of the poses; removed)
 RESOLUTION_KEY = "VRResolutionScale"
+KEEP_MOVING_KEY = "VRKeepMoving"
+KEEP_MOVING_OFF_KEY = "VRKeepMovingOffFor"
+KEEP_MOVING_MARKER = "vr-keep-moving-tried"  # (a file in Fission's own settings folder)
 OLD_BACKGROUND_KEY = "VRBackground"  # (before round 2: a preset's name; migrated, then removed)
 
 BACKGROUNDS = core.BACKGROUNDS  # presets of the green-screen colour: (key, label, (r, g, b) 0..255)
@@ -238,6 +246,79 @@ def set_resolution_scale(value):
     except Exception as exc:
         warn("VR: the resolution setting: %s" % exc)
     return value
+
+
+# -- keeping the picture moving while Fission computes ----------------------------------------------------
+def _keep_moving_wanted(params):
+    from . import quest_mode_core
+
+    return bool(params.GetBool(KEEP_MOVING_KEY, quest_mode_core.mode() is not None))
+
+
+def _version():
+    from . import __version__
+
+    return str(__version__)
+
+
+def keep_moving():
+    """The picture is to be kept moving while Fission computes (not while a crash switched it off
+    for this version)."""
+    try:
+        params = _params()
+        return core.keep_moving_start(_keep_moving_wanted(params), params.GetString(KEEP_MOVING_OFF_KEY, ""),
+                                      _version(), False)[0]
+    except Exception as exc:
+        warn("VR: the setting for keeping the picture moving: %s" % exc)
+        return False
+
+
+def set_keep_moving(on):
+    on = bool(on)
+    try:
+        params = _params()
+        params.SetBool(KEEP_MOVING_KEY, on)
+        params.RemString(KEEP_MOVING_OFF_KEY)  # (chosen by hand: tried again after a crash)
+    except Exception as exc:
+        warn("VR: the setting for keeping the picture moving: %s" % exc)
+    return on
+
+
+def keep_moving_marker():
+    """The file that is there while the module tries it for the first time after a start."""
+    import os
+
+    import FreeCAD as App
+
+    folder = os.path.join(App.getUserAppDataDir(), "Fission180")
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, KEEP_MOVING_MARKER)
+
+
+def keep_moving_start():
+    """VR starts: (on, the marker's path, crashed: say core.KEEP_MOVING_CRASHED). The marker found
+    from the last start: that ended while it was tried, so it stays off for this version. Without a
+    place for the marker it stays off too."""
+    import os
+
+    try:
+        marker = keep_moving_marker()
+        params = _params()
+        before = params.GetString(KEEP_MOVING_OFF_KEY, "")
+        found = os.path.exists(marker)
+        on, off_for, tell = core.keep_moving_start(_keep_moving_wanted(params), before, _version(), found)
+        if off_for != before:
+            params.SetString(KEEP_MOVING_OFF_KEY, off_for)
+        if tell:
+            import FreeCAD as App
+
+            App.saveParameter()  # (kept also when Fission crashes again)
+        if found:
+            os.remove(marker)
+        return on, marker, tell
+    except Exception as exc:
+        warn("VR: the picture is not kept moving while Fission computes: %s" % exc)
+        return False, "", False
 
 
 CONTROLLER_SIZE_KEY = "VRControllerSize"

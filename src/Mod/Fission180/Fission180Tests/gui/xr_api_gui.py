@@ -556,6 +556,11 @@ def green_seen():
     buzz = with_gl(lambda: xr.haptic(7, 0.1, 0.5))
     check("haptic() for a hand that does not exist says False", buzz is False, buzz)
 
+    # (the Quest's own settings: the PC's headsets have none)
+    told = with_gl(lambda: (xr.performance("cpu", "boost"), xr.performance("cpu", "nonsense"),
+                            xr.declare_thread("renderer")))
+    check("performance() and declare_thread() say False on a PC", told == (False, False, False), told)
+
     # A frame whose render() Python forgot: the next wait() ends it, VR goes on.
     pause_loop()
     gl = STATE["gl"]

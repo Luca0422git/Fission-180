@@ -26,14 +26,16 @@ Walls that touch each other are drafted together in one cut and one fuse: tangen
 flat, round and free-form walls stay tangent.
 
 What comes out is looked at (misplaced): a face that lies on no drafted wall and on no face that
-is not drafted means that a piece of a wall was left standing. Then drafting._walls tries it slab
-by slab, or the draft is refused. (Before, 10 of 36 made-up parts of two prisms came out wrong,
-judged by their sections, and were reported as done: 2026-12-30.)
+is not drafted means that a piece of a wall was left standing. Then drafting._walls tries again,
+slab by slab and with walls that go on along their own curves (_Bent), or the draft is refused.
+(Made-up parts of two prisms, judged by their sections: 19 of 72 came out wrong and were reported
+as done; with the look and the second tries none of them. 2026-12-30.)
 """
 
 import math
 from . import kernel_offset
 from . import merge_faces
+from .piecewise import in_pieces
 
 WALL_TOL = 1e-5  # |normal . pull| below this everywhere: the face runs along the pull
 TOL = 1e-7
@@ -599,6 +601,32 @@ class _Wall:
             found.append(solid)
         return found
 
+    def ring(self, outward):
+        """wedges() of a wall that goes all round, cut out of whole solids, or None: a thin wedge
+        may not close when it is sewn, and the drafted surface may not split a thin slab."""
+        if not self.closed or not self.rectangular():
+            return None
+        try:
+            old, new = self._body(0.0), self._body(self.tan_a)
+            middle = self.pull * (0.5 * (self.hmin + self.hmax))
+            within = self.curve.valueAt(self.u0) - self.normal(self.u0) * 1e-3 + middle
+            pin = old.isInside(within, 1e-7, False)  # (else the part lies round it: a hole)
+            return (new.cut(old) if pin == outward else old.cut(new)).Solids or None
+        except Exception:
+            return None
+
+    def _body(self, tan_a):
+        """The solid inside the wall's closed curve, drafted by `tan_a`, as high as the wall."""
+        import Part
+
+        from .shell_solid import solid_of
+
+        rows = [self._offset_edge(-h * tan_a, h) for h in (self.hmin, self.hmax)]
+        faces = [Part.makeRuledSurface(*rows)] + [Part.Face(Part.Wire([row])) for row in rows]
+        shape = Part.makeCompound(faces)
+        shape.sewShape()
+        return solid_of(shape.Shells[0])
+
     def _wedge(self, ha, hb):
         import Part
 
@@ -714,6 +742,24 @@ class _Wall:
         face = Part.Face(Part.makePolygon(ring + [ring[0]]))
         return _prism(face, self.pull, end["hi"] - end["lo"])
 
+    def past(self, end, outward, depth, reach, length):
+        """The pieces past an end of the wall to add (outward) or take away, not trimmed yet, or
+        None (no upright end)."""
+        box = self.end_box(end, outward, depth)
+        if box is None:
+            return None
+        tool = self.end_tool(end, reach, 1.5 * length)
+        return [
+            p for p in _pieces(box, tool) if self.inside_drafted(piece_point(p), end) == outward
+        ]
+
+    def as_it_was(self):
+        import copy
+
+        flat = copy.copy(self)
+        flat.tan_a = 0.0
+        return flat
+
     def end_zone(self, end, depth, margin):
         """Around an end of the wall: from END_LENGTH slab depths back along it to past its
         end box, as deep as the slabs on both sides (where the corner rule applies), `margin`
@@ -736,6 +782,153 @@ class _Wall:
         return _prism(face, self.pull, self.hmax - self.hmin + 2.0 * margin)
 
 
+class _Bent(_Wall):
+    """An open wall that goes on along its own curve past its ends: the rest of the circle, the
+    ellipse or the spline it was cut out of. Two walls that cross (a rod standing in an ellipse)
+    meet, once drafted, on those curves; the flat strips along the tangents (_Wall) left slivers
+    there, or missed each other."""
+
+    def __init__(self, wall, go_in, go_out):
+        self.__dict__.update(wall.__dict__)
+        self.__dict__.pop("_bands", None)
+        far = max(END_LENGTH * (1.5 * max(go_in, go_out) + 0.05) + 0.5, 1.0) * 1.5
+        bend = 1.5 * max(go_in, go_out)
+        curve = self.curve.Curve
+        first, last = self._further(curve, -1.0, far, bend), self._further(curve, 1.0, far, bend)
+        self.long = self._stretch(curve, first, last)
+        self.moved = self.long.u0 - first  # (a periodic curve's parameters may start elsewhere)
+        self.r_in, self.r_out = self.long.r_in, self.long.r_out
+
+    def _further(self, curve, way, far, bend):
+        """The parameter where the curve ends, `far` past the wall's end that lies `way`: at the
+        curve's own end, half way round to the wall's other end, or before it bends tighter than
+        the drafted wall can follow."""
+        u = self.u0 if way < 0 else self.u1
+        if curve.isPeriodic():
+            room = 0.49 * (curve.period() - (self.u1 - self.u0))
+        else:
+            room = u - curve.FirstParameter if way < 0 else curve.LastParameter - u
+            room = min(room, FAR * (self.u1 - self.u0))
+        steps, gone, at = 60, 0.0, u
+        for i in range(1, steps + 1):
+            following = u + way * room * i / steps
+            if curve.curvature(following) * bend > 1.0:
+                break
+            gone += (curve.value(following) - curve.value(at)).Length
+            at = following
+            if gone >= far:
+                break
+        return at
+
+    def _stretch(self, curve, first, last):
+        """This wall over the curve from `first` to `last`."""
+        import copy
+
+        long = copy.copy(self)
+        long.__class__ = _Wall
+        edge = curve.toShape(first, last)
+        edge.translate(self.pull * (-(edge.Vertexes[0].Point - self.origin).dot(self.pull)))
+        long.curve, long.u0, long.u1 = edge, edge.FirstParameter, edge.LastParameter
+        long._radii()
+        long.end_info = []
+        for end, u, way in zip(self.end_info, (long.u0, long.u1), (-1.0, 1.0)):
+            tangent = _unit(edge.tangentAt(u)) * way
+            long.end_info.append(dict(end, u=u, point=edge.valueAt(u), tangent=tangent))
+        return long
+
+    def side_of(self, point):
+        return self.long.side_of(point)
+
+    def whole(self):
+        """This wall over all of its curve, to measure by: right at any distance past its ends."""
+        curve = self.long.curve.Curve
+        if curve.isPeriodic():
+            wall = self._stretch(curve, curve.FirstParameter, curve.LastParameter)
+            wall.closed, wall.end_info = True, []
+            return wall
+        span = FAR * (self.u1 - self.u0)  # (a parabola never ends)
+        first, last = max(curve.FirstParameter, self.u0 - span), self.u1 + span
+        return self._stretch(curve, first, min(curve.LastParameter, last))
+
+    def drafted_surface(self, reach):
+        return self.long.drafted_surface(reach)
+
+    def as_it_was(self):
+        flat = _Wall.as_it_was(self)
+        flat.long = self.long.as_it_was()
+        return flat
+
+    def _drafted_band(self, ha, hb, rows):
+        """Cut out of the long wall's drafted surface: one face with what lies past the ends."""
+        reach = getattr(self, "reach", None)
+        if self.kind != "curve" or reach is None:
+            return _Wall._drafted_band(self, ha, hb, rows)
+        for h0, h1, face in self.long._ruled_bands(self.hmin - reach, self.hmax + reach):
+            if h0 - 1e-9 <= ha and hb <= h1 + 1e-9:
+                surface = face.Surface
+                ends = []
+                for h in (ha, hb):
+                    for vertex in rows[h][1].Vertexes:
+                        ends.append(surface.parameter(vertex.Point))
+                us, vs = sorted(e[0] for e in ends), sorted(e[1] for e in ends)
+                return surface.toShape(us[0], us[-1], vs[0], vs[-1])
+        return _Wall._drafted_band(self, ha, hb, rows)
+
+    def _between(self, first, last, t0, t1, lo, hi):
+        """The prism from height lo to hi over the strip along the curve from `first` to `last`,
+        from t0 to t1 out of the wall."""
+        import Part
+
+        piece = self._stretch(self.long.curve.Curve, first, last)
+        a, b = piece._offset_edge(t0, 0.0), piece._offset_edge(t1, 0.0)
+        a0, a1 = a.Vertexes[0].Point, a.Vertexes[-1].Point
+        b0, b1 = b.Vertexes[0].Point, b.Vertexes[-1].Point
+        edges = [a, b, Part.LineSegment(a0, b0).toShape(), Part.LineSegment(a1, b1).toShape()]
+        face = Part.Face(Part.Wire(Part.__sortEdges__(edges)))
+        face.translate(self.pull * lo)
+        return _prism(face, self.pull, hi - lo)
+
+    def _at_end(self, end):
+        """(the end's parameter on the long curve, that of the long curve's end)"""
+        low = end is self.end_info[0]
+        return end["u"] + self.moved, self.long.u0 if low else self.long.u1
+
+    def past(self, end, outward, depth, reach, length):
+        if end["lo"] is None or end["hi"] - end["lo"] < 1e-9:
+            return None
+        u, far = self._at_end(end)
+        side = (0.0, depth) if outward else (-depth, 0.0)
+        pieces = []
+        if abs(far - u) > 1e-6 * max(1.0, abs(self.u1 - self.u0)):
+            box = self._between(min(u, far), max(u, far), *side, end["lo"], end["hi"])
+            pieces = [
+                p
+                for p in _pieces(box, self.drafted_surface(reach))
+                if self.inside_drafted(piece_point(p)) == outward
+            ]
+        if self.long.curve.Curve.isPeriodic():
+            return pieces
+        # the curve itself ends there: on along its tangent
+        further = self.long.end_info[0 if far == self.long.u0 else 1]
+        return pieces + (self.long.past(further, outward, depth, reach, length) or [])
+
+    def end_zone(self, end, depth, margin):
+        """_Wall's, bent along the curve."""
+        u, far = self._at_end(end)
+        if abs(far - u) <= 1e-6 * max(1.0, abs(self.u1 - self.u0)):
+            return _Wall.end_zone(self, end, depth, margin)
+        back = u - (far - u)
+        back = min(max(back, self.long.u0), self.long.u1)
+        inner, outer = (min(2.0 * depth + 0.5, 0.9 * r) for r in (self.r_in, self.r_out))
+        lo, hi = self.hmin - margin, self.hmax + margin
+        zone = self._between(min(back, far), max(back, far), -inner, outer, lo, hi)
+        if self.long.curve.Curve.isPeriodic():
+            return zone
+        further = self.long.end_info[0 if far == self.long.u0 else 1]
+        return zone.fuse(self.long.end_zone(further, depth, margin))
+
+
+FAR = 10.0  # how much of a curve is looked at past a wall's end, in lengths of the wall
 END_LENGTH = 6.0  # how far past a wall's end its corner is finished, in slab depths
 
 
@@ -763,7 +956,7 @@ def _prism(face, pull, height):
     return face.extrude(pull * height)
 
 
-def _piece_point(solid):
+def piece_point(solid):
     """A point well inside a solid (thin wedges: their middle can lie outside them)."""
     from .drafting import _inner_point
 
@@ -825,6 +1018,10 @@ def _inner_region(shape, name, size):
     )
 
 
+def _free_form_wall(face, pull):
+    return kind(face) not in ("Plane", "Cylinder") and is_wall(face, pull)
+
+
 def _convex(shape, wall, end):
     """True when the part turns away at this end of the wall (an outside corner, or a wall
     that goes on bending inward): just past the end along the tangent is outside the part."""
@@ -858,7 +1055,7 @@ class _Side:
                 out += [s for s in kept.Solids if s.Volume > 1e-12]
                 continue
             for part in _pieces(piece, self.tool):
-                if self.wall.inside_drafted(_piece_point(part)) == self.inside:
+                if self.wall.inside_drafted(piece_point(part)) == self.inside:
                     out.append(part)
         return out
 
@@ -872,7 +1069,7 @@ class _Side:
         parts = [
             p
             for p in _pieces(zone, self.tool)
-            if self.wall.inside_drafted(_piece_point(p)) != self.inside
+            if self.wall.inside_drafted(piece_point(p)) != self.inside
         ]
         if not parts:
             return None
@@ -933,6 +1130,13 @@ def misplaced(shape, out, walls):
     return wrong
 
 
+def _measure(wall, go_in, go_out):
+    """`wall` to measure a drafted part by: past its ends it goes on along its own curve."""
+    if wall.kind != "curve" or not wall.end_info:
+        return wall
+    return (wall if isinstance(wall, _Bent) else _Bent(wall, go_in, go_out)).whole()
+
+
 def _on_surface(surface, point, reach):
     try:
         if surface.TypeId == "Part::GeomPlane":
@@ -942,7 +1146,8 @@ def _on_surface(surface, point, reach):
         return False
 
 
-def draft(shape, names, hinge, pull, angle):
+@in_pieces
+def draft(shape, names, hinge, pull, angle, bent=False):
     """`shape` with the walls `names` drafted by `angle` degrees about the hinge plane
     (point, normal), pulled along `pull`. Raises DraftError with the reason.
 
@@ -952,9 +1157,9 @@ def draft(shape, names, hinge, pull, angle):
                       drafted surfaces meet); material to take away needs no trim
       inside corner   material to take away stops at N as drafted, material to add at N
                       as it was
-    N "as drafted" is N itself when it is not drafted with the wall."""
-    import copy
+    N "as drafted" is N itself when it is not drafted with the wall.
 
+    `bent`: past its ends a wall goes on along its own curve (_Bent), not along its tangent."""
     import Part
 
     pull = _unit(pull)
@@ -972,6 +1177,7 @@ def draft(shape, names, hinge, pull, angle):
         if not is_wall(face, pull):
             raise _err("%s does not run along the pull direction." % name)
         walls[name] = _wall(shape, name, origin, pull, tan_a, size)
+        yield
     reach, go = {}, {}
     for name, wall in walls.items():
         shifts = [wall.shift(wall.hmin), wall.shift(wall.hmax)]
@@ -982,6 +1188,8 @@ def draft(shape, names, hinge, pull, angle):
                 "fold over. Try a smaller angle." % name
             )
         go[name] = (go_in, go_out)
+        if bent and wall.end_info and wall.kind != "line":
+            wall = walls[name] = _Bent(wall, go_in, go_out)
         reach[name] = wall.reach = _reach(wall, go_in, go_out)
 
     tools, olds, regions = {}, {}, {}
@@ -993,8 +1201,7 @@ def draft(shape, names, hinge, pull, angle):
 
     def old_of(name):
         if name not in olds:
-            flat = copy.copy(walls[name])
-            flat.tan_a = 0.0
+            flat = walls[name].as_it_was()
             olds[name] = (flat, flat.drafted_surface(reach[name]))
         return olds[name]
 
@@ -1006,6 +1213,19 @@ def draft(shape, names, hinge, pull, angle):
             regions[name] = _cached(key, lambda: (_inner_region(shape, name, size), shape))[0]
         return regions[name]
 
+    def upright(name):
+        """A free-form wall that is not drafted, as a wall drafted by nothing, as high as all the
+        others (region_of pushes its surface sideways: no solid for one that turns far)."""
+        if name not in olds:
+            flat = _wall(shape, name, origin, pull, tan_a, size).as_it_was()
+            if flat.end_info:
+                flat = _Bent(flat, *(max(way) for way in zip(*go.values())))
+            for each in (flat, getattr(flat, "long", flat)):
+                each.hmin = min(wall.hmin for wall in walls.values())
+                each.hmax = max(wall.hmax for wall in walls.values())
+            olds[name] = (flat, flat.drafted_surface(max(reach.values())))
+        return olds[name]
+
     cuts, adds = [], []
     for name, wall in walls.items():
         go_in, go_out = go[name]
@@ -1013,50 +1233,59 @@ def draft(shape, names, hinge, pull, angle):
         for outward, gone, radius in ((False, go_in, wall.r_in), (True, go_out, wall.r_out)):
             if gone <= 0:
                 continue
+            yield
             depth = _depth(gone, radius)
             pieces = wall.wedges(outward)
+            if pieces is None and bent:
+                pieces = wall.ring(outward)
             if pieces is None:  # no plain band: split the slab with the drafted surface
-                pieces = [
-                    p
-                    for p in _pieces(wall.slab(outward, depth), tool_of(name))
-                    if wall.inside_drafted(_piece_point(p)) == outward
-                ]
+                pieces = []
+                for p in _pieces(wall.slab(outward, depth), tool_of(name)):
+                    yield
+                    if wall.inside_drafted(piece_point(p)) == outward:
+                        pieces.append(p)
             for end in wall.end_info:
+                yield
                 others = end["faces"]
                 if any(o in walls and _tangent(shape, wall, end, o) for o in others):
                     continue  # goes on smoothly into a wall drafted with it: nothing to finish
-                box = wall.end_box(end, outward, depth)
-                if box is None:
+                past = wall.past(end, outward, depth, reach[name], length)
+                if past is None:
                     continue
-                end_tool = wall.end_tool(end, reach[name], 1.5 * length)
-                pieces += [
-                    p
-                    for p in _pieces(box, end_tool)
-                    if wall.inside_drafted(_piece_point(p), end) == outward
-                ]
+                pieces += past
                 convex = _convex(shape, wall, end)
-                if convex and not outward:
+                off = convex and not outward
+                if off and not bent:
                     continue  # taken out of the part only where there is part: no trim
                 trimmers = []
                 for other in others:
                     if other in walls:
-                        if convex or not outward:  # the other wall as drafted
+                        if off:  # (the part may come back further on: a bulge behind the corner)
+                            flat, flat_tool = old_of(other)
+                            trimmers.append(_Side(True, wall=flat, tool=flat_tool))
+                        elif convex or not outward:  # the other wall as drafted
                             trimmers.append(_Side(convex, wall=walls[other], tool=tool_of(other)))
                         else:  # inside corner, material to add: the other wall as it was
                             flat, flat_tool = old_of(other)
                             trimmers.append(_Side(False, wall=flat, tool=flat_tool))
+                    elif bent and _free_form_wall(shape.getElement(other), pull):
+                        flat, flat_tool = upright(other)
+                        trimmers.append(_Side(convex, wall=flat, tool=flat_tool))
                     else:
                         trimmers.append(_Side(convex, region=region_of(other)))
+                    yield
                 # the rule holds near the end only (an extended surface may cross the wall
                 # again further on): take away what lies beyond the other face in the end's
                 # zone (cutting just that keeps the drafted wall in one face)
                 zone = wall.end_zone(end, depth, 0.25 * min(reach.values()))
                 for trimmer in trimmers:
                     gone = trimmer.beyond(zone)
+                    yield
                     if gone is None or gone.isNull() or gone.Volume < 1e-12:
                         continue
                     kept = []
                     for piece in pieces:
+                        yield
                         try:
                             kept += [x for x in piece.cut(gone).Solids if x.Volume > 1e-12]
                         except Exception:
@@ -1064,11 +1293,13 @@ def draft(shape, names, hinge, pull, angle):
                     pieces = kept
             (adds if outward else cuts).extend(pieces)
     result = shape
+    yield
     try:
         # all pieces as tools of one boolean (fusing the thin, overlapping wedges first made
         # a solid the cut then went wrong with)
         if cuts:
             result = result.cut(cuts)
+            yield
         if adds:
             result = result.fuse(adds)
     except Exception as exc:
@@ -1079,6 +1310,7 @@ def draft(shape, names, hinge, pull, angle):
     if len(solids) > len(shape.Solids):
         raise _unfit("This draft would cut the part into pieces. Try a smaller angle.")
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+    yield
     try:
         refined = merge_faces.refined(out)  # the slab ends merge into the flat top / bottom
         # (OpenCASCADE's volume of B-spline faces is a little off: only a gross change counts)
@@ -1095,10 +1327,13 @@ def draft(shape, names, hinge, pull, angle):
         out.fix(1e-7, 1e-7, 1e-7)
         if not out.isValid():
             raise _unfit("The drafted part is not a valid solid. Try a smaller angle.")
-    wrong = misplaced(shape, out, list(walls.values()))
+    yield
+    wrong = misplaced(shape, out, [_measure(wall, *go[name]) for name, wall in walls.items()])
     if wrong:
         moved = sum(0.5 * max(go[name]) * wall.face.Area for name, wall in walls.items())
         unfit = _unfit(MISPLACED)
+        if not bent:  # (what is flat past a wall's end was always taken)
+            wrong = misplaced(shape, out, list(walls.values()))
         unfit.nearly = out if wrong < SLIGHT * moved else None
         raise unfit
     return out

@@ -24,6 +24,7 @@
 #ifndef GUI_DOCUMENTOBSERVERPYTHON_H
 #define GUI_DOCUMENTOBSERVERPYTHON_H
 
+#include <App/DocumentObserverPython.h>
 #include <FCGlobal.h>
 #include <boost/signals2.hpp>
 #include <CXX/Objects.hxx>
@@ -85,6 +86,9 @@ private:
 
 private:
     Py::Object inst;
+    // FISSION180: the properties that the observer wants to hear of (core-patches.md, 58)
+    App::ObservedPropertyNames beforeChangeObjectNames;
+    App::ObservedPropertyNames changedObjectNames;
     static std::vector<DocumentObserverPython*> _instances;
 
     using Connection = struct PythonObject

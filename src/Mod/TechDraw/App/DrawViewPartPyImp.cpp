@@ -409,9 +409,7 @@ PyObject* DrawViewPartPy::makeCosmeticLine(PyObject *args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticLine - line creation failed");
         return nullptr;
     }
-    //int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
+    dvp->requestPaintOfAdded(dvp->add1CEToGE(newTag));  // FISSION180: core-patches.md #60
 
     return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
@@ -459,9 +457,7 @@ PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject *args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticLine - line creation failed");
         return nullptr;
     }
-    //int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
+    dvp->requestPaintOfAdded(dvp->add1CEToGE(newTag));  // FISSION180: core-patches.md #60
 
     return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
@@ -503,9 +499,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircle(PyObject *args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircle - circle creation failed");
         return nullptr;
     }
-    //int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
+    dvp->requestPaintOfAdded(dvp->add1CEToGE(newTag));  // FISSION180: core-patches.md #60
 
     return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
@@ -556,9 +550,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject *args)
         return nullptr;
     }
 
-    //int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
+    dvp->requestPaintOfAdded(dvp->add1CEToGE(newTag));  // FISSION180: core-patches.md #60
 
     return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
@@ -603,9 +595,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircle3d(PyObject *args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircle - circle creation failed");
         return nullptr;
     }
-    //int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
+    dvp->requestPaintOfAdded(dvp->add1CEToGE(newTag));  // FISSION180: core-patches.md #60
 
     return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
@@ -659,9 +649,7 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc3d(PyObject *args)
         return nullptr;
     }
 
-    //int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
+    dvp->requestPaintOfAdded(dvp->add1CEToGE(newTag));  // FISSION180: core-patches.md #60
 
     return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }

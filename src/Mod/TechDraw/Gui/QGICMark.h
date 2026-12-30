@@ -25,6 +25,7 @@
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
+#include "KeptOutline.h"
 #include "QGIUserTypes.h"
 #include "QGIVertex.h"
 
@@ -58,6 +59,7 @@ protected:
 
 private:
     float m_size;
+    KeptOutline m_outline;  // FISSION180: core-patches.md #63
 };
 
 }

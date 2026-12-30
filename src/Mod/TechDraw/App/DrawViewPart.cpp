@@ -715,9 +715,8 @@ void DrawViewPart::onFacesFinished()
     showProgressMessage(getNameInDocument(), "has finished extracting faces");
 
     // Now we can recompute Dimensions and do other tasks possibly depending on Face extraction
+    // FISSION180: this ends with requestPaint(); a second one drew the whole view once more (core-patches.md #43)
     postFaceExtractionTasks();
-
-    requestPaint();
 }
 
 
@@ -875,6 +874,17 @@ const std::vector<TechDraw::FacePtr> DrawViewPart::getFaceGeometry() const
         return std::vector<TechDraw::FacePtr>();
     }
     return geometryObject->getFaceGeometry();
+}
+
+// FISSION180: core-patches.md #60
+void DrawViewPart::requestPaintOfAdded(int iEdge)
+{
+    if (iEdge < 0 || signalEdgeAdded.empty()) {
+        requestPaint();
+    }
+    else {
+        signalEdgeAdded(this, iEdge);
+    }
 }
 
 const BaseGeomPtrVector DrawViewPart::getEdgeGeometry() const

@@ -27,12 +27,15 @@ class EditCost(unittest.TestCase):
             "from Fission180Tests.headless import edit_cost_check as c; c.main()" % MODULE
         )
         run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
-        cls.output = (run.stdout + run.stderr).replace("\r", "\n")
+        cls.output, cls.code = (run.stdout + run.stderr).replace("\r", "\n"), run.returncode
 
     def test_every_case_ran(self):
         done = re.search(r"edit cost check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
         self.assertGreaterEqual(int(done.group(1)), 34, self.output[-2000:])
+
+    def test_the_program_ends_well(self):
+        self.assertEqual(self.code, 0, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"edit cost check BAD (.*)", self.output), [])

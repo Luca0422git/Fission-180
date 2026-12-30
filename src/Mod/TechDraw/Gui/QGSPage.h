@@ -143,6 +143,9 @@ public:
     bool getExportingAny() const { return getExportingPdf() || getExportingSvg(); }
 
     virtual void refreshViews();
+    /// FISSION180: the sheet is not drawn for a file any more: shows it as it is on the screen.
+    /// allAnew: every line has to be drawn again (core-patches.md #65)
+    void endExport(bool allAnew) noexcept;
 
     /// Renders the page to SVG with filename.
     void saveSvg(QString filename);

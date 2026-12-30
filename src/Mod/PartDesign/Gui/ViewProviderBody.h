@@ -75,6 +75,9 @@ public:
     /// unify children visuals
     void onChanged(const App::Property* prop) override;
 
+    /// FISSION180: the shapes are all read, nothing is drawn yet (core-patches.md #49)
+    void Restore(Base::XMLReader& reader) override;
+
     /**
      * Return the bounding box of visible features
      * @note datums are counted as their base point only

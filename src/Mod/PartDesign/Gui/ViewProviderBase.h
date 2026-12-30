@@ -44,6 +44,9 @@ public:
 
     Gui::ViewProvider* startEditing(int ModNum) override;
 
+    /// FISSION180: the shapes are all read, nothing is drawn yet (core-patches.md #49)
+    void Restore(Base::XMLReader& reader) override;
+
 protected:
     bool setEdit(int ModNum) override;
 };

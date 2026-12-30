@@ -58,6 +58,11 @@ def drive(panel, gap, background, tag):
         )
     panel.settle_now()  # the preview waiting for the typing to rest runs now
     QtWidgets.QApplication.processEvents()
+    work = getattr(panel, "_work", None)
+    if work is not None and not work.done:  # (Draft makes a long one in pieces before it previews)
+        work.finish()
+        panel.settle_now()
+        QtWidgets.QApplication.processEvents()
     if not background:
         # the search ran inside the preview: there is nothing in between
         h.check(
@@ -240,6 +245,11 @@ def case_round(case, gap):
                     (p.limit_value(name_a), values[name_a], note(p), red(p)),
                 )
         type_now(field_b(p).widget, typed_b)
+
+    # Two values that do not fit are up to five searches in a row, some seconds of computing: on a
+    # machine shared by many programs that came close to the usual 30 s. No speed is checked here,
+    # the bound only ends a test that hangs.
+    race.timeout_s = 90
 
     def look():
         p = case.panel()

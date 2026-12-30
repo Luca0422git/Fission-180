@@ -18,6 +18,9 @@ checks do not depend on what Monado's simulated controllers can do. Monado's sim
 has 128 x 128 pixels per eye (xr_check.sh asks for 256 x 256: OXR_VIEWPORT_SCALE_PERCENTAGE=200),
 about 105 degrees wide, and looks straight ahead (not down at the floor grid).
 
+FISSION180_TEST_VR_KEEP_MOVING=1: all of it with the picture kept moving while Fission computes (the
+module's second thread; on by default on the Quest, off on a PC). vr_keep_gui.py checks that itself.
+
 The result: vr.json in FISSION180_SMOKE_OUT ({"passed": ..., "checks": [...]}, what xr_check.sh
 reads), vr-result.json beside it (the harness's own), the pictures as .ppm / .png.
 """
@@ -57,6 +60,10 @@ def a_module():
         Gui.activateWorkbench("Fission180Workbench")
     except Exception:
         pass
+    if os.environ.get("FISSION180_TEST_VR_KEEP_MOVING"):
+        from fission180 import vr_settings
+
+        vr_settings.set_keep_moving(True)
     h.check("this build has the VR module", vr_view.available() and vr_view.XR_MODULE is None, sys.path[0])
 
 

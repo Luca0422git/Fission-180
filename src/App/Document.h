@@ -666,6 +666,8 @@ protected:
     void breakDependency(DocumentObject* pcObject, bool clear);
     std::vector<DocumentObject*> readObjects(Base::XMLReader& reader);
     void writeObjects(const std::vector<DocumentObject*>&, Base::Writer& writer) const;
+    /// FISSION180: exportObjects() with a writer of one's own (core-patches.md #50)
+    void exportObjects(const std::vector<DocumentObject*>&, Base::Writer& writer);
     bool saveToFile(const char* filename) const;
     int countObjectsOfType(const Base::Type& typeId) const;
 

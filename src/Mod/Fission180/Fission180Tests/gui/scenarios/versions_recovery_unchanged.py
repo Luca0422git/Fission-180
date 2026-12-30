@@ -9,11 +9,13 @@ every tick rewrote both. The recovery timer is stopped and the ticks are made by
 1. one changed design: the first tick writes it, the second writes nothing;
 2. a second changed design: the next tick writes it, the two ticks after it write nothing;
 3. a real change to the first design: the next tick writes its copy again (at least it);
-4. FreeCAD's own autosave, set going at every start, writes nothing beside them; it does when
+4. a design whose copy takes long gets it when something the person waited for has ended;
+5. FreeCAD's own autosave, set going at every start, writes nothing beside them; it does when
    Fission 180 is off.
 """
 
 import os
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -96,6 +98,30 @@ def changed_checks():
     h.check("after it, unchanged again: nothing written", S["changed_2"] == 0, S["changed_2"])
 
 
+def long_work():
+    """The interval is taken to be half over; the work began 5 s ago."""
+    from fission180 import busy, recovery_core
+
+    change_a()
+    r = rec()
+    S["early"], recovery_core.EARLY = recovery_core.EARLY, 0.0
+    r._took[S["a"].Name] = 3.0
+    r.timer.start(10**8)
+    S["written"] = r.written
+    job = busy._begin("Working", since=time.monotonic() - 5)
+    busy._end(job)
+    h.wait_for(lambda: rec().written > S["written"], "the copy after long work")
+
+
+def long_work_checks():
+    from fission180 import recovery_core
+
+    r = rec()
+    r.timer.stop()
+    recovery_core.EARLY = S["early"]
+    h.check("work ended: a copy that takes long is written then", r.written == S["written"] + 1, r.written)
+
+
 def freecads_own():
     """Its timer for this design, run out by hand (it takes 15 minutes)."""
     from fission180 import versions_ui
@@ -152,6 +178,8 @@ h.run(
         tick("changed_1"),
         tick("changed_2"),
         changed_checks,
+        long_work,
+        long_work_checks,
         freecads_own,
         cleanup,
     ],

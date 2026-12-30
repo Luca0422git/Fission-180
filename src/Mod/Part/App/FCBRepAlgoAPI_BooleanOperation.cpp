@@ -35,6 +35,9 @@
 #include <TopoDS_Iterator.hxx>
 #include <Precision.hxx>
 #include <FuzzyHelper.h>
+// FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
+// of the program (docs/fission180/core-patches.md #61)
+#include <KernelGuard.h>
 #include <Base/Console.h>
 #include <exception>
 
@@ -147,9 +150,9 @@ void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progress
     }
     else {
 #if OCC_VERSION_HEX >= 0x070600
-        BRepAlgoAPI_BooleanOperation::Build(progressRange);
+        Part::kernelCall([&] { BRepAlgoAPI_BooleanOperation::Build(progressRange); });
 #else
-        BRepAlgoAPI_BooleanOperation::Build();
+        Part::kernelCall([&] { BRepAlgoAPI_BooleanOperation::Build(); });
 #endif
     }
     if (progressRange.UserBreak()) {

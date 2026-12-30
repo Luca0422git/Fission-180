@@ -7,7 +7,8 @@
 # or FreeCAD from before the branding pass (bin\FreeCAD.exe): the folder only needs
 # 'bin' and 'Mod' inside.
 # A copy of your old version is kept in <Fission 180>\Fission180-backups\<date> (outside Mod,
-# because FreeCAD loads every folder inside Mod).
+# because FreeCAD loads every folder inside Mod). The copies of the last two versions stay; older
+# ones are removed at the end of an update that went well (Remove-OldCopies).
 #
 # Easiest: double-click install_update.cmd (it starts this script and keeps the
 # window open). Everything that happens is also written to install_update.log.
@@ -32,6 +33,7 @@ $ErrorActionPreference = "Stop"
 if ($Quiet) { $NoPause = $true }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $log = Join-Path $here "install_update.log"
+$ready = Join-Path $here "install_update.installed"  # the elevated copy of this script writes it: the new version is in
 try { Start-Transcript -Path $log -Force -Append:$Elevated | Out-Null } catch { }
 
 function Finish($ok, $msg) {
@@ -64,6 +66,29 @@ function Wait-ForProcess($id) {
     if (Get-Process -Id $id -ErrorAction SilentlyContinue) { return $false }
     Start-Sleep -Seconds 1  # let Windows let go of the files
     return $true
+}
+
+function Wait-ForInstalled($id) {
+    # The elevated copy (process $id) works: until the new version is in, or it has ended. What it does after that
+    # (removing old copies) nobody has to wait for. $true: the new version is in.
+    while (Get-Process -Id $id -ErrorAction SilentlyContinue) {
+        if (Test-Path -LiteralPath $ready) { return $true }
+        Start-Sleep -Milliseconds 300
+    }
+    return (Test-Path -LiteralPath $ready)
+}
+
+function Has-Installed($child, $from, $to) {
+    # The elevated copy has ended, and did not say itself that the new version is in: its exit code tells. A process
+    # started without waiting for it may have no code to tell ($null); then the version that lies in the folder does.
+    $code = $null
+    try { $code = $child.ExitCode } catch { }
+    if ($null -ne $code) { return ($code -eq 0) }
+    try {
+        $new = [IO.File]::ReadAllText((Join-Path $from "VERSION")).Trim()
+        $there = [IO.File]::ReadAllText((Join-Path $to "VERSION")).Trim()
+        return (($new -ne "") -and ($new -eq $there))
+    } catch { return $false }
 }
 
 function Start-Program($folder, $name) {
@@ -263,6 +288,73 @@ function Compile-Python($root) {
     }
 }
 
+function Is-Link($item) {
+    return [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+}
+
+function Remove-Folder($folder) {
+    # The folder with all that is in it. A link in it goes, never what it leads to (Remove-Item -Recurse of
+    # Windows PowerShell 5.1 went through links). Returns the files and folders that stayed.
+    $stayed = 0
+    foreach ($item in @(([IO.DirectoryInfo]$folder).GetFileSystemInfos())) {
+        try {
+            if (($item -is [IO.DirectoryInfo]) -and -not (Is-Link $item)) {
+                $stayed += Remove-Folder $item.FullName
+            } else {
+                if (-not (Is-Link $item)) { $item.Attributes = [IO.FileAttributes]::Normal }  # (a read-only file)
+                $item.Delete()
+            }
+        } catch { $stayed += 1 }
+    }
+    if ($stayed -eq 0) { try { [IO.Directory]::Delete($folder) } catch { $stayed += 1 } }
+    return $stayed
+}
+
+function Remove-OldCopies($backups, $newest) {
+    # Each update copies the old version (110 MB), and nothing took the copies away again. The copies of the two
+    # last versions stay: of the one that was just replaced, and of the one before it, for when the update before
+    # this one had stopped half way. Two different ones: an update tried twice copies the same version twice (both
+    # stay, as nothing says which of them is whole). Only a folder that this script made is touched: named by date
+    # and time, with InitGui.py and VERSION in it, no link. $newest: the copy just made. Nothing in here stops an update.
+    $mark = ".removing"  # (a copy that is being removed is no copy to go back to: it gets another name first)
+    try {
+        $backups = (Get-Item -LiteralPath $backups -Force).FullName  # (.NET reads a path without a drive its own way)
+        $newest = (Get-Item -LiteralPath $newest -Force).FullName
+        $copies = @()
+        foreach ($dir in @(([IO.DirectoryInfo]$backups).GetDirectories())) {
+            if (Is-Link $dir) { continue }
+            if ($dir.Name -match ('^\d{8}-\d{6}' + [regex]::Escape($mark) + '$')) {
+                [void](Remove-Folder $dir.FullName)  # (what the last update could not remove)
+                continue
+            }
+            if ($dir.Name -notmatch '^\d{8}-\d{6}$') { continue }
+            $said = Join-Path $dir.FullName "VERSION"
+            if (-not ((Test-Path -LiteralPath (Join-Path $dir.FullName "InitGui.py") -PathType Leaf) -and
+                    (Test-Path -LiteralPath $said -PathType Leaf))) { continue }
+            $version = ([IO.File]::ReadAllText($said)).Trim()
+            if ($version -eq "") { continue }
+            $copies += New-Object PSObject -Property @{ Path = $dir.FullName; Name = $dir.Name; Version = $version
+                Last = ($dir.FullName -eq $newest) }
+        }
+        $keep = @()
+        foreach ($copy in @($copies | Sort-Object -Property Last, Name -Descending)) {
+            if ($keep -contains $copy.Version) { continue }
+            if ($keep.Count -lt 2) { $keep += $copy.Version; continue }
+            try {
+                [IO.Directory]::Move($copy.Path, $copy.Path + $mark)  # (all or nothing: refused while a file in it is open)
+                $stayed = Remove-Folder ($copy.Path + $mark)
+                $rest = ""
+                if ($stayed -gt 0) { $rest = " ($stayed files are in use: the next update removes them)" }
+                Write-Host "[Fission 180] the old copy $($copy.Name) of version $($copy.Version) is removed$rest"
+            } catch {
+                Write-Host "[Fission 180] the old copy $($copy.Name) could not be removed ($($_.Exception.Message)): harmless"
+            }
+        }
+    } catch {
+        Write-Host "[Fission 180] the old copies were not looked through ($($_.Exception.Message)): harmless"
+    }
+}
+
 $accessHelp = ("Windows did not allow Fission 180's files to be changed. Try this: (1) close Fission 180 " +
     "(also check Task Manager for 'Fission180' or 'FreeCAD'), (2) close every File Explorer window " +
     "showing the Fission 180 folder, (3) right-click install_update.cmd > 'Run as administrator'. " +
@@ -371,17 +463,33 @@ try {
                 # The elevated copy does the work and tells its result by its exit code; this one
                 # (not an administrator) starts Fission 180 again, so Fission 180 does not run elevated.
                 $argList += @("-Quiet", "-NoDialog")
+                try { [IO.File]::Delete($ready) } catch { }
+                $stale = Test-Path -LiteralPath $ready  # (of an earlier update, and it cannot be deleted: it says nothing)
                 try {
-                    $child = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+                    $child = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs -PassThru -WindowStyle Hidden
                 } catch {
                     try { Start-Transcript -Path $log -Append | Out-Null } catch { }
                     Finish $false ("Administrator permission was not given. " + $accessHelp)
                 }
-                try { Start-Transcript -Path $log -Append | Out-Null } catch { }
-                if ($child.ExitCode -ne 0) {
-                    Finish $false "The update could not be installed (see the log); the old version was put back."
+                try { [void]$child.Handle } catch { }  # (taken while it runs, or its exit code may be lost)
+                $said = "[Fission 180] Fission 180 was not started again"
+                $installed = (-not $stale) -and (Wait-ForInstalled $child.Id)
+                if (-not $installed) {
+                    try { $child.WaitForExit() } catch { [void](Wait-ForProcess $child.Id) }
+                    if (-not (Has-Installed $child $source $current)) {
+                        try { Start-Transcript -Path $log -Append | Out-Null } catch { }
+                        Finish $false "The update could not be installed (see the log); the old version was put back."
+                    }
                 }
-                if ($Restart) { Start-Program $Target $program; Write-Host "[Fission 180] Fission 180 started again" }
+                if ($Restart) {
+                    try {
+                        Start-Program $Target $program
+                        $said = "[Fission 180] Fission 180 started again"
+                    } catch { $said = "[Fission 180] could not start Fission 180 again: $($_.Exception.Message)" }
+                }
+                try { $child.WaitForExit() } catch { }  # (the log is the other one's until then)
+                try { Start-Transcript -Path $log -Append | Out-Null } catch { }
+                Write-Host $said
                 Finish $true "Update installed."
             }
             try {
@@ -448,8 +556,11 @@ try {
             Start-Program $Target $program
             Write-Host "[Fission 180] Fission 180 started again"
         } catch { Write-Host "[Fission 180] could not start Fission 180 again: $($_.Exception.Message)" }
+        if ($script:backup -ne "") { Remove-OldCopies (Split-Path -Parent $script:backup) $script:backup }
         Finish $true "Update installed. Fission 180 is starting again."
     }
+    if ($Elevated) { try { [IO.File]::WriteAllText($ready, "") } catch { } }  # (Fission 180 starts now: Wait-ForInstalled)
+    if ($script:backup -ne "") { Remove-OldCopies (Split-Path -Parent $script:backup) $script:backup }
     Finish $true "Update installed. Start Fission 180 again."
 } catch {
     $msg = $_.Exception.Message

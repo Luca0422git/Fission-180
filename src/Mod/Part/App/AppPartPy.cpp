@@ -95,6 +95,7 @@
 #include "modelRefine.h"
 #include "OCCError.h"
 #include "PartFeature.h"
+#include "CopyNames.h"  // FISSION180: core-patches.md #53
 #include "PartPyCXX.h"
 #include "Tools.h"
 #include "TopoShapeCompoundPy.h"
@@ -768,6 +769,15 @@ public:
             "              and 'mat' is the accumulated transformation matrix of that sub-object.\n"
             "           2: same as 1, but make sure 'subObj' is resolved if it is a link.\n"
             "* refine: refine the returned shape"
+        );
+        // FISSION180: core-patches.md #53
+        add_varargs_method(
+            "copyElementNames",
+            &Module::copyElementNames,
+            "copyElementNames([(object, its copy), ...]) -> [bool, ...]\n"
+            "Gives the shapes of copied objects (Document.copyObject) the element names of the\n"
+            "shapes they were copied from, as computing the copies would. All copied objects\n"
+            "belong in the list. False: that copy has no names yet, nothing was changed."
         );
         add_varargs_method(
             "splitSubname",
@@ -2734,6 +2744,41 @@ private:
         }
         Part::Feature::clearShapeCache();
         return Py::Object();
+    }
+
+    // FISSION180: core-patches.md #53
+    Py::Object copyElementNames(const Py::Tuple& args)
+    {
+        PyObject* list;
+        if (!PyArg_ParseTuple(args.ptr(), "O", &list)) {
+            throw Py::Exception();
+        }
+        std::vector<std::pair<App::DocumentObject*, App::DocumentObject*>> pairs;
+        const Py::Sequence sequence(list);
+        for (Py_ssize_t i = 0; i < sequence.size(); ++i) {
+            PyObject* source;
+            PyObject* copy;
+            const Py::Tuple pair(sequence[i]);
+            if (!PyArg_ParseTuple(
+                    pair.ptr(),
+                    "O!O!",
+                    &App::DocumentObjectPy::Type,
+                    &source,
+                    &App::DocumentObjectPy::Type,
+                    &copy
+                )) {
+                throw Py::Exception();
+            }
+            pairs.emplace_back(
+                static_cast<App::DocumentObjectPy*>(source)->getDocumentObjectPtr(),
+                static_cast<App::DocumentObjectPy*>(copy)->getDocumentObjectPtr()
+            );
+        }
+        Py::List res;
+        for (const bool done : Part::copyElementNames(pairs)) {
+            res.append(Py::Boolean(done));
+        }
+        return res;
     }
 
     Py::Object splitSubname(const Py::Tuple& args)
