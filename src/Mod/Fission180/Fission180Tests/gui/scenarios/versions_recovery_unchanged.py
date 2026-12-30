@@ -8,8 +8,12 @@ not change since its last copy is skipped. Writing one design's copy moved the c
 every tick rewrote both. The recovery timer is stopped and the ticks are made by hand:
 1. one changed design: the first tick writes it, the second writes nothing;
 2. a second changed design: the next tick writes it, the two ticks after it write nothing;
-3. a real change to the first design: the next tick writes its copy again (at least it).
+3. a real change to the first design: the next tick writes its copy again (at least it);
+4. FreeCAD's own autosave, set going in the first session of a profile, writes nothing beside them; it does when
+   Fission 180 is off.
 """
+
+import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -92,6 +96,29 @@ def changed_checks():
     h.check("after it, unchanged again: nothing written", S["changed_2"] == 0, S["changed_2"])
 
 
+def freecads_own():
+    """Its timer for this design, run out by hand (it takes 15 minutes)."""
+    from fission180 import versions_ui
+    from fission180.compat import QtCore, QtWidgets
+
+    saver = [c for c in QtWidgets.QApplication.instance().children() if c.metaObject().className() == "Gui::AutoSaver"][0]
+    timers = QtCore.QAbstractEventDispatcher.instance().registeredTimers(saver)
+    h.check("FreeCAD's autosave waits for these designs", len(timers) >= 2, len(timers))
+    file = os.path.join(S["a"].TransientDir, "fc_recovery_file.fcstd")
+
+    def run_out():
+        for timer in timers:
+            QtCore.QCoreApplication.sendEvent(saver, QtCore.QTimerEvent(timer.timerId))
+        return os.path.exists(file)
+
+    h.check("... and writes none while Fission 180 is on", not run_out(), file)
+    versions_ui._state["on"] = False
+    try:
+        h.check("... and does when it is off", run_out(), file)
+    finally:
+        versions_ui._state["on"] = True
+
+
 def cleanup():
     from fission180 import versions
 
@@ -125,6 +152,7 @@ h.run(
         tick("changed_1"),
         tick("changed_2"),
         changed_checks,
+        freecads_own,
         cleanup,
     ],
     paced_by="state",
