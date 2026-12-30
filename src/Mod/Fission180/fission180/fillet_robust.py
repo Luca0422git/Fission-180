@@ -251,7 +251,7 @@ def own_tolerance(base):
     """The largest tolerance of `base` as it was before a blend was tried on it: OpenCASCADE writes larger ones into
     corners the result shares with the part, and measured afterwards the part's own seemed as large as the result's (a
     bevel at a ball: 1.4 mm passed for sound)."""
-    return kernel_blend.remember(base).tolerance
+    return kernel_blend.own_tolerance(base)
 
 
 def passed(result):

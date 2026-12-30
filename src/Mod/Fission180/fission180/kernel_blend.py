@@ -73,6 +73,12 @@ def remember(shape, own_step=False):
     return part
 
 
+def own_tolerance(shape):
+    """The largest tolerance of `shape` before the first blend was tried on it (as it is now, when none was)."""
+    part = _known(shape)
+    return part.tolerance if part is not None else shape.getTolerance(1)
+
+
 def used(shape):
     """A blend of `shape` is good and may be kept: the corners it has in common with the part stay as loose as they are
     now, or it would no longer be valid."""
@@ -83,11 +89,11 @@ def used(shape):
 
 def put_back(shape, refused=True):
     """Undo what blends tried on `shape` did to it; its loose corners only when the last one is `refused`."""
-    import Part
-
     part = _known(shape)
     if part is None:
         return
+    import Part
+
     seam = shape_read.of("isSeam", "Edge")
     for edge, face in part.seams:
         if seam(edge, face):

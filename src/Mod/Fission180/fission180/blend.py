@@ -907,6 +907,8 @@ def _size_name(kind, options):
 def _build(kind, shape, edges, options):
     from . import kernel_blend
 
+    if kind != "fillet" and options.get("chamfer_type", "equal") not in ("equal", "two"):
+        return None  # distance + angle: no Python kernel call; the feature itself is checked
     with kernel_blend.whole(shape):
         return _built(kind, shape, edges, options)
 
@@ -918,12 +920,10 @@ def _built(kind, shape, edges, options):
     d1 = float(options.get("distance", 1.0))
     if ctype == "equal":
         return shape.makeChamfer(d1, edges)
-    if ctype == "two":
-        d2 = float(options.get("distance2", d1))
-        if options.get("flip"):  # Part's makeChamfer measures d1 on the first face
-            d1, d2 = d2, d1
-        return shape.makeChamfer(d1, d2, edges)
-    return None  # distance + angle: no Python kernel call; the feature itself is checked
+    d2 = float(options.get("distance2", d1))
+    if options.get("flip"):  # Part's makeChamfer measures d1 on the first face
+        d1, d2 = d2, d1
+    return shape.makeChamfer(d1, d2, edges)
 
 
 def trial(kind, info, refs, options):

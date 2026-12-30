@@ -21,11 +21,10 @@ Why the list holds:
   with the last of them.
 
 Off: the parameter BaseApp/Preferences/Mod/Fission180, OriginLists = false, for designs opened from then on.
+(vr_scene loads this one, and its tests run without FreeCAD: nothing of FreeCAD's is imported up here.)
 """
 
 import weakref
-
-import FreeCAD as App
 
 from . import warn
 
@@ -37,6 +36,8 @@ _SHARED = weakref.WeakValueDictionary()  # (the three axes' colours, how thick) 
 
 
 def wanted():
+    import FreeCAD as App
+
     return App.ParamGet("User parameter:BaseApp/Preferences/Mod/Fission180").GetBool("OriginLists", True)
 
 
@@ -109,6 +110,7 @@ def _marker_class():
         """FreeCAD's marker, with its place, picking and switch (its own methods), in fewer nodes."""
 
         def __init__(self, vobj):
+            import FreeCAD as App
             import UtilsAssembly
 
             coin.SoSwitch.__init__(self)
