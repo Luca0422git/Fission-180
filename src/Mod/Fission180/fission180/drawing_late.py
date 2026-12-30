@@ -400,10 +400,10 @@ def waiting(page):
         return False
 
 
-def put_off(page, moved=(), changed=True):
+def put_off(page, moved=(), changed=True, names=()):
     """Asked before a sheet is brought up to date after a change: True when that waits until it is needed. moved: names of
-    views whose parts were moved. changed False: only another look after the same change, which a sheet that was looked
-    after to the end does without."""
+    views whose parts were moved. names: of others that are to be drawn again. changed False: only another look after the
+    same change, which a sheet that was looked after to the end does without."""
     if changed:
         _lines.discard(_key(page))
     if follows(page):
@@ -412,7 +412,7 @@ def put_off(page, moved=(), changed=True):
         return False
     if changed or _key(page) not in _right:
         _right.discard(_key(page))
-        _wait(page, moved)
+        _wait(page, [*moved, *names])
         _moved.setdefault(_key(page), set()).update(moved)
         _watch(page)
     return True
