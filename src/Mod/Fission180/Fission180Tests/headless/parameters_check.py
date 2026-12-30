@@ -956,6 +956,38 @@ def each_step_asked_once(doc):
     expect(again["Pad", "Distance"]["expression"] == "", "the next list is read anew")
 
 
+@case
+def names_wait_for_a_dialog(doc):
+    """(2026-12-30) A design brought back in front while a dialog's undo step is open: the names its sizes had not got
+    yet were written into that step. After rendering pictures of a design with configurations there was an undo step
+    "Render" more."""
+    from fission180 import model_names, parameters
+
+    doc.UndoMode = 1
+    _sk, _w, _h, pad = solid(doc)
+    expect(not model_names.stored(pad), model_names.stored(pad))
+    doc.clearUndos()
+    opened = parameters._Opened()
+    opened.seen.add(doc.Name)  # (it has been looked through once: the step was made after that)
+    App.addDocumentObserver(opened)
+    hidden = App.newDocument("ParamsHidden", hidden=True)
+    hidden.UndoMode = 1
+    try:
+        doc.openTransaction("Render")
+        App.setActiveDocument(doc.Name)
+        App.setActiveDocument(hidden.Name)
+        hidden.openTransaction("Activate Configuration")
+        hidden.addObject("App::FeaturePython", "Row")
+        hidden.commitTransaction()
+        expect(doc.UndoCount == 0, doc.UndoNames)
+        App.closeActiveTransaction(True)  # (the dialog is closed)
+        App.setActiveDocument(doc.Name)
+        expect(model_names.stored(pad) and doc.UndoCount == 0, (model_names.stored(pad), doc.UndoNames))
+    finally:
+        App.removeDocumentObserver(opened)
+        App.closeDocument(hidden.Name)
+
+
 def main():
     done = 0
     for fn in CASES:

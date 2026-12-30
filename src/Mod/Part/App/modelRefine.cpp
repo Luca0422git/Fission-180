@@ -695,6 +695,11 @@ TopoDS_Face FaceTypedCylinder::buildFace(const FaceVectorType& faces) const
     if (surface.IsNull()) {
         return dummy;
     }
+    // FISSION180: a surface of its own (docs/fission180/core-patches.md #81). On the faces' own one the
+    // edges have their curves already, each piece's in its own turn of the seam: the face made of them
+    // was wrong, and a thread's solid with it. BRep_Tool::Surface() copies it only for a face with a
+    // location.
+    surface = Handle(Geom_CylindricalSurface)::DownCast(surface->Copy());
     std::vector<TopoDS_Wire> innerWires, encirclingWires;
     std::vector<TopoDS_Wire>::iterator wireIt;
     for (wireIt = allWires.begin(); wireIt != allWires.end(); ++wireIt) {
@@ -1070,6 +1075,8 @@ TopoDS_Face FaceTypedBSpline::buildFace(const FaceVectorType& faces) const
     if (!surface) {
         return {};
     }
+    // FISSION180: as for a cylinder: the curves on it are made anew (core-patches.md #81)
+    surface = Handle(Geom_BSplineSurface)::DownCast(surface->Copy());
     std::vector<TopoDS_Wire>::iterator wireIt;
     wireIt = wires.begin();
     BRepBuilderAPI_MakeFace faceMaker(surface, *wireIt);
