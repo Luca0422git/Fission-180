@@ -81,7 +81,7 @@ def push(study, kind, refs, **options):
 
 
 # (the limit is for a solver that hangs: less than test_sim_studies_freecad._run gives the whole program)
-def solve(study, stops=False, timeout=1700):
+def solve(study, stops=False, timeout=5000):  # (for one that hangs: 1700 s cut off a slow one, 2026-12-30)
     began = time.time()
     done = sim.solve(study, timeout=timeout)
     ended = done["reached"] >= done["end"]
@@ -718,7 +718,8 @@ def run(cases, word, kind, only):
             function(doc)
             done += 1
         except Exception:
-            bad("%s: %s" % (function.__name__, traceback.format_exc()))
+            why = traceback.format_exc()  # (what it was first: only this line is quoted when the test fails)
+            bad("%s: %s\n%s" % (function.__name__, why.strip().splitlines()[-1], why))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
     print("\n%s done %d" % (word, done), flush=True)

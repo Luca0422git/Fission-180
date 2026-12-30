@@ -59,7 +59,7 @@ import FreeCAD as App
 
 from . import extrude
 from . import merge_faces
-from .bodies import has_result
+from .bodies import has_result, opened, set_shape
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 TYPES = ("angle", "to", "full")
@@ -978,6 +978,7 @@ class RevolveFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        opened(obj)
 
     def execute(self, obj):
         base = obj.BaseFeature
@@ -1008,7 +1009,7 @@ class RevolveFeature:
                 "Intersect would leave %d separate pieces; a body holds one solid. "
                 "Change the profile or the angle." % len(result.Solids)
             )
-        obj.Shape = result.Solids[0]
+        set_shape(obj, result.Solids[0])
 
     def dumps(self):
         return None

@@ -814,11 +814,38 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  # The scenarios need the Linux AppImage and nothing else: not the Windows build, not the hour and a half of
+  # tests after the upload. A job cannot wait for one part of "build", so this one looks for the upload.
+  linux-ready:
+    needs: matrix
+    if: contains(needs.matrix.outputs.include, 'linux-64') && github.event.inputs.skip_scenarios != 'true' && github.event.inputs.android != 'only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Wait for the Linux AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          while :; do
+            state=$(gh api "$RUN/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100" --jq '.jobs[] | select(.name | startswith("build (linux-64")) | .status' || true)
+            found=$(gh api "$RUN/artifacts?per_page=100" --jq '.artifacts[].name | select(startswith("Fission180-Linux-"))' || true)
+            if [ -n "$found" ]; then echo "[Fission 180] there: $found"; exit 0; fi
+            if [ "$state" = completed ]; then
+              echo "::error::The Linux build ended without an AppImage (see its own log), so the scenarios cannot run."
+              exit 1
+            fi
+            sleep 30
+          done
+
   scenarios:
-    needs: [matrix, build]
+    needs: [matrix, linux-ready]
     # skip_scenarios (a build-machine test) never applies to tag builds (they have no inputs)
     if: >-
-      ${{ !cancelled() && contains(needs.matrix.outputs.include, 'linux-64')
+      ${{ !cancelled() && needs.linux-ready.result == 'success' && contains(needs.matrix.outputs.include, 'linux-64')
       && github.event.inputs.skip_scenarios != 'true' && github.event.inputs.android != 'only' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90

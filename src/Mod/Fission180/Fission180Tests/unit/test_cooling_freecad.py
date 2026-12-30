@@ -22,7 +22,8 @@ class Cooling(unittest.TestCase):
         self._check("cooling_setup_check", "setup", 31)
 
     def test_from_a_design_to_its_numbers(self):
-        self._check("cooling_check", "cooling", 19, timeout=2700, COOLING_CELLS="12000")  # (GitHub: about 17 minutes)
+        self._check("cooling_check", "cooling", 19, timeout=6600, COOLING_CELLS="12000")  # (GitHub: about 17 minutes,
+        # Luca's server 41 beside the other slow ones: the limit is for one that hangs)
 
 
 if __name__ == "__main__":
