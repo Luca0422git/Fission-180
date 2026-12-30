@@ -72,18 +72,40 @@ def collapse(coord_index, hidden):
     changes (also for lines already shrunk)."""
     if not hidden:
         return None
-    out, changed = [], False
-    for k, line in enumerate(polylines(coord_index)):
-        if k in hidden and line and not shrunk(line):
+    ends = _line_ends(coord_index)
+    out, taken = [], 0
+    for k in sorted(k for k in hidden if 0 <= k < len(ends)):  # (few of many: the rest is taken over as it is)
+        start = ends[k - 1] + 1 if k else 0
+        line = coord_index[start : ends[k]]
+        if line and not shrunk(line):
+            out += coord_index[taken:start]
             out += [line[0], line[0], -1]
-            changed = True
-        else:
-            out += line + [-1]
-    return out if changed else None
+            taken = ends[k] + 1
+    if not taken:
+        return None
+    out += coord_index[taken:]
+    if out[-1] >= 0:
+        out.append(-1)
+    return out
+
+
+def _line_ends(coord_index):
+    """The place of the -1 behind each line (of a last one without it: where it would be)."""
+    ends, at, find = [], 0, coord_index.index
+    try:
+        while True:
+            at = find(-1, at)
+            ends.append(at)
+            at += 1
+    except ValueError:
+        pass
+    if at < len(coord_index):
+        ends.append(len(coord_index))
+    return ends
 
 
 def count_lines(coord_index):
-    return len(polylines(coord_index))
+    return len(_line_ends(coord_index))
 
 
 # -- reading the solid ----------------------------------------------------------------------------

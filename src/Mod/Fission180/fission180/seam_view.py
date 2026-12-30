@@ -106,7 +106,7 @@ def apply(obj, node=None, now=False):
         if shape.isNull() or shape.countElement("Face") == 0:
             return 0
         index = list(node.coordIndex.getValues())
-        if not any(n >= 0 for n in index):
+        if max(index, default=-1) < 0:
             # nothing is drawn (a step hidden since the design was opened: every step but the
             # last): its lines come when it is shown, and the sensor hears them. Finding the
             # seams of every step held the window 8 s after opening a design of 210 steps.
