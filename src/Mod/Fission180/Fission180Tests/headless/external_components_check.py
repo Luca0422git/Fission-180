@@ -842,6 +842,53 @@ def check_save_copy_of_a_component_with_an_inserted_design():
         _close_all()
 
 
+# -- a design saved with changes of the other one that were not -----------------------------------
+def check_saved_with_unsaved_changes_of_the_other_design():
+    """Wheel is open with a change that is not saved; Cart takes it and is saved. Opened again, Cart shows the Wheel of
+    Wheel's file, and says so once. Nothing is said where nothing changed, nor twice of a Wheel that was saved since."""
+    from fission180 import design_insert
+
+    folder, cart, (comp,) = _project()
+    path = os.path.join(folder, "Cart.FCStd")
+
+    def again():
+        _close_all()
+        doc = App.openDocument(path)
+        one = design_insert.linked_components(doc)[0]
+        before = _volume(doc, one)
+        return doc, (before, design_insert.bring_up(doc), _volume(doc, one), design_insert.bring_up(doc))
+
+    try:
+        _doc, seen = again()
+        _out("nothing changed: nothing is said", seen == (1000, "", 1000, ""), seen)
+        doc = _doc
+        _wheel().getObject("Box").Length = 25
+        _wheel().recompute()
+        doc.recompute()
+        held = _volume(doc, design_insert.linked_components(doc)[0])
+        doc.save()
+        doc, seen = again()
+        words = "Shown as last saved in its own design: Wheel (this design still held another shape of it)."
+        _out("saved with an unsaved Wheel: the saved one is shown, and it is said",
+             held == 2500 and seen == (2500, words, 1000, ""), (held, seen))
+        # both: held with an unsaved change, and Wheel saved with another one since
+        _wheel().getObject("Box").Length = 25
+        _wheel().recompute()
+        doc.recompute()
+        doc.save()
+        _close_all()
+        wheel = App.openDocument(os.path.join(folder, "Wheel.FCStd"))
+        wheel.getObject("Box").Length = 30
+        wheel.recompute()
+        wheel.save()
+        doc, seen = again()
+        _out("Wheel saved since: that is what is said, once",
+             seen[2] == 3000 and seen[1].startswith("Brought up to date with the saved design: Wheel")
+             and "Shown as" not in seen[1] and seen[3] == "", seen)
+    finally:
+        _close_all()
+
+
 def main(only=None):
     checks = [
         v

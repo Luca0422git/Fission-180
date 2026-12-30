@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #88, #90), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #90), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -2517,6 +2517,53 @@ def deleting_ends_the_job():
         pool.setMaxThreadCount(threads)
 
 
+def booleans_check_what_is_new():
+    """#89: at the end of a boolean the tolerances of the whole result were checked, also of what came from the
+    inputs as it was, where nothing may be changed."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "booleans check what is new: not tried, not in this program (%d)" % number)
+        return
+    degree, count = 24, 100  # (a surface that takes long to ask, with many edges: this check was the dearest part)
+    surface = Part.BezierSurface()
+    surface.increase(degree, degree)
+    for i in range(degree + 1):
+        for j in range(degree + 1):
+            pole = V(40.0 * i / degree, 40.0 * j / degree, math.sin(i * 1.3) + math.cos(j * 1.1))
+            surface.setPole(i + 1, j + 1, pole, 1 + 0.01 * ((i + j) % 3))
+    corners = []
+    for i in range(count):
+        radius, angle = 0.4 + 0.03 * (i % 2), 2 * math.pi * i / count
+        corners.append(App.Base.Vector2d(0.5 + radius * math.cos(angle), 0.5 + radius * math.sin(angle)))
+    edges = [
+        Part.Geom2d.Line2dSegment(corners[i], corners[(i + 1) % count]).toShape(surface) for i in range(count)
+    ]
+    face = Part.Face(surface, Part.Wire(Part.sortEdges(edges)[0]))
+    face.validate()
+    away = Part.makeBox(1, 1, 1, V(20, 20, -50))
+    left = face.cut(away)
+    _print(left.isValid() and len(left.Edges) == count, "booleans check what is new: nothing cut off a face")
+    # (the general fuse is OpenCASCADE's own and still checks everything)
+    cut = _least(lambda: face.cut(away), 8)
+    fuse = _least(lambda: face.generalFuse([away]), 8)
+    text = "booleans check what is new: a cut far away takes %.2f times as long as a general fuse"
+    _print(cut < 1.6 * fuse, text % (cut / fuse))  # (1.2 to 1.3 with the patch, 1.9 to 2.6 without)
+
+    ball = Part.makeSphere(10)
+    drill = Part.makeCylinder(3, 30, V(4, 1, -15), V(0.1, 0.2, 1))
+    pieces = ball.generalFuse([drill])[0].Solids
+    drilled = ball.cut(drill)
+    same = [one for one in pieces if near(one.Volume, drilled.Volume)]
+
+    def tolerances(shape):
+        return [sorted(one.Tolerance for one in part) for part in (shape.Faces, shape.Edges, shape.Vertexes)]
+
+    right = drilled.isValid() and len(same) == 1 and tolerances(same[0]) == tolerances(drilled)
+    _print(right, "booleans check what is new: new edges have the tolerances that a general fuse gives them")
+
+
 class Kept:
     """A Python feature that is saved with its design (python_objects_are_freed)."""
 
@@ -2606,6 +2653,7 @@ CASES = (
     views_at_the_same_time,
     closing_does_not_wait,
     deleting_ends_the_job,
+    booleans_check_what_is_new,
     python_objects_are_freed,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )

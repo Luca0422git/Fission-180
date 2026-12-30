@@ -26,6 +26,7 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Copying a large component** (Paste New, Duplicate) takes less than half the time.
 - **Paste New** no longer computes all copies again in some designs made with an older version.
 - **Refining a detailed body** takes about half the time, less still for one that was moved.
+- **Small cuts and holes in a big body** can be computed a little quicker.
 - **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
 - **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
   that change a jointed body also compute its joints fewer times.
@@ -34,8 +35,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
 - **In VR, the first sketch** opens a little faster.
 - **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
-- **Extrude, Revolve, Sweep, Loft and Hole through other bodies:** the window comes to its turn more often while you type a number, and OK no longer cuts
-  a body a second time.
+- **Typing a number in Hole, Extrude, Revolve, Sweep or Loft** no longer makes the window stand still while everything built on it is computed: you can
+  turn the view and go on typing. OK no longer cuts a body a second time.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
 - **When an AI app looks at a big design for the first time**, or changes an early step of it, the window keeps responding and Stop works at once.
@@ -49,6 +50,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
 - **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
 - **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
+- **A design saved, or recovered after a crash, while a design inserted in it was open with unsaved changes** shows that part as it was last saved in
+  its own file when it is opened again. It did so before too, but now it tells you.
 - **A spring made of one long tube** no longer shows its turns through one another in a drawing.
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
@@ -61,6 +64,7 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
+- **A sweep that cannot be joined to the body**, or cut out of it, now says so, and what may help.
 - **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
   had moved along the extrude; a saved design gets the right length the next time that step is computed.
 - **Spun Profile** in a part that was moved is drawn on the part's axis; it lay beside the part. An outline made before stays where it is, for what was built
