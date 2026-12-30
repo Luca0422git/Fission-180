@@ -9,7 +9,7 @@ every tick rewrote both. The recovery timer is stopped and the ticks are made by
 1. one changed design: the first tick writes it, the second writes nothing;
 2. a second changed design: the next tick writes it, the two ticks after it write nothing;
 3. a real change to the first design: the next tick writes its copy again (at least it);
-4. FreeCAD's own autosave, set going in the first session of a profile, writes nothing beside them; it does when
+4. FreeCAD's own autosave, set going at every start, writes nothing beside them; it does when
    Fission 180 is off.
 """
 
