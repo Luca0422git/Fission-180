@@ -106,6 +106,7 @@
 // FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
 // of the program (docs/fission180/core-patches.md #61)
 #include "KernelGuard.h"
+#include "KeptShape.h"
 
 #include <App/ElementMap.h>
 #include <App/ElementNamingUtils.h>
@@ -4154,6 +4155,7 @@ TopoShape& TopoShape::makeElementFillet(
     if (edges.empty()) {
         FC_THROWM(NullShapeException, "Null input shape");
     }
+    KeptInput input(shape.getShape());  // FISSION180: core-patches.md #67
     BRepFilletAPI_MakeFillet mkFillet(shape.getShape());
     for (auto& e : edges) {
         if (e.isNull()) {
@@ -4165,7 +4167,9 @@ TopoShape& TopoShape::makeElementFillet(
         }
         kernelCall([&] { mkFillet.Add(radius1, radius2, TopoDS::Edge(edge)); });
     }
-    return makeElementShape(mkFillet, shape, op);
+    makeElementShape(mkFillet, shape, op);
+    input.done();
+    return *this;
 }
 
 TopoShape& TopoShape::makeElementChamfer(
@@ -4187,6 +4191,7 @@ TopoShape& TopoShape::makeElementChamfer(
     if (edges.empty()) {
         FC_THROWM(NullShapeException, "Null input shape");
     }
+    KeptInput input(shape.getShape());  // FISSION180: core-patches.md #67
     BRepFilletAPI_MakeChamfer mkChamfer(shape.getShape());
     for (auto& e : edges) {
         const auto& edge = e.getShape();
@@ -4217,7 +4222,9 @@ TopoShape& TopoShape::makeElementChamfer(
                 break;
         }
     }
-    return makeElementShape(mkChamfer, shape, op);
+    makeElementShape(mkChamfer, shape, op);
+    input.done();
+    return *this;
 }
 
 TopoShape& TopoShape::makeElementGeneralFuse(
