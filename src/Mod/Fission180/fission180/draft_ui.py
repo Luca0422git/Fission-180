@@ -75,6 +75,7 @@ SEARCHING = "Finding the steepest angle that fits…"
 WORKING = "Working out the drafted walls…"
 CLOSING = "Working out the drafted walls. The dialog closes when they are done."
 AT_ONCE = 0.1  # seconds: a draft that takes longer is made piece by piece, a little in each turn
+LONG_COST = 0.3  # seconds: what a draft made in pieces counts as (0.45 s of rest while held)
 NO_MOVE = (
     "Not available yet: moving the parting line needs a step face where the two sides meet, "
     "which OpenCASCADE's draft does not make. Use Fix Parting Line."
@@ -221,6 +222,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._worked = None  # what the last one that ended was for (its result is kept by drafting)
         self._work_line = None  # what the "it is working" line says of it (busy.aside)
         self._ok_waits = False  # OK was pressed meanwhile: it follows when all is there (_ok_now)
+        self._long = False  # the last draft worked out was one of these (_tick)
         self._sound_upto = {}  # picks and options -> the steepest angle found to give a sound solid
         self.limit_init()  # an angle past what the faces take stops at the steepest that works
         self.limits.budget = self.LIMIT_BUDGET
@@ -1161,6 +1163,12 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             super()._tick()
         finally:
             self._ticking = False
+        if self._long:
+            # only a part of such a draft was in this preview: the next one waits for the hand to rest
+            # as after a slow preview (a single call of OpenCASCADE can still hold up the mouse)
+            self._preview_cost = max(getattr(self, "_preview_cost", None) or 0.0, LONG_COST)
+            if taskui.button_held():
+                self._held_cost = self._preview_cost
         self._ok_now()
 
     def schedule(self, settle=False):
@@ -1322,6 +1330,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 if time.perf_counter() - began >= AT_ONCE:
                     break
             else:
+                self._long = False
                 return True
         except Exception as exc:  # (not a refusal: the step meets it too, and says so)
             warn("Draft, in pieces: %s" % exc)
@@ -1329,6 +1338,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._work = value_limits.Background(
             lambda _clock: piecewise.in_turns(pieces), self._work_done, key, self._dragging
         )
+        self._long = True
         self._work.start()
         self._work_line = busy.aside("Draft: working out the walls")
         self.error = None
