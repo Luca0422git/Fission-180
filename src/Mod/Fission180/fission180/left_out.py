@@ -58,7 +58,20 @@ def catch_up(doc, red, changed):
     if views and App.GuiUp:
         from . import drawing_exploded, drawing_ui
 
-        drawing_exploded.STALE.update((doc.Name, v.Name) for v in views)
-        drawing_ui.recompute_stale(doc.Name)
         done += [v.Label for v in views]
+        now = [v for v in views if not _on_a_sheet_nobody_sees(v)]
+        if now:
+            drawing_exploded.STALE.update((doc.Name, v.Name) for v in now)
+            drawing_ui.recompute_stale(doc.Name)
     return done
+
+
+def _on_a_sheet_nobody_sees(view):
+    """Then the view is drawn when somebody looks at its sheet (drawing_late), as without a red step."""
+    from . import drawing, drawing_late
+
+    page = drawing.page_of(view)
+    if page is None or not drawing.kind(page) or not drawing_late.put_off(page, names=[view.Name]):
+        return False
+    view.purgeTouched()
+    return True

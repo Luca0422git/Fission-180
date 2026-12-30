@@ -1542,6 +1542,7 @@ def write_design_xml(path, xml, extra=None):
     os.close(handle)
     try:
         with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w") as dst:
+            dst.comment = src.comment  # (which drawings were not drawn yet: drawing_late)
             for item in src.infolist():
                 data = src.read(item.filename)
                 if item.filename == "Document.xml":

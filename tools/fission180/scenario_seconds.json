@@ -1257,6 +1257,7 @@
 "surface_extrude": 27,
 "surface_extrude_starts": 25,
 "surface_misc": 38,
+"surface_never_ends": 40,
 "surface_patch": 40,
 "surface_patch_inner": 19,
 "surface_patch_weight": 19,

@@ -702,7 +702,7 @@ def _reference_curves(sketch):
 # -- a drawing -------------------------------------------------------------------------------
 def drawing_facts(page, which="all"):
     """Counts for a drawing's Export PDF / DXF (all sheets, or the current one)."""
-    from . import drawing
+    from . import drawing, drawing_late
 
     out = {}
     if page is None:
@@ -717,6 +717,7 @@ def drawing_facts(page, which="all"):
     out["sheets_left"] = max(0, len(every) - len(pages))
     hidden = dims = symbols = tables = curves = hatched = texts = 0
     for sheet in pages:
+        drawing_late.ready(sheet)
         try:
             if bool(drawing._get(sheet, "Fission180TitleBlock", True)):
                 texts += 1

@@ -63,7 +63,7 @@ while [ $# -gt 0 ]; do
         --freecad) FREECAD_DIR="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         --only) ONLY="$2"; shift 2 ;;
-        --scenario) SCENARIO="$2"; ONLY="scenarios"; shift 2 ;;
+        --scenario) SCENARIO="${2// /,}"; ONLY="scenarios"; shift 2 ;;  # ("a b c" ran nothing and said "all passed")
         --repeat)
             REPEAT="$2"
             if ! [[ "${REPEAT}" =~ ^[0-9]+$ ]] || [ "${REPEAT}" -lt 1 ]; then
@@ -614,7 +614,7 @@ run_scenarios() {
         [ -z "${SCENARIO:-}" ] && python3 "${REPO}/tools/fission180/red_again.py" write \
             "${OUT}/scenarios_red.json" "${key}" "${SHARD_INDEX}/${SHARD_COUNT}" "${red[@]}"
     fi
-    if [ "${#chosen[@]}" -eq 0 ] && [ -z "${SCENARIO:-}" ]; then
+    if [ "${#chosen[@]}" -eq 0 ] && { [ -z "${SCENARIO:-}" ] || [ "${SHARD_COUNT}" -le 1 ]; }; then
         echo "== [Fission 180] no scenario ran"
         FAILED+=("scenarios (none ran)")
     fi

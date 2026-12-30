@@ -2969,16 +2969,36 @@ def _keep_timeline_place(new, old):
     from . import configurations
 
     configurations.step_replaced(old, new)  # (its columns in the configuration table)
+    stood.goes_on(old, new)
+    take_timeline_place(new, timeline_place(old))
+
+
+def timeline_place(step):
+    """Where `step` is in the timeline and its group, for take_timeline_place once it is gone; None: unknown."""
     try:
         from . import timeline_ops
 
-        key = timeline_ops._key(old)
+        gid = getattr(step, timeline_ops.GROUP, "") or ""
+        return float(timeline_ops._key(step)), gid, getattr(step, timeline_ops.GROUP_NAME, "") or ""
+    except Exception as exc:
+        from . import warn
+
+        warn("extrude: the timeline place was not kept: %s" % exc)
+        return None
+
+
+def take_timeline_place(new, place):
+    if place is None:
+        return
+    try:
+        from . import timeline_ops
+
+        key, gid, group = place
         rank = timeline_ops.RANK
         timeline_ops._add_prop(new, "App::PropertyFloat", rank, "Place in the design timeline")
-        setattr(new, rank, float(key))
-        gid = getattr(old, timeline_ops.GROUP, "") or ""
+        setattr(new, rank, key)
         if gid:
-            timeline_ops._set_group(new, gid, getattr(old, timeline_ops.GROUP_NAME, "") or "")
+            timeline_ops._set_group(new, gid, group)
     except Exception as exc:
         from . import warn
 

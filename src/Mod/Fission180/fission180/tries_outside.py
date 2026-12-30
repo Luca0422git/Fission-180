@@ -10,6 +10,7 @@ back takes the other program with it, not this one: it does not fit.
     question.answer()     None while it is worked out, then an Answer: fits, why, seconds
     question.drop()
     vetted(key, [module, function, shapes, arguments], work)     work(), made there first: see there
+    with no_wait() as asked: ...     for a dialog: vetted() asks and does not wait
 
 The function gets (shapes, *arguments) and raises when it does not fit. The program stays IDLE_S for the next question:
 its start takes longer than most tries (warm() begins it before there is one).
@@ -18,6 +19,7 @@ This file is also what that program runs (main(), at the end): a JSON object per
 as files in one folder."""
 
 import collections
+import contextlib
 import json
 import os
 import queue
@@ -42,6 +44,7 @@ _NOW = {"program": None, "timer": None, "none": False}
 _LOCK = threading.RLock()
 _FATE = {}  # {key: does OpenCASCADE come back from that call?}, newest last
 FATES = 500
+_WAITS = []  # the lists of no_wait(), the innermost last
 _THERE = {}  # in the other program: {"say": tells this one, "fatal": the keys of calls not to be made}
 
 Answer = collections.namedtuple("Answer", "fits why seconds")
@@ -52,6 +55,34 @@ class Fatal(Exception):
     """OpenCASCADE crashes on this call, or never comes back from it: it was not made."""
 
 
+class Later(Fatal):
+    """It is being tried in the program beside this one, and a dialog waits for that (no_wait())."""
+
+
+@contextlib.contextmanager
+def no_wait():
+    """In this block vetted() does not stand still for the program beside this one: Later, and the list it gives has
+    (key, Question), for a dialog to wait for with its window alive (value_limits.Heard) and build again after heard()."""
+    asked = []
+    _WAITS.append(asked)
+    try:
+        yield asked
+    finally:
+        _WAITS.pop()
+
+
+def heard(key, answer):
+    """What a Question of no_wait()'s said: vetted() goes by it. False: it could not say, vetted() has to."""
+    if answer.fits is not None:
+        _know(key, answer.fits)
+    return answer.fits is not None
+
+
+def there_is():
+    """Is there a program beside this one (or is this it)? On a headset there is none."""
+    return bool(_THERE) or warm() is not None
+
+
 def _know(key, comes_back):
     _FATE.pop(key, None)
     _FATE[key] = comes_back
@@ -59,11 +90,12 @@ def _know(key, comes_back):
         del _FATE[old]
 
 
-def vetted(key, question, work):
+def vetted(key, question, work, limit=None):
     """work(), a call on which OpenCASCADE may crash or never come back, and FreeCAD with it: it is made in the program
     beside this one first (`question`: ask()'s arguments, a function that raises nothing), and here only when it came
     back there. Fatal when it did not. `key` (a text) says the same call in both programs, each is made there once.
-    Without such a program it is made here, as before there was one."""
+    Without such a program it is made here, as before there was one. `limit`: seconds, for a call that is not worth
+    RISK_S: what came back there is made here once more, and the window stands still as long."""
     if _THERE:  # (this is that program: whoever asked learns what it was at, and asks again without it)
         if key in _THERE["fatal"]:
             raise Fatal(key)
@@ -73,7 +105,10 @@ def vetted(key, question, work):
         finally:
             _THERE["say"]({"safe": key})
     if key not in _FATE:
-        asked = ask(*question, limit=RISK_S[0])
+        asked = ask(*question, limit=limit or RISK_S[0])
+        if asked is not None and _WAITS:
+            _WAITS[-1].append((key, asked))
+            raise Later(key)
         while asked is not None and asked.answer() is None:
             time.sleep(0.002)
         if asked is not None and asked.answer().fits is not None:

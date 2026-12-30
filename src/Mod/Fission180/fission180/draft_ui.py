@@ -1668,8 +1668,6 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.error = str(exc)
             return
         for member, follower in zip(self.members, followers):
-            if member.target is not follower:  # (a body added now: the plane stands where it does for the others)
-                stood.hand_over(self.target, follower)
             member.target = follower
 
     def show_status(self):
