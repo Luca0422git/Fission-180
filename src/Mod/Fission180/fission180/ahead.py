@@ -171,9 +171,15 @@ def opened(doc):
         warn("read ahead: %s" % exc)
 
 
+def closed(name):
+    """Design `name` is closed: nothing more is read of it, and what a job was in the middle of is let go."""
+    _queue.closed(name)
+
+
 def install():
-    from . import doc_opened, model_names, picks
+    from . import bodies, doc_opened, model_names, picks
 
     add(model_names.ahead)
     add(picks.ahead)
+    add(bodies.boxes_ahead)
     doc_opened.on_opened(opened)
