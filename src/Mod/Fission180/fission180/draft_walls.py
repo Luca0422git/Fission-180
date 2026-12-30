@@ -24,6 +24,11 @@ on past the end and the filling stops at that face, so the face meets W like Fus
 
 Walls that touch each other are drafted together in one cut and one fuse: tangent chains of
 flat, round and free-form walls stay tangent.
+
+What comes out is looked at (misplaced): a face that lies on no drafted wall and on no face that
+is not drafted means that a piece of a wall was left standing. Then drafting._walls tries it slab
+by slab, or the draft is refused. (Before, 10 of 36 made-up parts of two prisms came out wrong,
+judged by their sections, and were reported as done: 2026-12-30.)
 """
 
 import math
@@ -38,6 +43,12 @@ def _err(message):
     from .drafting import DraftError
 
     return DraftError(message)
+
+
+def _unfit(message):
+    from .drafting import Unfit
+
+    return Unfit(message)
 
 
 def _unit(vector):
@@ -547,7 +558,7 @@ class _Wall:
         offset = depth if outward else -depth
         thick = kernel_offset.offset(self.face, offset, TOL, fill=True)
         if thick.isNull() or not thick.Solids:
-            raise _err("%s could not be thickened (offset %.3g)." % (self.name, depth))
+            raise _unfit("%s could not be thickened (offset %.3g)." % (self.name, depth))
         thick = thick.Solids[0]
         # makeOffsetShape follows the face's own orientation: check the side
         um = 0.5 * (self.u0 + self.u1)
@@ -793,7 +804,7 @@ def _pieces(slab, tool):
     try:
         result, _map = slab.generalFuse(list(tool.Faces), 1e-6)
     except Exception as exc:
-        raise _err("The drafted wall could not be cut into the part: %s" % exc)
+        raise _unfit("The drafted wall could not be cut into the part: %s" % exc)
     solids = [s for s in result.Solids if s.Volume > 1e-12]
     return solids or [slab]
 
@@ -885,6 +896,50 @@ def _tangent(shape, wall, end, other):
 def _depth(go, radius):
     """The slab's depth: past the furthest the drafted wall goes, short of folding over."""
     return go + min(0.5 * (radius - go), 0.5 * go + 0.05)
+
+
+MISPLACED = (
+    "The drafted walls could not be fitted to the faces next to them. Try another angle, or "
+    "draft fewer faces at a time."
+)
+NEAR = 2e-3  # mm: how well a drafted free-form wall is met (its rows are approximations)
+SLIGHT = 0.003  # of what the draft moves: so small a sliver is no reason to refuse the draft
+
+
+def misplaced(shape, out, walls):
+    """How much (mm3, roughly) of `out`, `shape` with the `walls` (_Wall, as drafted) tilted, is not
+    where it belongs: each of its faces lies on a drafted wall or on a face of the part that is not
+    drafted (then 0.0). OpenCASCADE's split of a slab can do nothing without a word: the wall then
+    stood upright as before and the draft was reported as done; or a slab's own end stays in the
+    part. (Not judged by the volume: GProp reads some of these sound shapes 1 % off.)"""
+    from .drafting import _inner_point
+
+    names = {wall.name for wall in walls}
+    others = []
+    for i, face in enumerate(shape.Faces, start=1):
+        if "Face%d" % i not in names:
+            others.append((face.Surface, face.Tolerance))
+    wrong = 0.0
+    for face in out.Faces:
+        point = _inner_point(face)
+        if any(_on_surface(surface, point, 1e-5 + slack) for surface, slack in others):
+            continue
+        off = float("inf")
+        for wall in walls:
+            t, h = wall.side_of(point)
+            off = min(off, abs(t - wall.shift(h)))
+        if off > NEAR:
+            wrong += off * face.Area
+    return wrong
+
+
+def _on_surface(surface, point, reach):
+    try:
+        if surface.TypeId == "Part::GeomPlane":
+            return abs((point - surface.Position).dot(surface.Axis)) < reach
+        return (surface.value(*surface.parameter(point)) - point).Length < reach
+    except Exception:
+        return False
 
 
 def draft(shape, names, hinge, pull, angle):
@@ -1017,12 +1072,12 @@ def draft(shape, names, hinge, pull, angle):
         if adds:
             result = result.fuse(adds)
     except Exception as exc:
-        raise _err("The drafted walls could not be joined to the part: %s" % exc)
+        raise _unfit("The drafted walls could not be joined to the part: %s" % exc)
     solids = [s for s in result.Solids if s.Volume > 1e-9]
     if not solids:
-        raise _err("The draft leaves no solid.")
+        raise _unfit("The draft leaves no solid.")
     if len(solids) > len(shape.Solids):
-        raise _err("This draft would cut the part into pieces. Try a smaller angle.")
+        raise _unfit("This draft would cut the part into pieces. Try a smaller angle.")
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     try:
         refined = merge_faces.refined(out)  # the slab ends merge into the flat top / bottom
@@ -1039,5 +1094,11 @@ def draft(shape, names, hinge, pull, angle):
         out = out.copy()
         out.fix(1e-7, 1e-7, 1e-7)
         if not out.isValid():
-            raise _err("The drafted part is not a valid solid. Try a smaller angle.")
+            raise _unfit("The drafted part is not a valid solid. Try a smaller angle.")
+    wrong = misplaced(shape, out, list(walls.values()))
+    if wrong:
+        moved = sum(0.5 * max(go[name]) * wall.face.Area for name, wall in walls.items())
+        unfit = _unfit(MISPLACED)
+        unfit.nearly = out if wrong < SLIGHT * moved else None
+        raise unfit
     return out
