@@ -14,10 +14,10 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in big designs
 
-- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design most of them take about
-  a second now, where each one took nine to eleven. Some still take as long as before.
-- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that often takes about
-  a second now, where it took eight. It is not that quick every time yet. Also after drawing from another part's edge, along an existing line, or in a sketch with a line through a circle.
+- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design that can take about
+  a second now, where each one took nine to eleven, but not every time yet.
+- **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that can take about
+  a second now, where it took eight, but not every time yet. Also after drawing from another part's edge, along an existing line, or in a sketch with a line through a circle.
 - **Typing a number** in Revolve, Sweep, Loft, Pipe, Box, Cylinder, Sphere, Torus, Coil and Gear no longer holds up the window while Fission looks at the
   bodies around the new shape.
 - **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
