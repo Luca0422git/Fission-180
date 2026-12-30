@@ -53,7 +53,7 @@ import re
 import FreeCAD as App
 
 from . import change_log, curves, doc_epoch, failed_steps, lineage, log, params_recompute, pattern_copies
-from . import projected_curves, revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
+from . import coil_touch, projected_curves, revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -1615,6 +1615,7 @@ class Keeper:
                 return  # (computed again from there: this was called for that already)
             _surface_goes_on(obj)
             revolve_guard.put_right(obj)
+            coil_touch.put_right(obj)
             self.has_shape(obj)
             remember(obj)
         except Exception as exc:
