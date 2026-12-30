@@ -29,7 +29,7 @@ class SplitToolGoneChecks(unittest.TestCase):
         output = (run.stdout + run.stderr).replace("\r", "\n")
         done = re.search(r"split gone done (\d+)", output)
         self.assertIsNotNone(done, output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 102, output[-3000:])
+        self.assertGreaterEqual(int(done.group(1)), 103, output[-3000:])
         self.assertNotIn("split gone BAD", output)
 
 

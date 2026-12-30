@@ -25,7 +25,7 @@ pieces, which follow the step when earlier steps change).
 
 import FreeCAD as App
 
-from . import bodies, split
+from . import bodies, split, stood
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SilhouetteSplit"
@@ -191,6 +191,7 @@ class SilhouetteSplitFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -265,6 +266,7 @@ def preview_pieces(options, feature=None):
     return split.in_order(feature, META, [kept] + others, body) if others else [kept]
 
 
+@stood.asked_for("feature")
 def build(options, feature=None, name="SilhouetteSplit"):
     """Create the step (or update ``feature``); the split operations add a body per extra
     piece (split.py's pieces). Returns the step."""

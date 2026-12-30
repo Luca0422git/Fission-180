@@ -12,7 +12,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import warn
+from . import stood, warn
 from .compat import QtWidgets
 
 ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"
@@ -190,8 +190,8 @@ def global_shape(obj, short, copy=True):
         parent = obj.getParentGeoFeatureGroup()
     except Exception:
         parent = None
-    if parent is not None and obj.TypeId not in ("App::Plane", "App::Line"):
-        place = parent.getGlobalPlacement()
+    if obj.TypeId not in ("App::Plane", "App::Line"):
+        place = stood.place_of(parent) if parent is not None else stood.loose_place(obj)
         if not place.isIdentity():
             if not copy:
                 element = element.copy()
