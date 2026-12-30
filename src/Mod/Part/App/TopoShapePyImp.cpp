@@ -94,6 +94,7 @@
 #include <Mod/Part/App/TopoShapeWirePy.h>
 
 #include "OCCError.h"
+#include "HlrUpdate.h"
 #include "PartPyCXX.h"
 #include "ShapeMapHasher.h"
 // FISSION180: each kernelCall() in this file: a crash inside OpenCASCADE is a failed step, not the end
@@ -1876,7 +1877,11 @@ PyObject* TopoShapePy::reflectLines(PyObject* args, PyObject* kwds) const
         const TopoDS_Shape& shape = this->getTopoShapePtr()->getShape();
         HLRAppli_ReflectLines reflect(shape);
         reflect.SetAxes(v.x, v.y, v.z, p.x, p.y, p.z, u.x, u.y, u.z);
-        reflect.Perform();
+        {
+            // FISSION180: a view on a page may be computed at the same time (core-patches.md #84)
+            const std::lock_guard<std::mutex> lock(outlineMutex());
+            kernelCall([&reflect] { reflect.Perform(); });
+        }
         TopoDS_Shape lines
             = reflect.GetCompoundOf3dEdges(t, Base::asBoolean(vis), Base::asBoolean(in3d));
         return new TopoShapePy(new TopoShape(lines));

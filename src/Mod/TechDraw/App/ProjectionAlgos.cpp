@@ -37,6 +37,7 @@
 # include <TopoDS_Shape.hxx>
 
 
+#include "HiddenLines.h"
 #include "ProjectionAlgos.h"
 #include "TechDrawExport.h"
 
@@ -74,14 +75,11 @@ ProjectionAlgos::~ProjectionAlgos()
 
 void ProjectionAlgos::execute()
 {
-    Handle( HLRBRep_Algo ) brep_hlr = new HLRBRep_Algo;
-    brep_hlr->Add(Input);
-
     gp_Ax2 transform(gp_Pnt(0, 0, 0), gp_Dir(Direction.x, Direction.y, Direction.z));
     HLRAlgo_Projector projector( transform );
-    brep_hlr->Projector(projector);
-    brep_hlr->Update();
-    brep_hlr->Hide();
+    // FISSION180: a view on a page may be computed at the same time (core-patches.md #84)
+    std::vector<gp_Pnt> leftOut;
+    Handle( HLRBRep_Algo ) brep_hlr = findHiddenLines(Input, projector, 0, leftOut);
 
     // extracting the result sets:
     HLRBRep_HLRToShape shapes( brep_hlr );

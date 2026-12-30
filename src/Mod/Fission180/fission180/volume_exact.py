@@ -32,7 +32,9 @@ OPEN = 1e-5  # of the area: directions that add up to more than this are not tho
 # piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
 WIDE = 1e-3  # of the area: at most so much more for edges the kernel left open
 SETTLED = 1e-9  # of all of it: a stretch is halved until its sums change by less (_Patch.settle) ...
-HALVED = 10  # ... or so many times (a hose whose section turns over within a hundredth of a mm)
+HALVED = 10  # ... or so many times (a hose whose section turns over within a hundredth of a mm) ...
+SPREAD = 2, 8  # ... or until so many times as many stretches change as at first, and more than so many (a fold)
+GRID = 100_000  # places of a patch worked out in one piece (settle): 17 sums each, and twice that on the way
 SANE = 0.03  # (FreeCAD's own area is up to 1 % off on a stretched face)
 STEPS = 16  # an outline's curve in so many stretches, at least
 EXACT_DEGREE = 5  # (PLACES points are exact to degree 15: the volume of a patch of degree d is of 3 d - 1)
@@ -587,20 +589,33 @@ class _Patch:
     def settle(self):
         """The stretches of a rational patch, or of one of a high degree, cut in half until the sums over them stay the
         same. (What the kernel sweeps is of degree 10 along the path, and where a hose's section turns over, within a
-        hundredth of its length, 1e-3 of the volume was missing: the hose was taken for one that is open.)"""
+        hundredth of its length, 1e-3 of the volume was missing: the hose was taken for one that is open.)
+
+        What changes there is a place or two, however often they are halved. Where a patch folds over (moved in further
+        than it is bent: the inside of a shelled form, past the outline mostly) the fold runs across every stretch, each
+        halving finds more that change, and none settles: 16 GB of memory were not enough for one face (2026-12-30). Such
+        a patch is left at two halvings, or as it is when it is moved: at a corner that is drawn together to a point (a
+        form has them) the way to move it is 0/0, and the finer it is read there the worse are the sums."""
+        whole = list(self.knots)
         far = np.abs(self.poles).max() / (1.0 if self.weights is None else np.abs(self.weights).min())
         for which in (0, 1, 0):  # (what is summed across may have been too coarse for the first)
             every, degree, breaks = self.knots[which]
             now = self._strips(which, breaks)
             allowed = SETTLED * np.abs(now[:, 1]).sum() * far**FAR
-            found, ends = [breaks], np.stack([breaks[:-1], breaks[1:]], axis=1)
+            found, ends, first = [breaks], np.stack([breaks[:-1], breaks[1:]], axis=1), 0
             for _ in range(HALVED):
                 middle = ends.mean(axis=1)
                 halves = np.stack([ends[:, 0], middle, middle, ends[:, 1]], axis=1).reshape(-1, 2)
                 parts = self._strips(which, halves)
                 moved = (np.abs(parts[::2] + parts[1::2] - now) > allowed).any(axis=1)
-                if not moved.any():
+                many = int(moved.sum())
+                if not many:
                     break
+                first = first or many
+                if many > max(SPREAD[0] * first, SPREAD[1]):
+                    self.knots[which] = (every, degree, np.unique(np.concatenate(found[:3])))
+                    self.knots = whole if self.moved else self.knots
+                    return
                 found.append(middle[moved])
                 ends, now = halves[np.repeat(moved, 2)], parts[np.repeat(moved, 2)]
             self.knots[which] = (every, degree, np.unique(np.concatenate(found)))
@@ -609,9 +624,13 @@ class _Patch:
         """The sums over each stretch along u (0) or v (1), right across the patch. ends: its breaks, or [[a, b], ...]."""
         if ends.ndim == 1:
             ends = np.stack([ends[:-1], ends[1:]], axis=1)
+        across, by = self._spread(1 - which)
+        some = max(1, GRID // (PLACES * len(across)))
+        return np.concatenate([self._some(which, ends[k : k + some], across, by) for k in range(0, len(ends), some)])
+
+    def _some(self, which, ends, across, by):
         half = np.diff(ends, axis=1) / 2.0
         at, weight = (ends[:, :1] + half + half * _X).ravel(), (half * _W).ravel()
-        across, by = self._spread(1 - which)
         found = self._grid(at, across) if which == 0 else np.swapaxes(self._grid(across, at), 0, 1)
         return np.einsum("xyk,x,y->xk", found, weight, by).reshape(len(ends), PLACES, SUMS).sum(axis=1)
 

@@ -1616,3 +1616,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   the weight on a beam took twice as long and ran into 1700 s. Limits are many times the usual time, and a check says its reason in the line that is quoted.
 - **The full build's scenarios wait for the AppImage only** (`linux-ready` in `fission180-build.yml`), not for the Windows build and the Linux tests:
   about two hours instead of three.
+- **"The runner has received a shutdown signal" on GitHub means: no memory left.** Not a lost machine to be started again, as was done the first time.
+  The diary of the unit tests (`unit_parallel.py`, every three minutes) names what ran: a volume was read ever finer where a hollowed form's inside
+  wall folds over, and never settled (`volume_exact._Patch.settle`, 0.1.0-beta.7.1.1). A loop "until it stays the same" needs an end that fits what
+  never does, and works in pieces of a fixed size.
+- **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
+  bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
+  not replaced; and the test now changes the title on purpose while the button is down.

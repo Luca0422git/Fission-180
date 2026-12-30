@@ -403,6 +403,14 @@ void DrawViewPart::onHlrFinished()
                               getNameInDocument(), Label.getValue());
     }
 
+    // FISSION180: core-patches.md #84
+    for (const Base::Vector3d& middle : geometryObject->partsLeftOut()) {
+        Base::Console().warning(
+            "[Fission 180] %s is drawn without one part, because its outline is not found from this direction. "
+            "On the page the part is %.0f mm to the right of the middle of the view and %.0f mm above it.\n",
+            Label.getValue(), middle.x, middle.y);
+    }
+
     //the last hlr related task is to make a bbox of the results
     bbox = geometryObject->calcBoundingBox();
 
@@ -1472,6 +1480,10 @@ void DrawViewPart::updateReferenceVert(std::string tag, Base::Vector3d loc2d)
 
 void DrawViewPart::addReferencesToGeom()
 {
+    // FISSION180: here and below: a view that is not computed yet (core-patches.md #74)
+    if (!getGeometryObject()) {
+        return;
+    }
     std::vector<TechDraw::VertexPtr> gVerts = getVertexGeometry();
     gVerts.insert(gVerts.end(), m_referenceVerts.begin(), m_referenceVerts.end());
     getGeometryObject()->setVertexGeometry(gVerts);
@@ -1509,7 +1521,7 @@ void DrawViewPart::removeReferenceVertex(std::string tag)
 void DrawViewPart::removeAllReferencesFromGeom()
 {
     //    Base::Console().message("DVP::removeAllReferencesFromGeom()\n");
-    if (!m_referenceVerts.empty()) {
+    if (!m_referenceVerts.empty() && getGeometryObject()) {
         std::vector<TechDraw::VertexPtr> gVerts = getVertexGeometry();
         std::vector<TechDraw::VertexPtr> newVerts;
         for (auto& gv : gVerts) {

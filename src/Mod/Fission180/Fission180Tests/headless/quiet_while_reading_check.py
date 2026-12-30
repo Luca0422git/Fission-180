@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(os.path.dirname(HERE), "fixtures")
 SLOTS = ("slotChangedObject", "slotBeforeChangeObject")
 QUICK = ("beta5", "beta6_0_1", "pattern_bodies", "arc_midpoint")
-KNOWS = built("2026/12/30 17:00")
+KNOWS = built("2026/12/30 17:05")
 _count = [0]
 
 

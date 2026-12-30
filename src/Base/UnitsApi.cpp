@@ -27,6 +27,7 @@
 #include <CXX/WrapPython.h>
 
 #include "Exception.h"
+#include "PyObjectBase.h"  // FISSION180: Base::textOf
 #include "UnitsApi.h"
 #include "UnitsSchema.h"
 #include "UnitsSchemas.h"
@@ -104,7 +105,7 @@ void UnitsApi::setSchema(const size_t num)
 double UnitsApi::toDouble(PyObject* args, const Base::Unit& u)
 {
     if (PyUnicode_Check(args)) {
-        std::string str(PyUnicode_AsUTF8(args));
+        std::string str(Base::textOf(args));  // FISSION180: core patch 75
         // Parse the string
         Quantity q = Quantity::parse(str);
         if (q.getUnit() == u) {

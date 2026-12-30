@@ -2114,9 +2114,10 @@ class Recovery:
                 return True
             if design_save.saving():
                 return True
+            from . import in_pieces  # (nor while a person's change is computed in pieces: half old, half new)
             from .ai import progress  # (wave 8, ai-speed: nor in the middle of an AI call)
 
-            if progress.working():
+            if progress.working() or in_pieces.going():
                 return True
             for name in App.listDocuments():
                 if App.getDocument(name).Recomputing:

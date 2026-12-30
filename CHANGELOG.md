@@ -8,6 +8,16 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.1.2
+
+**Big designs, seventh round.** Only Fission 180's own files changed.
+
+### Fixed: slow in a big design
+
+- **Finish Sketch** no longer freezes the window until every later step is built: a small window says how far it is, with a Stop.
+- **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
+- **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
+
 ## 0.1.0-beta.7.1.1
 
 **Big designs, sixth round.** Only Fission 180's own files changed.
@@ -57,6 +67,9 @@ releases published under the old name (their tags are `sciforge-v...`).
   says how to put it right.
 - **Drawings of a big design:** a view no longer comes out without lines, or with a few missing, now and then. The views are worked out one after the
   other for this, so a sheet with several of them takes somewhat longer; the next full version works them out side by side again.
+- **The × of a design's tab** always closes the design. A click at the moment the tab's title changed, such as when the design was just saved, was lost.
+- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern after opening the design. It could move to
+  another copy without a word.
 - **A closed hollow inside a part** is no longer filled when a step merges the faces of the hollow's own walls. The step ended with an error, or the part
   came out too heavy.
 - **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.

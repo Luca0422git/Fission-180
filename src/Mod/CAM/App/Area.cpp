@@ -74,6 +74,7 @@
 #include <Mod/Part/App/CrossSection.h>
 #include <Mod/Part/App/FaceMakerBullseye.h>
 #include <Mod/Part/App/FuzzyHelper.h>
+#include <Mod/Part/App/HlrUpdate.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/CAM/App/PathSegmentWalker.h>
 #include <Mod/CAM/libarea/Area.h>
@@ -1644,7 +1645,7 @@ int Area::project(
         brep_hlr->Add(shape_in, 0);
         HLRAlgo_Projector projector(gp_Ax2(gp_Pnt(), dir));
         brep_hlr->Projector(projector);
-        brep_hlr->Update();
+        Part::updateHlr(*brep_hlr);  // FISSION180: core-patches.md #84
         brep_hlr->Hide();
     }
     catch (...) {
