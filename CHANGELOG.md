@@ -20,7 +20,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   the rest for later.
 - **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
-- **Opening a big design** is about a second quicker.
+- **Opening a big design** is about a second quicker, and several processor cores read its shapes, so the window has less to do meanwhile. A design saved
+  by an older version gets the second part once it was saved with a new one.
 - **Closing a design** no longer waits for drawing views that are still being worked out, and frees more of the memory the design used.
 - **The first loose line or point in a sketch** no longer makes the steps built on it lose their edges: Finish Sketch was several times slower that once.
 - **Copying a large component** (Paste New, Duplicate) takes less than half the time.
@@ -36,7 +37,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **In VR, the first sketch** opens a little faster.
 - **Combine:** the window stays alive for much of the time while the preview of large bodies is worked out.
 - **Typing a number in Hole, Extrude, Revolve, Sweep or Loft** no longer makes the window stand still while everything built on it is computed: you can
-  turn the view and go on typing. OK no longer cuts a body a second time.
+  turn the view and go on typing. OK no longer cuts a body a second time, and pressed right after a number in a big design it shows how far it is, with
+  a Stop.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
 - **When an AI app looks at a big design for the first time**, or changes an early step of it, the window keeps responding and Stop works at once.
@@ -62,6 +64,10 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
 - **Draft:** walls tilted so far that they meet each other or another face are joined. They ran through each other, and the part counted as done with a
   wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
+- **Draft:** a free-form wall with holes, pockets, notches or a slanting top takes a second or two and is right round each hole. It took up to a minute,
+  left a thin collar round a hole, or was refused. A draft where a boss runs into a free-form wall could hang Fission 180 for good.
+- **Draft:** a wall that cannot be tilted because it goes on into a face that is not picked is no longer shown as done, or refused only after a long wait:
+  the message comes at once and names the face to pick as well.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
 - **A sweep that cannot be joined to the body**, or cut out of it, now says so, and what may help.
@@ -69,6 +75,12 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   had moved along the extrude; a saved design gets the right length the next time that step is computed.
 - **Spun Profile** in a part that was moved is drawn on the part's axis; it lay beside the part. An outline made before stays where it is, for what was built
   on it, and the timeline says so: make the profile again to have it on its axis. A sketch with a Spun Profile no longer stays yellow without a reason.
+- **Moving a part** no longer changes the steps made before the move: a cut through two parts, a Hole, a Combine or a Loft to another part's sketch keeps
+  its shape. The step's dialog says when a part was moved since, with the button **Use where it stands now**. Before, the hole could be gone, or somewhere
+  else, at the next compute. Where a design you saved before had this already, Fission cannot know where the part stood.
+- **A step that comes out different from how it was saved,** though nothing it is made from has changed, is yellow and says why.
+- **A component copied into another design** (Copy and Paste, Save Copy As) keeps the cuts, holes and Combines made with parts that stay behind.
+- **The dialog of a Box, Cylinder, Coil or Gear** drawn on another part's face no longer moves it to that face again after the part was moved.
 - **Intersect** no longer moves a part to its origin when the whole part, or the whole tool, is what is left. **Bend, Hem, Lofted Flange and the corners of a
   sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
   says how to put it right.
@@ -76,8 +88,10 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Drawing views** no longer come out empty or with lines missing, when several are worked out at once or when the outline of one part is hard to find.
 - **Drawings** no longer show a gentle bend as a circle, and a radius on a round edge that is stored as a spline is right.
 - **The × of a design's tab** always closes the design. A click at the moment the tab's title changed, such as when the design was just saved, was lost.
-- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern after opening the design. It could move to
-  another copy without a word.
+- **Later steps stay on their edges and faces when you change an early one.** After OK in the dialog of an early step, a later chamfer, fillet, sketch or
+  reference could move to another edge or face without a word. It could also happen after dragging the history marker back and forward, or behind a red step.
+- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern: after opening the design, after Undo or
+  Cancel, and when you picked it again on another copy because the step was red. It could move to another copy without a word.
 - **A closed hollow inside a part** is no longer filled when a step merges the faces of the hollow's own walls. The step ended with an error, or the part
   came out too heavy.
 - **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.

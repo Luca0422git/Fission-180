@@ -37,7 +37,7 @@ The model (a contract other features rely on, see docs/fission180/parity/compone
 import FreeCAD as App
 
 from . import components_core as core
-from . import log, warn
+from . import log, stood, warn
 
 PART = "App::Part"
 BODY = "PartDesign::Body"
@@ -510,7 +510,8 @@ def body_for_new(src_body, component=False):
             here = _container_placement(home)
             there = _container_placement(container_of(src_body))
             if not here.isSame(there, 1e-12):
-                body.Placement = here.inverse().multiply(there).multiply(src_body.Placement)
+                with stood.stays_put():
+                    body.Placement = here.inverse().multiply(there).multiply(src_body.Placement)
         except Exception as exc:
             warn("%s: could not line the new body up: %s" % (body.Label, exc))
         return body
@@ -677,10 +678,10 @@ def reference_frame(body, obj):
     coordinates): what a reference keeps from the moment it is made."""
     theirs = body_of(obj)
     if theirs is not None:
-        there = theirs.getGlobalPlacement()
+        there = stood.place_of(theirs)
     else:
         there = _container_placement(container_of(obj))
-    return body.getGlobalPlacement().inverse().multiply(there)
+    return stood.place_of(body).inverse().multiply(there)
 
 
 class ReferenceCopy:
@@ -912,7 +913,8 @@ def place(obj, component, keep_position=True):
         component.addObject(obj)
     try:
         if keep_position and not before.isSame(after, 1e-12):
-            obj.Placement = after.inverse().multiply(before).multiply(obj.Placement)
+            with stood.stays_put():
+                obj.Placement = after.inverse().multiply(before).multiply(obj.Placement)
     except Exception as exc:
         warn("%s: could not keep its position: %s" % (obj.Label, exc))
     _carry_decals(obj)
@@ -942,7 +944,7 @@ def _container_placement(component):
     if component is None:
         return App.Placement()
     try:
-        return component.getGlobalPlacement()
+        return stood.place_of(component)
     except Exception:
         return App.Placement(component.Placement)
 

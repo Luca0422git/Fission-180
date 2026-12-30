@@ -57,7 +57,7 @@ import json
 
 import FreeCAD as App
 
-from . import extrude
+from . import extrude, stood
 from . import merge_faces
 from .bodies import has_result, opened, set_shape
 
@@ -102,8 +102,8 @@ key = extrude.key
 def _body_placement(obj):
     body = owner_body(obj)
     if body is None or body is obj:
-        return App.Placement()
-    return body.getGlobalPlacement()
+        return stood.loose_place(obj)
+    return stood.place_of(body)
 
 
 def to_global(shape, obj):
@@ -223,14 +223,14 @@ def axis_line(ref, local=False):
     if obj is None:
         raise RevolveError("Pick an axis.")
     if obj.TypeId in LINE_TYPES:
-        placement = obj.getGlobalPlacement()
+        placement = stood.place_of(obj)
         if local:
             placement = _body_placement(obj).inverse().multiply(placement)
         base_dir = X if obj.TypeId == "App::Line" else Z
         return App.Vector(placement.Base), _unit(placement.Rotation.multVec(base_dir))
     if is_sketch(obj) and (sub in SKETCH_AXES or sub.startswith("Axis")):
         start, end = _sketch_axis_points(obj, sub)
-        placement = obj.Placement if local else obj.getGlobalPlacement()
+        placement = obj.Placement if local else stood.place_of(obj)
         a, b = placement.multVec(start), placement.multVec(end)
         return a, _unit(b - a)
     if sub.startswith("Edge"):
@@ -330,7 +330,7 @@ def overlay_lines(body, sketches, half_length):
         if sketch is None or sketch.Name in seen:
             continue
         seen.add(sketch.Name)
-        placement = sketch.getGlobalPlacement()
+        placement = stood.place_of(sketch)
         for sub, start, end in construction_lines(sketch):
             a, b = placement.multVec(start), placement.multVec(end)
             if (b - a).Length > 1e-9:
@@ -558,11 +558,11 @@ def target_directions(target, point, direction):
     if obj is None:
         raise RevolveError(TO_HINT)
     if obj.TypeId in PLANE_TYPES:
-        placement = obj.getGlobalPlacement()
+        placement = stood.place_of(obj)
         normal = placement.Rotation.multVec(Z)
         return _plane_halves(normal, App.Vector(placement.Base), point, direction, 100.0)
     if obj.TypeId in POINT_TYPES:
-        where = App.Vector(obj.getGlobalPlacement().Base)
+        where = App.Vector(stood.place_of(obj).Base)
         return [_radial(where, point, direction, "The point")]
     try:
         element = to_global(obj.Shape.getElement(sub), obj)
@@ -647,6 +647,7 @@ class RevolveTo:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -691,7 +692,7 @@ class RevolveTo:
             obj.Angle = angle
         point, direction = axis_line(axis)
         body = owner_body(obj)
-        inverse = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+        inverse = stood.place_of(body).inverse() if body is not None else App.Placement()
         a = inverse.multVec(point)
         d = inverse.Rotation.multVec(direction)
         obj.Shape = Part.LineSegment(a, a + d).toShape()
@@ -867,7 +868,7 @@ def joins_nothing(profiles, axis, options, feature=None):
     if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
         return False  # the first solid of a body is a new body already
     base = tip.Shape.copy()
-    base.Placement = src.getGlobalPlacement().multiply(base.Placement)
+    base.Placement = stood.place_of(src).multiply(base.Placement)
     try:
         return auto_operation(base, profiles, axis, options) == "new_body"
     except Exception:
@@ -980,6 +981,7 @@ class RevolveFeature:
         self.ensure_properties(obj)
         opened(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
@@ -1121,6 +1123,7 @@ class AxisLink:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -1134,7 +1137,7 @@ class AxisLink:
             start, end = _sketch_axis_points(obj.Source, obj.SourceSub)
             length = max((end - start).Length, 1e-3)
         body = owner_body(obj)
-        inverse = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+        inverse = stood.place_of(body).inverse() if body is not None else App.Placement()
         if kept:  # (as the profile's copy: a part moved later does not bend this one)
             inverse = getattr(obj, extrude.FRAME)
         a = inverse.multVec(point)
@@ -1180,6 +1183,7 @@ class FaceLink:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -1196,7 +1200,7 @@ class FaceLink:
         if not entries:
             raise RevolveError("Select a profile to revolve.")
         body = owner_body(obj)
-        here = body.getGlobalPlacement() if body is not None else App.Placement()
+        here = stood.place_of(body) if body is not None else App.Placement()
         faces, changed = [], False
         for entry in entries:
             src = obj.Document.getObject(entry.get("obj", ""))
@@ -1400,7 +1404,7 @@ def _local_axis(body, feature, axis, helpers, old):
         # The same origin axis of this body when both bodies sit at the same place.
         mine = origin_axes(body)
         role = (getattr(obj, "Role", "") or obj.Name)[:1]
-        if role in mine and _body_placement(obj).isSame(body.getGlobalPlacement(), 1e-9):
+        if role in mine and _body_placement(obj).isSame(stood.place_of(body), 1e-9):
             return (mine[role], "")
     existing = old.pop(0) if old else None
     like = next((h for h in helpers if getattr(h, ROLE, "") == "RevolveProfile"), None)
@@ -1469,6 +1473,7 @@ def _structure(feature, profiles, options, participants=None):
     return target, feature_type(options["operation"]), src
 
 
+@stood.asked_for("feature")
 def build(profiles, axis, options, name="Revolve", feature=None, hide=True):
     """Create the revolve, or rebuild `feature` with new profiles/axis/options.
     Returns the feature (a different object when its kind had to change). hide=False

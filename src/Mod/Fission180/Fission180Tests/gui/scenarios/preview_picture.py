@@ -9,6 +9,8 @@ circle at z 42 is extruded: 45 goes through all three, 33 ends inside Roof, 20 i
      three bodies as they were; at the end all three are new. Nothing of it is left in the display
   B  45 typed, and 20 in the middle: the bodies are never shown with what belongs to 45
   C  33 typed, a click in the view in the middle: it finds the design whole
+  C2 the same with the trigger of VR's laser (vr_pointer.py, no headset), which has gone over the old bodies before; C3 with
+     the second press of a double click alone. (A 3D view in a window of its own counts as a view too)
   D  45 typed, OK in the middle: the bodies are shown as they are
   E  a new one, 33 typed, Cancel in the middle: whole bodies, also in the view
   F  a step behind Roof that fails while Roof is cut but not through: 33 typed: it is red, all else is as one recompute
@@ -234,13 +236,78 @@ def click_in_the_view():
     QtTest.QTest.mouseRelease(h.gl_widget(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(4, 4))
 
 
-def c_clicked():
-    h.caught_up(panel())
-    before, after, now, picture = s["clicked"]
-    h.check("C: the preview was half computed", before)
-    h.check("C: the click finds it whole", not after and now == (7, 7, 8) and picture == s["33"], (after, now, picture))
-    h.check("C: the dialog goes on", panel() is not None and shown() == s["33"], shown())
-    nothing_held("C")
+def _camera():
+    camera = h.view().getCameraNode()
+    return camera.position.getValue().getValue(), camera.orientation.getValue().getValue()
+
+
+def pull_the_trigger():
+    from fission180 import in_pieces, vr_pointer
+
+    def aim(start, at):
+        laser.move(tuple(start), tuple((at - start).normalize()), 1.0)
+
+    laser, picture, cameras = vr_pointer.Pointer(h.view()), panel()._one_preview.picture, []
+    finish, own = picture.finish, _camera()
+
+    def noted():
+        cameras.append(_camera())
+        finish()
+
+    picture.finish = noted
+    try:
+        aim(V(100, -150, 200), V(10, 10, 85))
+        h.check("C2: the laser hits the old Roof", laser.hit is not None, laser.hit)
+        aim(V(300, -300, 300), V(200, 200, 60))  # (beside everything)
+        going = in_pieces.going()
+        laser.button("left", True)
+        s["clicked"] = going, in_pieces.going(), is_now(), shown()
+        laser.button("left", False)
+        laser.leave()
+    finally:
+        picture.finish = finish
+    h.check("C2: finished once, in the view's own camera", cameras == [own], (own, cameras))
+
+
+def the_second_press():
+    from PySide6 import QtGui, QtWidgets
+
+    from fission180 import in_pieces
+
+    going, gl, at = in_pieces.going(), h.gl_widget(), QtCore.QPointF(4, 4)
+    kinds = QtCore.QEvent.MouseButtonDblClick, QtCore.QEvent.MouseButtonRelease
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoModifier
+    for kind, held in zip(kinds, (left, QtCore.Qt.NoButton)):
+        event = QtGui.QMouseEvent(kind, at, QtCore.QPointF(gl.mapToGlobal(at.toPoint())), left, held, none)
+        QtWidgets.QApplication.sendEvent(gl, event)
+        if kind == kinds[0]:
+            s["clicked"] = going, in_pieces.going(), is_now(), shown()
+
+
+def a_view_by_itself():
+    from PySide6 import QtOpenGLWidgets, QtWidgets
+
+    from fission180 import held_picture
+
+    views = held_picture._in_a_view(QtOpenGLWidgets.QOpenGLWidget()), held_picture._in_a_view(QtWidgets.QLineEdit())
+    h.check("C3: a view in a window of its own is one, a field is not", views == (True, False), views)
+
+
+def clicked(letter):
+    def step():
+        h.caught_up(panel())
+        before, after, now, picture = s["clicked"]
+        h.check(letter + ": the preview was half computed", before)
+        whole = not after and now == (7, 7, 8) and picture == s["33"]
+        h.check(letter + ": the click finds it whole", whole, (after, now, picture))
+        h.check(letter + ": the dialog goes on", panel() is not None and shown() == s["33"], shown())
+        nothing_held(letter)
+
+    step.__name__ = letter + " clicked"
+    return step
+
+
+def c_displays():
     now = displays()
     h.check("C: the displays are built as at the end of A", now == s["displays"], [
         (name, [k for k in now.get(name, [[]])[0] if k not in was[0]], len(now.get(name, [[]])[0]), len(was[0]))
@@ -385,7 +452,15 @@ h.run(
         typed("45", twenty_instead),
         b_typed_over,
         typed("33", click_in_the_view),
-        c_clicked,
+        clicked("C"),
+        c_displays,
+        typed("45"),
+        typed("33", pull_the_trigger),
+        clicked("C2"),
+        typed("45"),
+        typed("33", the_second_press),
+        clicked("C3"),
+        a_view_by_itself,
         typed("45", press_ok),
         d_made,
         undo,

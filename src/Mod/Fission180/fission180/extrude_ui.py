@@ -3176,7 +3176,7 @@ class ExtrudePanel(
                 if body is None:
                     continue
                 try:
-                    shape = extrude_bodies.before_shape(body, self.target)
+                    shape = extrude_bodies.before_shape(body, self.target, shown=True)
                 except Exception:
                     shape = None
                 if shape is None or shape.isNull() or not shape.Solids:
@@ -3577,7 +3577,8 @@ class ExtrudePanel(
             return self.refuse(self.error)
         if self.target is None:
             return self.refuse(NO_PROFILE)
-        self._others_now()
+        if not self._others_now("Computing the extrusion"):
+            return self.refuse(proposed_operation.STOPPED)
         preview.recompute(self.doc)
         self._settle_limits()
         text = _plain(preview.failure(self.target)) or self._followers_failure()

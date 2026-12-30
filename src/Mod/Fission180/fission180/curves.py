@@ -19,6 +19,8 @@ import math
 
 import FreeCAD as App
 
+from . import stood
+
 TOL = 1e-6
 
 
@@ -46,8 +48,8 @@ def _placement(obj):
     """Placement that takes `obj`'s shape (in its body) to global coordinates."""
     body = owner_body(obj)
     if body is None or body is obj:
-        return App.Placement()
-    return body.getGlobalPlacement()
+        return stood.loose_place(obj)
+    return stood.place_of(body)
 
 
 def to_global(shape, obj):
