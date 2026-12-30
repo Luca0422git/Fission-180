@@ -224,7 +224,15 @@ def drive_hangs():
     from fission180 import save_progress, versions_ui
 
     s["back"] = threading.Event()
-    save_progress.ON_SHOW = lambda dialog: dialog.cancel()
+    doc = App.getDocument(s["doc"])
+    versions_ui.set_modified(doc, False)
+
+    def shown(dialog):
+        doc.getObject("Box").Width = 9  # (an AI changes it while it is copied, and the save comes to nothing)
+        versions_ui.set_modified(doc, True)
+        dialog.cancel()
+
+    save_progress.ON_SHOW = shown
     real, now = save_progress.clock, [0.0]
 
     def clock():
@@ -248,7 +256,10 @@ drive_hangs.done_what = "the write that hung to come back"
 
 
 def unharmed():
+    from fission180 import versions_ui
+
     h.check("3 not saved", s["ok"] is False, s["ok"])
+    h.check("3 a change made meanwhile stays marked", versions_ui.is_modified(App.getDocument(s["doc"])))
     h.check("3 the design on the drive is as it was", sha(s["path"]) == s["sha"])
     d = vi.dialog("Fission180SaveFailedDialog")
     if d is not None:
