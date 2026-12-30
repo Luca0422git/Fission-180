@@ -177,8 +177,13 @@ def settled(doc_name):
 
 def pick_changed(obj, prop):
     """The picks of `prop` were changed (picks.Keeper)."""
-    if not _CHANGING and not _OWN[0]:
+    if not _CHANGING and not _OWN[0] and not obj.Document.Transacting:
         _PICKED_AGAIN.add((obj.Document.Name, obj.Name, prop))
+
+
+def picked_again(doc_name):
+    """The names of the steps of a design that were picked again and not computed well since."""
+    return {name for doc, name, _prop in _PICKED_AGAIN if doc == doc_name}
 
 
 # A file has the picks and their memory in it, and they belong together: a design that was opened follows its
@@ -191,6 +196,15 @@ _LOOKED = set()  # names of the designs whose picks were compared with what is r
 def being_read(doc_name):
     """Objects are read into this design (a file is opened, copies are pasted)."""
     _LOOKED.discard(doc_name)
+
+
+def taken_back(doc_name):
+    """Undo, Redo or Cancel: the picks and what is remembered of them went back together. (Each pick a dialog's
+    preview had changed counted as picked again after Cancel, and after Undo: it did not follow its copy the next
+    time.)"""
+    _LOOKED.discard(doc_name)
+    for key in [k for k in _PICKED_AGAIN if k[0] == doc_name]:
+        _PICKED_AGAIN.discard(key)
 
 
 def _as_saved(doc):

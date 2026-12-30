@@ -56,7 +56,7 @@ undrafted() finds any face the result left untouched.
 import functools
 import json
 import math
-from . import flat_faces, merge_faces
+from . import flat_faces, merge_faces, stood
 from . import transactions
 from .piecewise import in_pieces
 
@@ -77,9 +77,12 @@ class DraftError(ValueError):
 
 class Unfit(DraftError):
     """The angle is fine, but this way of building did not give the drafted part: another may.
-    `nearly`: what it gave when only a sliver is off."""
+    `nearly`: what it gave when only a small flat step is there that nobody asked for, `off`: how
+    much (0.0: a step at the end of a wall, where the next one is not drafted). `stands`: a wall did
+    not move at all, held by a face in the same surface that is not picked."""
 
-    nearly = None
+    nearly, off = None, 0.0
+    stands = False
 
 
 class Uncut(DraftError):
@@ -133,12 +136,17 @@ def of_another_part(ref, base):
     if body is None or owner_body(ref[0]) is body:
         return False
     origin = getattr(body, "Origin", None)
-    if origin is not None and any(o is ref[0] for o in origin.OriginFeatures):
-        return False
+    return origin is None or not any(o is ref[0] for o in origin.OriginFeatures)
+
+
+def _reads_it(ref, base):
+    """True when FreeCAD's Draft makes the draft by a plane of another part all the same: an origin plane that stands as
+    this body does. Only steps made until 2026-12-30 are such: FreeCAD says of them at every recompute, in a message of
+    its own, that a link goes out of the allowed scope."""
     from . import modify_bodies
 
     there, here = modify_bodies.placement_of(ref[0]), modify_bodies.placement_of(base)
-    return ref[0].TypeId != "App::Plane" or not there.isSame(here, 1e-9)
+    return ref[0].TypeId == "App::Plane" and there.isSame(here, 1e-9)
 
 
 def plane_frame(ref, into=None):
@@ -469,7 +477,7 @@ def solid_base(body):
 
 
 @in_pieces
-def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=False, base=None):
+def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=False, base=None, made=False):
     """True when FreeCAD's Draft cannot make it: a Parting Line draft, Two Side / Symmetric
     (both split the faces at a line first), a face only draft_walls can tilt (a free-form
     side wall), or faces FreeCAD's Draft refuses where Fission 180's own draft builds them
@@ -477,27 +485,30 @@ def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=Fal
     out past the rim of the face it stands on...). Give the base shape, plane and faces to
     check the last two, and `base` (the step drafted) for a plane of another part
     (of_another_part); `probe`: build FreeCAD's draft to find out when that is not known yet
-    (update() of a step that is Fission 180's own already)."""
-    if _always_own(options, shape, plane_ref, names, base):
+    (update() of a step that is Fission 180's own already). `made`: it is FreeCAD's Draft already and has this plane
+    (has_plane): that stays where FreeCAD's reads it (_reads_it)."""
+    if _always_own(options, shape, plane_ref, names, base, made):
         return True
     return (yield from _native_breaks.pieces(shape, plane_ref, names, options, probe))
 
 
-def _always_own(options, shape, plane_ref, names, base):
+def _always_own(options, shape, plane_ref, names, base, made=False):
     """The part of needs_own_feature() that nothing is built for."""
     if options.get("draft_type", "fixed") == "parting" or options.get("sides", "one") != "one":
         return True
-    if _plane_not_native(plane_ref) or of_another_part(plane_ref, base):
+    if _plane_not_native(plane_ref):
+        return True
+    if of_another_part(plane_ref, base) and not (made and _reads_it(plane_ref, base)):
         return True
     if _leans(shape, plane_ref, names, options, base):
         return True
     return needs_engine(shape, plane_ref, names, options)
 
 
-def may_be_own(options, shape, plane_ref, names, probe=False, base=None):
+def may_be_own(options, shape, plane_ref, names, probe=False, base=None, made=False):
     """needs_own_feature() where that is known; True too where it would build a draft to find out
     (draft_shape() then tells both, and a dialog makes that in pieces). Nothing is built here."""
-    if _always_own(options, shape, plane_ref, names, base):
+    if _always_own(options, shape, plane_ref, names, base, made):
         return True
     if shape is None or plane_ref is None or not names:
         return False
@@ -512,6 +523,14 @@ def may_be_own(options, shape, plane_ref, names, probe=False, base=None):
         return not isinstance(_result_known(shape, names, spec), DraftError)
     except Exception:
         return False
+
+
+def has_plane(feature, plane_ref):
+    """True when `feature` is FreeCAD's Draft by the plane `plane_ref`."""
+    if is_own(feature) or plane_ref is None or not feature.NeutralPlane:
+        return False
+    obj, subs = feature.NeutralPlane
+    return obj is plane_ref[0] and [s for s in subs if s] == [s for s in (plane_ref[1],) if s]
 
 
 def _plane_not_native(plane_ref):
@@ -661,7 +680,7 @@ def apply(feature, base, plane_ref, names, options, formula="", formula2=""):
     if is_own(feature):
         _apply_own(feature, base, plane_ref, names, options, formula, formula2)
         return
-    if needs_own_feature(options, base.Shape if base else None, plane_ref, names, base=base):
+    if needs_own_feature(options, base.Shape if base else None, plane_ref, names, base=base, made=True):
         raise DraftError("FreeCAD's draft cannot do this; use update() to switch.")
     old = feature.Base
     if not (old and old[0] is base and [s for s in old[1] if s] == names):
@@ -735,6 +754,7 @@ def make(
     return feature
 
 
+@stood.asked_for("feature")
 def update(feature, base, plane_ref, names, options, formula="", formula2="", own=None):
     """Change a draft. Returns the feature: a new object when the change needs the other
     kind (FreeCAD's Draft <-> Fission 180's DraftFeature); it takes the old one's place and
@@ -745,7 +765,7 @@ def update(feature, base, plane_ref, names, options, formula="", formula2="", ow
     # built both kinds each time)
     if own is None:
         shape = base.Shape if base else None
-        own = needs_own_feature(options, shape, plane_ref, names, is_own(feature), base)
+        own = needs_own_feature(options, shape, plane_ref, names, is_own(feature), base, has_plane(feature, plane_ref))
     if own == is_own(feature):
         apply(feature, base, plane_ref, names, options, formula, formula2)
         return feature
@@ -768,6 +788,7 @@ def _swap(old, new, body):
     doc = old.Document
     was_tip = body.Tip is old
     label = old.Label
+    stood.hand_over(old, new)
     shelling._compute(new)  # its faces must exist to point the later steps at them
     shelling._repoint(old, new)
     modify_bodies.move_followers(old, new)
@@ -800,6 +821,26 @@ def _swap(old, new, body):
 # goes slab by slab only where that fails. It keeps the step's name (expressions such as
 # Draft.Angle still find it), label, place in the timeline and what uses it.
 BUSY = set()  # names of the documents a Draft dialog is open in (it makes the choice itself)
+_WENT = set()  # (design, step): FreeCAD's Drafts whose plane, in another part, stands elsewhere for them now
+
+
+def plane_went(step):
+    """The part that `step`, FreeCAD's own Draft, takes its fixed plane from went somewhere by something before it in
+    the timeline (stood.py). FreeCAD's Draft reads the plane's numbers without asking where it stands: mend() makes
+    the step Fission 180's own, which asks."""
+    _WENT.add((step.Document.Name, step.Name))
+
+
+def _went(doc):
+    """The steps of plane_went() that the history marker does not stand before."""
+    from . import timeline_ops
+
+    names = {name for design, name in _WENT if design == doc.Name}
+    if not names:
+        return set()
+    names -= set(timeline_ops.steps_after_marker(doc))
+    _WENT.difference_update({(doc.Name, name) for name in names})
+    return names
 
 
 def _failed_state(obj):
@@ -829,7 +870,8 @@ def _broken(obj):
         if blown(shape, base.Shape):
             return True
         _base, plane_ref, _names, options, _formula = read(obj)
-        spec = build_spec(plane_ref, options, base)
+        with stood.of(obj):
+            spec = build_spec(plane_ref, options, base)
         return crosses(shape, spec["pull"], spec["angle"])
     except Exception:
         return False
@@ -842,7 +884,8 @@ def _leans_now(obj):
         return False
     try:
         base, plane_ref, names, options, _formula = read(obj)
-        return base is not None and _leans(base.Shape, plane_ref, names, options, base)
+        with stood.of(obj):
+            return base is not None and _leans(base.Shape, plane_ref, names, options, base)
     except Exception:
         return False
 
@@ -864,7 +907,8 @@ def mend(doc):
     try:
         if doc is None or doc.Name in BUSY or _in_history(doc):
             return []
-        broken = [o for o in doc.Objects if o.TypeId == NATIVE and (_broken(o) or _leans_now(o))]
+        went = _went(doc)
+        broken = [o for o in doc.Objects if o.TypeId == NATIVE and (o.Name in went or _broken(o) or _leans_now(o))]
     except Exception:
         return []
     mended = []
@@ -877,9 +921,10 @@ def mend(doc):
                 continue
             if base.Shape.isNull() or not base.Shape.Solids:
                 continue  # (a step before it failed: nothing to mend here)
-            trial(base.Shape, plane_ref, names, options, base)
-            if not needs_own_feature(options, base.Shape, plane_ref, names, base=base):
-                continue  # FreeCAD's Draft builds it on the part as it is now
+            with stood.of(feature):
+                trial(base.Shape, plane_ref, names, options, base)
+                if not needs_own_feature(options, base.Shape, plane_ref, names, base=base, made=True):
+                    continue  # FreeCAD's Draft builds it on the part as it is now
         except DraftError as exc:
             if _failed_state(feature):
                 continue  # FreeCAD says it failed already (red, its reason): left as it is
@@ -1925,12 +1970,33 @@ def _walls(shape, names, hinge, pull, angle):
     cut to the other. The second tries let a wall go on past its end along its own curve (two round
     walls that cross), the first one along its tangent, as always.
     The order of the tries stays as it is from 0.1.0-beta.7.1 on: another one gives the same draft
-    other faces, and later steps lose the ones they hold on to."""
+    other faces, and later steps have to find the ones they hold on to again. From 0.1.0-beta.7.2 on a
+    free-form wall with holes, notches, ribs or steps in it is first tried as the whole band it was cut
+    out of: the slabs took up to a minute for it and left a collar round its holes."""
     from . import draft_walls
 
     plain = draft_walls.draft.pieces
     bent = functools.partial(plain, bent=True)
     of = (shape, names, hinge, pull, angle)
+    close, holed = [], draft_walls.broken(*of)
+    if holed:  # (whole bands first, the holes and ribs in them afterwards)
+        why = draft_walls.torn(shape, holed, names)
+        if why:
+            raise Unfit(why)
+        stands = None
+        for make in (plain, bent):
+            try:
+                return (yield from make(*of, whole=True))
+            except Unfit as exc:
+                if exc.nearly is not None:
+                    if exc.off < 1e-9:
+                        return exc.nearly
+                    close.append(exc)
+                stands = exc if exc.stands else None
+            except Exception:
+                stands = None
+        if stands is not None:
+            raise stands  # (no other way ever moved such a wall)
     try:
         return (yield from plain(*of))
     except Unfit as exc:
@@ -1948,7 +2014,9 @@ def _walls(shape, names, hinge, pull, angle):
     except Exception:
         pass
     if first.nearly is not None:
-        return first.nearly
+        close.append(first)
+    if close:
+        return min(close, key=lambda exc: exc.off).nearly
     raise first
 
 
@@ -2261,10 +2329,11 @@ def _together(parts, only_met=False):
 
 
 def _holds(out, parts):
-    """True when each of `parts` is in `out`: a point well inside it is."""
+    """True when each of `parts` (one can be in several pieces) is in `out`: a point well inside each is."""
     from . import draft_walls
 
-    return all(out.isInside(draft_walls.piece_point(part), 1e-6, True) for part in parts)
+    points = [draft_walls.piece_point(solid) for part in parts for solid in part.Solids]
+    return all(out.isInside(point, 1e-6, True) for point in points)
 
 
 def _slices_meet(shape, faces, pull, levels, tol=1e-7, need=True):
@@ -2639,6 +2708,7 @@ class DraftFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         from . import bodies
 

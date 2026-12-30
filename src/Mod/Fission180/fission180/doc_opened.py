@@ -31,7 +31,7 @@ ledger was gone, and each Ctrl+Z after it built the whole design again.)
 Episode (when to call back) is plain Python, unit tested (test_doc_opened.py).
 """
 
-from . import doc_epoch, turns
+from . import doc_epoch, let_go, turns
 
 _callbacks = []
 _copied = []  # (of on_copied)
@@ -257,6 +257,7 @@ class _Watch:
                 return
             if self.episode.read(name, _restoring(doc) or doc_epoch.opening()):
                 doc_epoch.opened()
+                let_go.closed(doc)  # (the shapes it had before)
                 _run(doc)
                 self._show(name)
             elif name in self.episode.reading:

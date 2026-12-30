@@ -39,10 +39,10 @@ class Renumbered(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), at_least, output[-2000:])
 
     def test_picks_stay_on_their_faces_and_edges(self):
-        self.check("picks_renumbered_check", "picks", 275)
+        self.check("picks_renumbered_check", "picks", 560)
 
     def test_a_step_on_a_copy_of_a_pattern_stays_there(self):
-        self.check("copy_picks_reopened_check", "copy picks", 55)
+        self.check("copy_picks_reopened_check", "copy picks", 80)
 
     def test_undo_leaves_other_sketches_alone(self):
         self.check("undo_sketch_check", "undo", 8)

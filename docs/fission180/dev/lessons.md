@@ -1586,11 +1586,37 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   volume(fuse) + volume(common) is the sum of both.
 - **`isValid()` does not see two faces of a solid that run through each other** when they have no corner in common; the volume then counts what
   they share twice (two bosses drafted until they meet: `draft_cells.crossing`). A step that moves faces has to ask whether they met.
+- **Holding back a new body's picture needs the whole body, not its steps.** A step that is made shows nothing until it is computed, and the body
+  that shows it is gone from the view meanwhile (`held_picture.py`, 2026-12-30). A step in error keeps its last good shape, so two ways to the
+  same design may differ there: a check compares what is not in error.
+- **"A click comes" is two kinds of event:** the second press of a double click is `MouseButtonDblClick`, not `MouseButtonPress`, for the mouse and for
+  VR's trigger alike (`vr_pointer.py` sends the view real mouse events). And a 3D view in a window of its own is not under `centralWidget()`.
+- **Dialogs that work in turns: a test that sets the time of a turn to 0 finds the endless loop** (`AT_ONCE = 0.0` in `preview_picture`): "it took
+  long, so once more" has to end when nothing is left to do.
+- **Still slow after a typed number in a big design, in one block each (2026-12-30, for later):** `timeline_ops.settle_now` after every preview (0.13 to
+  0.2 s, though a preview seldom needs it), `extrude_bodies._shares` where the triangles cannot tell (use `common_volume.pieces`), and one step or one
+  boolean by itself, which cannot be divided.
 - **A new rule in code that puts parts together: compare all made-up parts with the code before it, not only the checks written for the rule.**
   A rule for walls that meet passed its 50 checks, the scenarios and the golden models, and refused about 40 of 1500 drafts that had been right
   (one more never ended): each of its own checks had upright neighbours only. The full comparison found one more gap after
   that was cured. Look for the guilty line by switching the changes off one at a time: two guesses made from reading the code were both
   wrong (2026-12-30).
+- **To tilt a free-form wall with holes in it, tilt the whole wall first and cut the holes again.** The way over the wall's own outline (pushed into the
+  part, then split by the drafted surface) took OpenCASCADE 4 to 25 s, five tries over, and left a thin collar round each slanting hole: too
+  little volume to notice, so it counted as done (`draft_walls._whole`, `misplaced(collars=...)`, 2026-12-30). A limit such as "less than 0.3 % is
+  off" lets such faults through: say what kind of rest is allowed (a flat step at a wall's end), not only how much.
+- **A result judged by "every face lies where it should" needs a second look by its volume**: a draft in which nothing had moved passed, because the old
+  wall lay in one surface with a neighbour. What the tilt adds or takes away is near the sum of area times shift over the wall; far off means look.
+- **A step of FreeCAD's own that takes a plane from another part** (PartDesign's Draft by the origin plane of another component, 2026-12-30) reads the plane's
+  numbers without asking where the part stands, and says "Link(s) ... go out of the allowed scope" at every recompute: a message in the person's face. Make
+  such a step one of our own, with a `PropertyLinkSubGlobal`, from the start (`drafting.of_another_part`); older ones are made that when their plane goes
+  somewhere (`drafting.plane_went`, `stood.hand_over`).
+- **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
+  by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
+  its wall: such parts keep their faces in pieces. A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.
+- **When a step's result gets other faces, prove it with a design saved before**: open it (nothing may be computed), change something further up, and compare
+  each thing that stands on the step with the same design made anew (`draft_opened_check.py`: chamfer, fillet, sketch, projected edge, hole, joint, colour).
+  Without a window the joints follow only after `joints.after_rebuild(doc)`.
 - **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
   "different", compare again with `other.copy()`.
 - **An undo step that is open belongs to the whole program, and a design that comes to the front joins it with its first change.** Render opens a hidden
@@ -1648,3 +1674,25 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
   preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
   memory after their design is closed, with nothing pointing at them (a lost Coin reference).
+- **Speed ideas for components in a big design, not begun (2026-12-30).** Still over a second or near it, in this order: Paste New of a big
+  component; deleting one (nothing is computed twice: what follows a Combine with a deleted body gets other element names and must be computed, so
+  the way is `in_pieces.py`, not less work); the Undo of both (FreeCAD's own Undo: C++); Copy + Paste. Derive and Insert were not taken apart yet.
+- **What a dialog leaves after OK is compared with the same change made in one go, on designs made up at random.** Every hand-written check of the picks
+  was green, and one made-up design in five came out with an edge, a sketch or a reference on another face, without a word: what is noted for the steps to
+  come was forgotten between a preview and OK, between a recompute and what `settle` computes behind a step in error, and when a person moves the history
+  marker. Such a script (some kinds of steps, some values, a random order, the picks looked up by their place) takes an hour to write and finds in a
+  minute what nobody thinks of. Its own mistakes come first: a "difference" is looked at in both designs before the code is.
+- **A check installs what the program installs.** The check of picks on a pattern's copies had an Undo in it and was green, because it did not install
+  `undo_fast`: it computed everything after Undo, the program does not. In the program a chamfer went to another copy with the first change after an
+  Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
+- **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
+  working tree: those had the cure already, and "green without it as well" was wrong.
+- **Speed ideas for MODIFY in a big design, not begun (2026-12-30).** The dialogs that compute their first preview before they are shown (Align, Move,
+  Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
+  steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face, some without an end: those need a limit in
+  the kernel. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
+  places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one. In `extrude.py` the `isValid` after
+  `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.
+- **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without
+  it (FreeCAD's own fault, not repaired yet, 2026-12-30). `loft_skin.py`, `shell_past.py`, `thread.py` and `mesh_fit.py` pass a number that does nothing
+  today. The repair is one word, but lofts, shells, threads and mesh fits may come out differently with it: run their checks and the golden models then.

@@ -1678,9 +1678,10 @@ def _measured(study, found, key):
         _MEASURED.clear()
     for body, row in zip(found, key[0]):
         at = (study.Document.Name, row, more)
-        if at not in _MEASURED:
-            _MEASURED[at] = body_gap.Measured(simplify.shape_of(study, body))
-        out.append(_MEASURED[at])
+        made = _MEASURED.get(at)  # (a design may be closed meanwhile, which empties it: let_go)
+        if made is None:
+            made = _MEASURED[at] = body_gap.Measured(simplify.shape_of(study, body))
+        out.append(made)
     return out
 
 
