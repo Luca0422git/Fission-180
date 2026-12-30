@@ -15,6 +15,8 @@
   marker_as_before  in a design in order the marker stands right after the step that opens
   kept         the copy's steps keep the shapes they are copied with: they are those that computing them
                gives, names of faces and edges included (on a FreeCAD that can write these names on a copy)
+  on_a_face    ... those on a face or a sketch area as well (a step of its own): only that face is taken anew; one
+               that is not what its original has is computed with all that stands on it
   worked_on    the copy that kept its shapes takes a fillet, its Undo and Redo and a changed size as one that was
                computed
   not_kept     a step of the first one that waits to be computed or is in error is computed in the copy
@@ -354,7 +356,7 @@ def worked_on():
 
     from . import copied_names_check
 
-    keep, told = kept_copies.keep, {}
+    names, told = kept_copies._names, {}
     for how in ("kept", "computed"):
         kept_copies.STATE["kept"] = 0
         doc = App.newDocument("WorkedOn")
@@ -368,14 +370,14 @@ def worked_on():
             said.append((what, wrong, {n: x[:2] for n, x in _state([o for o in made if o in doc.Objects]).items()}))
 
         before = {o.Name for o in doc.Objects}
-        kept_copies.keep = keep if how == "kept" else lambda pairs: set()
+        kept_copies._names = names if how == "kept" else lambda pairs: set()
         try:
             doc.openTransaction("Paste New")
             copy = instances.paste_new(rig)
             doc.recompute()
             doc.commitTransaction()
         finally:
-            kept_copies.keep = keep
+            kept_copies._names = names
         made = [o for o in doc.Objects if o.Name not in before]
         note("pasted", made)
         plate = copied_names_check.plate_of(copied_names_check._bodies(doc, copy))
@@ -412,6 +414,103 @@ def worked_on():
         check(one == other, "%s: the same on the copy that kept its shapes" % one[0], (one, other))
 
 
+def _on_a_face(doc):
+    """A block with a boss from the areas of two sketches and a round on it; a peg made longer by an Extrude of the
+    block's upper face: both profiles are binders."""
+    from fission180 import components, extrude, timeline_ops
+
+    from . import copied_names_check
+
+    rig = components.new_component(doc, "OnAFace")
+    block = _box(doc, rig, "Block", (30, 20, 5), (3, 4, 0))
+    doc.recompute()
+    top = next(i for i, f in enumerate(block.Tip.Shape.Faces, 1) if abs(f.CenterOfMass.z - 5) < 1e-6)
+    sketch = block.newObject("Sketcher::SketchObject", "OnTop")
+    sketch.AttachmentSupport = [(block.Tip, "Face%d" % top)]
+    sketch.MapMode = "FlatFace"
+    copied_names_check._square(sketch, 2, 2, 6)
+    other = block.newObject("Sketcher::SketchObject", "Beside")
+    other.AttachmentSupport = [(block.Tip, "Face%d" % top)]
+    other.MapMode = "FlatFace"
+    copied_names_check._square(other, 12, 2, 6)
+    doc.recompute()
+    extrude.make(block, [(sketch, "InternalFace1"), (other, "InternalFace1")], {"operation": "join", "distance": 9.0}, "Boss")
+    doc.recompute()
+    peg = _box(doc, rig, "Peg", (3, 3, 30), (0, 40, 0))
+    doc.recompute()
+    extrude.make(peg, [(block.Group[0], "Face%d" % top)], {"operation": "join", "distance": 2.0, "bodies": [peg]}, "Taken")
+    doc.recompute()
+    fillet = block.newObject("PartDesign::Fillet", "Round")
+    was = [o for o in block.Group if o is not fillet and o.isDerivedFrom("PartDesign::Feature")][-1]
+    fillet.Base = (was, ["Edge%d" % i for i in _edges(was.Shape)[:2]])
+    fillet.Radius = 0.5
+    doc.recompute()
+    timeline_ops.settle(doc)
+    return rig, block
+
+
+class _Counter:
+    def __init__(self):
+        self.done = []
+
+    def slotRecomputedObject(self, obj):
+        self.done.append(obj.Name)
+
+    def of(self, work):
+        App.addDocumentObserver(self)
+        try:
+            return work()
+        finally:
+            App.removeDocumentObserver(self)
+
+
+def on_a_face():
+    from fission180 import components
+
+    can, binder = hasattr(Part, "copyElementNames"), "PartDesign::SubShapeBinder"
+    doc = App.newDocument("OnAFace")
+    rig, block = _on_a_face(doc)
+    first = [o for o in block.Group if o.TypeId == binder]
+    check(first, "a profile of it is a binder", [o.Label for o in doc.Objects if o.TypeId == binder])
+    counter = _Counter()
+    copy, made = counter.of(lambda: _paste(doc, rig))
+    steps = [o for o in made if o.isDerivedFrom("PartDesign::Feature") or o.TypeId == binder]
+    again = {o.Name: counter.done.count(o.Name) for o in steps if o.Name in counter.done}
+    binders = {o.Name: 1 for o in steps if o.TypeId == binder}
+    check(again == binders if can else set(again) == {o.Name for o in steps}, "only the faces are taken anew, once", again)
+    check(not [o.Label for o in made if not o.isValid() or "Touched" in o.State], "nothing waits or is red")
+    given = _state(made)
+    for obj in made:
+        obj.touch()
+    doc.recompute()
+    computed = _state(made)
+    for name, (size, faces, names) in given.items():
+        label = doc.getObject(name).Label
+        check((size, faces) == computed[name][:2], "%s: as big as when it is computed" % label, (size, computed[name][:2]))
+        if can:
+            check(names == computed[name][2], "%s: named as when it is computed" % label)
+    whole = _volumes(doc, rig)
+    check(_volumes(doc, copy) == whole, "it is as big as the first one", (_volumes(doc, copy), whole))
+    for one in (block, components.bodies_in(doc, copy)[0]):  # the same change on both
+        one.Group[0].Width, one.Group[0].Height = 24, 7
+    doc.recompute()
+    check(_volumes(doc, copy) == _volumes(doc, rig) != whole, "changed like it", (_volumes(doc, copy), _volumes(doc, rig)))
+    # a face that is not what computing it gives (1 mm lower), without a mark, and a boss computed on it as it is
+    taken = next(o for o in first if "Boss" in o.Label)
+    old, down, there = _volumes(doc, rig), App.Matrix(), taken.Placement
+    down.move(V(0, 0, -1))
+    taken.Shape = taken.Shape.transformed(down, True)  # (in its corners and curves: a placement would be kept)
+    taken.purgeTouched()
+    next(o for o in block.Group if o.Label == "Boss").touch()
+    doc.recompute()
+    wrong = _volumes(doc, rig)
+    right = wrong[0] < old[0] and taken.Shape.ElementMapSize and taken.Placement.isSame(there, 1e-9)
+    check(right, "the boss stands on the lower face", (old, wrong, taken.Shape.ElementMapSize, taken.Placement))
+    copy, made = _paste(doc, rig)
+    check(_volumes(doc, copy) == old, "... in the copy on the right one, with all that comes after it", (_volumes(doc, copy), old))
+    check(not [o.Label for o in made if not o.isValid() or "Touched" in o.State], "... and nothing waits or is red")
+
+
 def not_kept():
     from fission180 import components
 
@@ -440,7 +539,7 @@ def _at_the_end(doc):
     return timeline_core.marker_for_slot(tl, len(tl.items))
 
 
-CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, worked_on, not_kept)
+CASES = (independent, outside, origins, texts, in_order, old_copies, marker_as_before, kept, on_a_face, worked_on, not_kept)
 
 
 def main():
