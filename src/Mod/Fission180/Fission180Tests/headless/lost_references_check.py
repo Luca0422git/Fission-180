@@ -515,9 +515,10 @@ def joints_moved_hole():
 
 
 def main():
-    from fission180 import picks
+    from fission180 import doc_epoch, picks
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     for case in (
         lambda: fillet_corners("wider"),
         lambda: fillet_corners("taller"),

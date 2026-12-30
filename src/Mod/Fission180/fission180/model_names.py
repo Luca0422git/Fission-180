@@ -93,10 +93,10 @@ _LOOKED = change_log.Kept(errors=False, shapes=False)  # the objects keep_all fo
 _GIVEN = change_log.Kept(errors=False, shapes=False)  # {object: (the names kept on it, those the person gave)}
 
 
-def _given(doc):
-    """What _GIVEN holds of every object that has a name, read again where something changed."""
+def _given(doc, objs=None):
+    """What _GIVEN holds of every object that has a name (of `objs`), read again where something changed."""
     kept = _GIVEN.values(doc)
-    for obj in doc.Objects:
+    for obj in doc.Objects if objs is None else objs:
         if obj.Name in kept:
             continue
         own = ()
@@ -112,14 +112,42 @@ def _all_named(doc, rows):
     return all(kept[row["object"]].get(row["path"]) for row in rows)
 
 
+def _nameless(doc, objs):
+    """(the sketches among `objs` with a dimension that has no name kept, the sizes of the others
+    (parameters.feature_rows), whether one of those has none)."""
+    from . import parameters
+
+    sketches = [o for o in objs if o.TypeId.startswith("Sketcher::SketchObject")]
+    sketches = [o for o in sketches if sdn._stored(o) is None or sdn._all_kept(o) is None]
+    rows = parameters.feature_rows(doc, objs)
+    return sketches, rows, not _all_named(doc, rows)
+
+
+FEW = 5  # objects at a time
+
+
+def ahead(doc):
+    """keep_all's look at all of a design that was just opened, a few objects at a time while nobody waits for it
+    (ahead.py). What has a size without a name yet is left to keep_all."""
+    names_of = [o.Name for o in doc.Objects]
+    for i in range(0, len(names_of), FEW):
+        yield
+        if doc.Name in HOLD:
+            return
+        objs = [o for o in map(doc.getObject, names_of[i : i + FEW]) if o is not None]
+        _given(doc, objs)
+        due = _LOOKED.due(doc, objs)
+        sketches, _rows, some = _nameless(doc, due)
+        if sketches or some:
+            _LOOKED.forget(doc.Name, [o.Name for o in due])
+
+
 def keep_all(doc, opening=False):
     """Keep the names of every sketch dimension and step size that has none kept yet (see
     the module's text). `opening`: the design was just opened: a sketch never kept keeps the
     names it showed (sketch_dimension_names). The design is not marked as changed by it.
     Returns how many objects were written. Never raises."""
     try:
-        from . import parameters
-
         if doc.Name in HOLD:
             return 0
         gdoc = sdn._gui_doc(doc)
@@ -127,11 +155,8 @@ def keep_all(doc, opening=False):
         written = 0
         # (only what changed since the last look can have got a size without a name: it runs after
         # every step made, 0.6 s in a large design, 2026-12-28)
-        due = _LOOKED.due(doc, doc.Objects)
-        sketches = [o for o in due if o.TypeId.startswith("Sketcher::SketchObject")]
-        sketches = [o for o in sketches if sdn._stored(o) is None or sdn._all_kept(o) is None]
-        rows = parameters.feature_rows(doc, due)
-        if not sketches and _all_named(doc, rows):
+        sketches, rows, some = _nameless(doc, _LOOKED.due(doc, doc.Objects))
+        if not sketches and not some:
             return 0  # (every size has its name, as after most steps: the names of the design are not read)
         # the highest number in use, worked out once (each sketch's keep would look at all)
         top = sdn.counter(doc)

@@ -6,7 +6,12 @@ design: no key, no mouse and in VR no movement of the head came through.
   A  a box is made longer and the two panels' timers tick in the same moment: four turns, the steps settled first
   B  an Undo: the same
   C  with a dialog open that computes its preview again and again the panels do not read the design; once it
-     stands still they do"""
+     stands still they do
+  D  the design is opened from its file: what the first step in it would read is read while nobody does anything
+     (ahead.py), not while a dialog is open, and the design is not changed by it"""
+
+import os
+import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -125,7 +130,7 @@ def c_preview():
     doc_epoch.previewing = real
 
 
-def end():
+def not_watched():
     QtCore.QAbstractEventDispatcher.instance().awake.disconnect(next_turn)
     while st["undo"]:
         owner, name, real, own = st["undo"].pop()
@@ -136,7 +141,70 @@ def end():
     h.task_button("Cancel")
 
 
-end.done = lambda: not Gui.Control.activeDialog()
-end.done_what = "the dialog to close"
+not_watched.done = lambda: not Gui.Control.activeDialog()
+not_watched.done_what = "the dialog to close"
 
-h.run("one_in_a_turn", [make, watch, a_longer, b_undo, c_dialog, c_preview, end], paced_by="state")
+
+def d_open():
+    """Opened again, and a dialog comes up before anything was read."""
+    from fission180 import ahead, taskui
+
+    st["reads"], work = [], ahead._queue.work
+
+    def noted(name, seconds):
+        st["reads"].append(bool(Gui.Control.activeDialog()))
+        return work(name, seconds)
+
+    ahead._queue.work = noted
+    doc = App.ActiveDocument
+    path = os.path.join(tempfile.mkdtemp(), "Turns.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    h.check("D there is something to read ahead", ahead._queue.first() == doc.Name, ahead._queue.first())
+    taskui.edit_object(doc.Box)
+    st["ticks"] = 0
+    ahead._STATE["timer"].timeout.connect(d_tick)
+
+
+def d_tick():
+    st["ticks"] += 1
+
+
+d_open.done = lambda: st["ticks"] >= 3
+d_open.done_what = "it to ask three times whether it may read"
+
+
+def d_cancel():
+    from fission180 import ahead
+
+    h.check("D not while a dialog is open", not st["reads"] and ahead._queue.first(), st["reads"])
+    h.task_button("Cancel")
+
+
+d_cancel.done = lambda: __import__("fission180.ahead").ahead._queue.first() is None
+d_cancel.done_what = "all to be read"
+
+
+def d_read():
+    from fission180 import ahead, model_names, parameters
+
+    del ahead._queue.work
+    ahead._STATE["timer"].timeout.disconnect(d_tick)
+    doc = App.ActiveDocument
+    h.check("D read once the dialog is closed", st["reads"] and not any(st["reads"]), st["reads"])
+    h.check("D the design is not changed by it", not Gui.getDocument(doc.Name).Modified)
+    rows, looked = parameters._object_rows, []
+    parameters._object_rows = lambda obj, *args, **kwargs: looked.append(obj.Name) or rows(obj, *args, **kwargs)
+    try:
+        model_names.keep_all(doc)
+    finally:
+        parameters._object_rows = rows
+    h.check("D the first step finds the names of the sizes looked through", not looked, looked)
+
+
+h.run(
+    "one_in_a_turn",
+    [make, watch, a_longer, b_undo, c_dialog, c_preview, not_watched, d_open, d_cancel, d_read],
+    paced_by="state",
+)
