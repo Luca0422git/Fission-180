@@ -3,6 +3,8 @@
 """The unit tests, several files at a time (tools/fission180/run_tests.sh --only unit).
 
     python3 tools/fission180/unit_parallel.py [--jobs N] [--log FILE] [--share K/N] [PATTERN...]
+    python3 tools/fission180/unit_parallel.py --learn LOG...    # write the seconds anew, from the logs of
+                                                                # the unit jobs of one of GitHub's runs
 
 Every test file runs in a Python of its own, as many at once as the machine has processors: one
 after the other they took 40 of the release's 60 minutes (2026-12-22, 0.1.0-beta.4.5.3 was cut off).
@@ -10,7 +12,9 @@ A file whose checks measure time, or that needs something only one program can h
 ALONE = True: those run at the end, one by one. A file of plain test functions (pytest's way: those of the
 Electronics workspace) runs with pytest, every other one with unittest. PATTERN: only files with it in their name.
 --share K/N: the K-th of N shares, for machines side by side (GitHub's tests since 2026-12-23: all of
-them took 79 of a job's 90 minutes, and the golden models after them were cut off).
+them took 79 of a job's 90 minutes, and the golden models after them were cut off). They take about as
+long as each other: every run says how long its files took, and unit_seconds.json beside this file keeps
+that (one half took 65 minutes and the other 45, 2026-12-30). A file it does not know counts as USUAL_S.
 
 The last lines say what failed, as unittest does. A file that runs no test at all counts as failed
 (before Python 3.12 unittest calls that OK). The exit code is 0 only when every file passed.
@@ -19,6 +23,7 @@ The last lines say what failed, as unittest does. A file that runs no test at al
 import argparse
 import concurrent.futures
 import glob
+import json
 import os
 import re
 import subprocess
@@ -32,6 +37,9 @@ LIMIT = 3600  # seconds one file may take (for one that hangs: cooling took 25 m
 _ALONE = re.compile(r"^ALONE = True\b", re.M)
 _PYTEST = re.compile(r"^(?:import pytest|from pytest import|(?:async )?def test_)", re.M)  # (unittest passes such functions over)
 _RAN = re.compile(r"^Ran (\d+) tests? in", re.M)
+SECONDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unit_seconds.json")
+USUAL_S = {True: 40.0, False: 1.0}  # a file whose time is not known: with FreeCAD in it, without
+_TOOK = re.compile(r"seconds of each: (.*)$", re.M)
 _SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", re.M)
 
 
@@ -55,19 +63,58 @@ def counts(text, pytest):
     return sum(found.values()) - found.get("error", 0), found.get("skipped", 0)
 
 
-def order(paths):
-    """The slow ones first (FreeCAD runs in them), so that none is left over at the end."""
-    return sorted(paths, key=lambda p: ("freecad" not in os.path.basename(p), -os.path.getsize(p), p))
+def seconds(path=SECONDS):
+    """{file name without test_ and .py: seconds} as they were learned, {} without."""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return {str(k): float(v) for k, v in json.load(handle).items()}
+    except (OSError, ValueError):
+        return {}
 
 
-def share(paths, which):
-    """The K-th of N shares ("K/N") of the files, slow and quick ones evenly; all shares together: every file."""
+def short(path):
+    return os.path.basename(path)[5:-3]
+
+
+def about(path, known):
+    """How long the file takes, as far as one knows."""
+    return known.get(short(path), USUAL_S["freecad" in os.path.basename(path)])
+
+
+def order(paths, known=None):
+    """The slow ones first, so that none is left over at the end."""
+    known = seconds() if known is None else known
+    return sorted(paths, key=lambda p: (-about(p, known), -os.path.getsize(p), p))
+
+
+def share(paths, which, known=None, jobs=4):
+    """The K-th of N shares ("K/N") of the files, about as long as the others; all shares together: every file.
+    (`jobs` at a time, but one that runs alone.)"""
     index, count = (int(n) for n in which.split("/"))
     if not 1 <= index <= count:
         raise ValueError("--share must be K/N with 1 <= K <= N, e.g. 1/2")
+    known = seconds() if known is None else known
+    out = [[0.0, []] for _ in range(count)]
     apart = [p for p in paths if alone(p)]
-    ranked = order(p for p in paths if p not in apart) + sorted(apart)
-    return sorted(ranked[index - 1 :: count])
+    for path in order(apart, known) + order((p for p in paths if p not in apart), known):
+        least = min(out, key=lambda s: s[0])  # (the first of equals: the same on every machine)
+        least[0] += about(path, known) / (1 if path in apart else jobs)
+        least[1].append(path)
+    return sorted(out[index - 1][1])
+
+
+def learn(logs, path=SECONDS):
+    """Write unit_seconds.json from what runs said (the files that took a second or more)."""
+    found = {}
+    for log in logs:
+        with open(log, "r", encoding="utf-8", errors="replace") as handle:
+            for said in _TOOK.findall(handle.read()):
+                found.update((name, int(took)) for name, took in re.findall(r"(\w+) (\d+)", said))
+    if found:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(found, handle, indent=0, sort_keys=True)
+            handle.write("\n")
+    return found
 
 
 def surroundings(jobs):
@@ -123,6 +170,10 @@ def main(argv):
     parse.add_argument("--log", default="")
     parse.add_argument("--share", default="1/1")
     parse.add_argument("patterns", nargs="*")
+    if argv[:1] == ["--learn"] and argv[1:]:
+        found = learn(argv[1:])
+        print("[Fission 180] %d unit test files timed, %d s" % (len(found), sum(found.values())))
+        return 0 if found else 1
     args = parse.parse_args(argv)
     paths = sorted(glob.glob(os.path.join(UNIT, "test_*.py")))
     if args.patterns:
@@ -155,6 +206,8 @@ def main(argv):
         print("=" * 70 + "\n== " + name)
         print("\n".join(failures(text).splitlines()[:120]))
     slow = sorted(results, key=lambda r: -r[5])[:5]
+    took = sorted((short(r[0]), round(r[5])) for r in results)
+    print("seconds of each: " + ", ".join("%s %d" % one for one in took if one[1]))
     print("the longest: " + ", ".join("%s %.0f s" % (r[0][5:-3], r[5]) for r in slow))
     print("-" * 70)
     print("Ran %d tests in %.0f s (%d files, %d at a time)" % (

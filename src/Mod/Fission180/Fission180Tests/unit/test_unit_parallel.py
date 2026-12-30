@@ -90,12 +90,31 @@ class Runner(unittest.TestCase):
         paths = [os.path.join(up.UNIT, n) for n in os.listdir(up.UNIT) if n.startswith("test_") and n.endswith(".py")]
         shares = [up.share(paths, "%d/3" % k) for k in (1, 2, 3)]
         self.assertEqual(sorted(sum(shares, [])), sorted(paths))
-        self.assertLessEqual(max(map(len, shares)) - min(map(len, shares)), 1)
-        slow = [sum("freecad" in os.path.basename(p) for p in s) for s in shares]
-        self.assertLessEqual(max(slow) - min(slow), 2)  # (none gets all the slow ones)
+        took = [sum(up.about(p, up.seconds()) for p in s) for s in shares]
+        self.assertLess(max(took) - min(took), 0.1 * max(took))  # (none gets all the slow ones)
         for wrong in ("0/2", "3/2"):
             with self.assertRaises(ValueError):
                 up.share(paths, wrong)
+
+    def test_the_shares_take_about_as_long(self):
+        """(a file that takes 20 minutes had three more of the five longest beside it, 2026-12-30)"""
+        paths = [os.path.join(up.UNIT, n) for n in sorted(os.listdir(up.UNIT)) if n.startswith("test_")][:60]
+        known = {up.short(p): 1200.0 if k < 5 else 10.0 for k, p in enumerate(paths)}
+        halves = [up.share(paths, "%d/2" % k, known) for k in (1, 2)]
+        self.assertEqual(sorted(sum(p in half for p in paths[:5]) for half in halves), [2, 3])
+        self.assertGreater(abs(len(halves[0]) - len(halves[1])), 40)  # (the short ones are with the two)
+
+    def test_the_seconds_are_learned_from_what_a_run_says(self):
+        code, said = self.play("test_good.py")
+        self.assertEqual(code, 0, said)
+        self.assertIn("seconds of each: ", said)
+        with tempfile.TemporaryDirectory() as folder:
+            log, out = os.path.join(folder, "log"), os.path.join(folder, "seconds.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("2026-12-30T01:59:11.35Z seconds of each: cooling_freecad 1130, split_core 2\nOK\n")
+            up.learn([log], out)
+            self.assertEqual(up.seconds(out), {"cooling_freecad": 1130.0, "split_core": 2.0})
+            self.assertEqual(up.seconds(os.path.join(folder, "none")), {})
 
     def test_side_by_side_the_solver_gets_one_processor(self):
         with mock.patch.dict(os.environ):
