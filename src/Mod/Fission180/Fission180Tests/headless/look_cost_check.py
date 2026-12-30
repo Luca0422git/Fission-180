@@ -606,14 +606,14 @@ def _ai_computes():
     def watched(name, fn):
         return lambda doc: after.append((name, in_pieces.unfinished(doc))) or fn(doc)
 
-    watch, fewest, piece, pump = Watch(), compute.FEWEST, compute.PIECE_S, progress._state["pump"]
+    watch, fewest, piece, pump = Watch(), in_pieces.FEWEST, in_pieces.PIECE_S, progress._state["pump"]
     App.addDocumentObserver(watch)
     progress.step = counted
     progress.set_pump(lambda call: None)  # (as with the window)
     for (where, name), fn in zip(judges, plain):
         setattr(where, name, watched(name, fn))
     try:
-        compute.PIECE_S = 0.0  # (each step a piece of its own after the first ones, however quick the machine is)
+        in_pieces.PIECE_S = 0.0  # (each step a piece of its own after the first ones, however quick the machine is)
         start = state()
         for title, tool, args in (
             ("a new distance", "edit_step", {"step": first.Name, "set": {"distance": 11.0}}),
@@ -624,7 +624,7 @@ def _ai_computes():
         ):
             ends = []
             for few in (fewest, 10**9):  # (in pieces, in one go)
-                compute.FEWEST = few
+                in_pieces.FEWEST = few
                 del points[:], after[:]
                 said = ask(tool, **args)
                 ends.append((said, state(), sorted(seen)))
@@ -642,7 +642,7 @@ def _ai_computes():
             check("... with safe points on the way", len(pieces) > 5 and pieces[-1][2] > 5, pieces)
             again = [name for name in set(cut[2]) if cut[2].count(name) > whole[2].count(name)]
             check("... and no step more often", title == "a step that breaks" or not again, again)
-        compute.FEWEST = fewest
+        in_pieces.FEWEST = fewest
         for tool, args in (
             ("edit_step", {"step": first.Name, "set": {"distance": 11.0}}), ("delete_step", {"steps": ["Stud0"]}),
         ):  # fmt: skip
@@ -663,7 +663,7 @@ def _ai_computes():
         check("ai computes: the next change is made", said[0] and abs(first.Length.Value - 11.0) < 1e-9, said)
         check("ai computes: the joint holds", joint.isValid(), joint.State)
     finally:
-        progress.step, compute.FEWEST, compute.PIECE_S = step, fewest, piece
+        progress.step, in_pieces.FEWEST, in_pieces.PIECE_S = step, fewest, piece
         progress.set_pump(pump)
         for (where, name), fn in zip(judges, plain):
             setattr(where, name, fn)
