@@ -125,6 +125,7 @@ class _Text:
         if len(self.curves) != int(found[2].group(1)) or len(self.curves2d) != int(found[1].group(1)) or len(self.surfaces) != int(found[5].group(1)):
             raise ValueError("curves or surfaces that do not add up")
         self._shapes(cut["TShapes"], int(found[7].group(1)))
+        self._flat = {}
 
     def _places(self, text, count):
         """The table's own lines, and each place as [(number of a simple place, power)]."""
@@ -176,6 +177,14 @@ class _Text:
             self.items.append(_Item(kind, "\n".join(lines[1:at]), lines[at].strip(), parts))
             last = rest[star + 1 :].split()
         self.root = (last[0][0], self.items[count - int(last[0][1:])], int(last[1]))
+
+    def flat(self, curve, t):
+        """Where that curve on a surface is at t, worked out once (a border is gone round again after each cut)."""
+        one = self.curves2d[curve - 1]
+        key = id(one), t
+        if key not in self._flat:
+            self._flat[key] = one, _on_curve2d(one, t)  # (the curve too: its id is not another's as long as it is here)
+        return self._flat[key][1]
 
     def replace(self, face, made, faces):
         """These faces stand for `face`, wherever it is used; made: all their items."""
@@ -388,7 +397,7 @@ def _border(whole, face, surface, place):
         if len(hits) != 1:
             raise _Leave("an edge it has twice")
         number, curve, first, last = hits[0]
-        a, b = (_on_curve2d(whole.curves2d[curve - 1], t) for t in (first, last))
+        a, b = whole.flat(curve, first), whole.flat(curve, last)
         ring.append((sign, edge, where, number, a, b) if sign == "+" else (sign, edge, where, number, b, a))
     for order in (ring, ring[::-1]):
         if all(math.dist(one[5], other[4]) < 1e-4 for one, other in zip(order, order[1:] + order[:1])):
