@@ -381,23 +381,42 @@ def _looks(curve, first, last):
 
 
 def _off_wall(walls):
-    """True when an edge of `walls` (_walls_in_pieces) lies off its own curve on the wall by more than its tolerance: the next
-    boolean may not find the part then (the round of the Tesla housing: 0.000077 mm, the edge's tolerance 0.000041)."""
+    """[(edge, how far in mm)] of the edges of `walls` (_walls_in_pieces) that lie off their own curve on the wall by more
+    than their tolerance: the next boolean may not find the part then (the round of the Tesla housing: 0.000077 mm, the
+    edge's tolerance 0.000041)."""
+    found = []
     for face, edges in (wall for one in walls.values() for wall in one):
         value = face.Surface.value
         for edge in edges:
             try:
                 curve, first, last = face.curveOnSurface(edge)[:3]
                 there, start, end = edge.Curve, edge.FirstParameter, edge.LastParameter
-                allowed = edge.Tolerance * 1.0001 + 1e-9
-                on_edge, on_wall, share = there.value, curve.value, (end - start) / (last - first)
+                on_edge, on_wall, share, far = there.value, curve.value, (end - start) / (last - first), 0.0
                 for place in _looks(curve, first, last):
                     at = on_wall(place)
-                    if value(at.x, at.y).distanceToPoint(on_edge(start + (place - first) * share)) > allowed:
-                        return True
+                    far = max(far, value(at.x, at.y).distanceToPoint(on_edge(start + (place - first) * share)))
+                if far > edge.Tolerance * 1.0001 + 1e-9:
+                    found.append((edge, far))
             except Exception:
                 continue  # (not told)
-    return False
+    return found
+
+
+def _on_wall(shape, merged, walls):
+    """`merged` (removeSplitter's, of a copy of `shape` with these walls in pieces) has its edges on its walls, or gets the
+    tolerance they need. False: one is too far off.
+
+    removeSplitter gives an edge it makes of several the smallest tolerance there is, 1e-7 mm, whatever the pieces had. In
+    the bends of a mitred sheet metal corner the new edges lie up to 2e-6 mm off: OpenCASCADE's check of booleans failed
+    on each such part, though nothing is wrong but that number (2026-12-30)."""
+    off = _off_wall(_walls_in_pieces(merged, walls)) if walls else ()
+    if not off or _off_wall(_walls_in_pieces(shape, walls)):
+        return True  # (nothing, or it was so before)
+    if max(far for _edge, far in off) > ON:
+        return False
+    for edge, far in off:
+        edge.limitTolerance(2 * far)  # (at least that; between the places looked at it may be a little further)
+    return True
 
 
 _LAST = {"untouched": None}  # what refined() gave back last, when nothing in it was merged
@@ -446,8 +465,10 @@ def refined(shape, order=("splitter", "unify"), what=""):
             given, walls = _given(shape) if how == "splitter" else (shape, ())  # (a copy: splitter() says why)
             merged = given.removeSplitter() if how == "splitter" else _unify(shape)
             same = how == "splitter" and bool(merged.Shells) and _merged_nothing(given, merged)
-            if walls and _off_wall(_walls_in_pieces(merged, walls)) and not _off_wall(_walls_in_pieces(shape, walls)):
+            if not _on_wall(shape, merged, walls):
                 continue
+            if how != order[0] and not merged.isValid() and shape.isValid():
+                continue  # (UnifySameDomain on two mitred bends: a broken solid, a cubic millimetre more)
         except Exception:
             continue
         if same or _kept(shape, merged, why):
