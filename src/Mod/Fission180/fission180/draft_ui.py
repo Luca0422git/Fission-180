@@ -32,6 +32,7 @@ Built on FreeCAD's PartDesign::Draft (Fixed Plane, One Side) or Fission 180's Dr
 (drafting.py). Double-click the step in the timeline to edit it.
 """
 
+import functools
 import time
 
 import FreeCAD as App
@@ -49,6 +50,7 @@ from . import (
     piecewise,
     preview,
     shape_checks,
+    stood,
     taskui,
     ui_icon_path,
     value_limits,
@@ -171,6 +173,17 @@ MODE_ITEMS = [
 ]
 
 
+def _as_it_stood(method):
+    """For a method that works out what the step does (DraftPanel.as_for_step)."""
+
+    @functools.wraps(method)
+    def worked_out(self, *args, **kwargs):
+        with self.as_for_step():
+            return method(self, *args, **kwargs)
+
+    return worked_out
+
+
 class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     title = "Draft"
     icon = "draft"
@@ -224,6 +237,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._ok_waits = False  # OK was pressed meanwhile: it follows when all is there (_ok_now)
         self._long = False  # the last draft worked out was one of these (_tick)
         self._stands = False  # the steps in the design are the drafts asked for (_worked_out)
+        self._place = 0  # goes up when the step takes the other parts from somewhere else (place_changed)
         self._sound_upto = {}  # picks and options -> the steepest angle found to give a sound solid
         self.limit_init()  # an angle past what the faces take stops at the steepest that works
         self.limits.budget = self.LIMIT_BUDGET
@@ -500,6 +514,19 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 entries.append((member.base, member_names))
         return entries
 
+    def as_for_step(self, step=None):
+        """In this block the other parts stand where they stood for the step that is edited (`step`: for the one of
+        another body), so that the dialog works out what the step does (stood.py). A new step: where they stand now."""
+        return stood.for_dialog(step or self.target)
+
+    def place_changed(self):
+        """The step goes on with the parts where they stand now (stood_ui.py): what was found out before is of the
+        other place."""
+        self._place += 1
+        self._sound_upto.clear()
+        self._update_handles()
+
+    @_as_it_stood
     def _pull(self):
         if self.plane_ref is None:
             return None
@@ -902,23 +929,23 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.names(),
             [(m.body.Name, self.member_names(m)) for m in self.members],
             options,
+            self._place,
             what,
         )
 
     def limit_works(self, what):
         options = self._spec_options()
         plane_ref, base, names = self.plane_ref, self.base, list(self.names())
-        members = [(m.base, list(self.member_names(m))) for m in self.members]
+        members = self._of_members()
 
         def works(value):
             trial = dict(options)
             trial[what] = value
             # built the way the step builds it (FreeCAD's Draft or Fission 180's own)
-            drafting.trial(base.Shape, plane_ref, names, trial, base)
-            for member_base, member_names in members:
-                if member_names:
-                    spec = drafting.build_spec(plane_ref, trial, member_base)
-                    drafting.draft_shape(member_base.Shape, member_names, spec)
+            with self.as_for_step():
+                drafting.trial(base.Shape, plane_ref, names, trial, base)
+            for shape, member_names, spec in self._drafts_of(members, plane_ref, trial):
+                drafting.draft_shape(shape, member_names, spec)
             return True
 
         return works
@@ -1021,6 +1048,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     def live_handles(self):
         return [x for x in (self.handle, self.arrow) if x is not None]
 
+    @_as_it_stood
     def _hinge_point(self, shape):
         """A point of the line the first face turns about (Parting Line: on the parting
         tool), in the body's coordinates; None for the fixed plane's own point."""
@@ -1043,6 +1071,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         options["parting"] = list(self.parting)
         return options
 
+    @_as_it_stood
     def _update_handles(self):
         self._remove_handles()
         if self.base is None or self.plane_ref is None or self._closed:
@@ -1208,7 +1237,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.show_status()
             return
         try:
-            drafting.check(self.base.Shape, self.plane_ref, names, self.options, self.base)
+            with self.as_for_step():
+                drafting.check(self.base.Shape, self.plane_ref, names, self.options, self.base)
         except drafting.DraftError as exc:
             reason = str(exc)
             # The handle may reach Draft's own 89.9 degree stop: a dragged / typed angle there
@@ -1285,33 +1315,45 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._live_soon()
 
     # -- a long draft, piece by piece --------------------------------------------------------------
+    @_as_it_stood
     def _own_drafts(self, options, own=None):
         """[(shape, face names, spec)] of what this dialog's steps draft with Fission 180's own draft, or may
         (drafting.may_be_own: nothing is built to find out). `own`: whether the step picked in does, when known."""
         ref, names = self.plane_ref, self.names()
         if own is None:
             probe = self.target is not None and drafting.is_own(self.target)  # (as drafting.update asks)
-            own = drafting.may_be_own(options, self.base.Shape, ref, names, probe, self.base)
-        parts = [(self.base, names)] if own else []
-        parts += [(m.base, self.member_names(m)) for m in self.members]
-        return self._drafts_of(parts, ref, options)
+            made = self.target is not None and drafting.has_plane(self.target, ref)
+            own = drafting.may_be_own(options, self.base.Shape, ref, names, probe, self.base, made)
+        parts = [(self.base, names, self.target)] if own else []
+        return self._drafts_of(parts + self._of_members(), ref, options)
 
     def _tried(self, options):
         """In pieces: what limit_works() builds with these options, kept by drafting for when it asks."""
         ref, names, base = self.plane_ref, list(self.names()), self.base
-        try:
-            yield from drafting.trial.pieces(base.Shape, ref, names, options, base)
-        except drafting.DraftError:
-            return
+        pieces = drafting.trial.pieces(base.Shape, ref, names, options, base)
+        while True:
+            try:
+                with self.as_for_step():  # (in each piece: between two the window goes on)
+                    next(pieces)
+            except StopIteration:
+                break
+            except drafting.DraftError:
+                return
+            yield
         yield from drafting.draft_all(self._own_drafts(options, own=False))
 
-    @staticmethod
-    def _drafts_of(parts, ref, options):
-        return [
-            (base.Shape, list(names), drafting.build_spec(ref, options, base))
-            for base, names in parts
-            if names
-        ]
+    def _of_members(self):
+        """[(step drafted, face names, draft step)] of the other bodies."""
+        return [(m.base, list(self.member_names(m)), m.target) for m in self.members]
+
+    def _drafts_of(self, parts, ref, options):
+        """[(shape, face names, spec)] of `parts` ([(step drafted, face names, draft step or None)])."""
+        drafts = []
+        for base, names, step in parts:
+            if names:
+                with self.as_for_step(step):
+                    drafts.append((base.Shape, list(names), drafting.build_spec(ref, options, base)))
+        return drafts
 
     def _worked_out(self, in_turns):
         """True when the steps can be computed without holding up the window. A free-form wall that crosses another
@@ -1395,10 +1437,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         base, ref, names, options, _formula = drafting.read(lead)
         if base is not self.base or ref is None:
             return False
-        parts = [(base, names)] if drafting.is_own(lead) else []
+        parts = [(base, names, lead)] if drafting.is_own(lead) else []
         for obj in followers:
             link = obj.Faces
-            parts.append((obj.BaseFeature, [s.lstrip("?") for s in (link[1] if link else []) if s]))
+            parts.append((obj.BaseFeature, [s.lstrip("?") for s in (link[1] if link else []) if s], obj))
         return [drafting._result_key(*d) for d in self._drafts_of(parts, ref, options)] == key
 
     def _work_done(self, _result):
@@ -1501,7 +1543,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             # a round face drafted in past its point: an hourglass OpenCASCADE calls valid
             return drafting.CLOSED
         try:
-            spec = drafting.build_spec(self.plane_ref, self.options, self.base)
+            with self.as_for_step():
+                spec = drafting.build_spec(self.plane_ref, self.options, self.base)
             words = drafting.runaway(
                 self.base.Shape,
                 self.target.Shape,
@@ -1530,7 +1573,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         slab, as Fusion makes it), as drafting.trial() decides for the limit search, so the
         preview, the search and OK agree. Returns the refusal left (None: built)."""
         try:
-            drafting.trial(self.base.Shape, self.plane_ref, names, self.options, self.base)
+            with self.as_for_step():
+                drafting.trial(self.base.Shape, self.plane_ref, names, self.options, self.base)
         except drafting.DraftError as exc:
             if "could not be tilted with this plane" in reason:
                 return reason  # (it names the faces)
@@ -1624,6 +1668,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.error = str(exc)
             return
         for member, follower in zip(self.members, followers):
+            if member.target is not follower:  # (a body added now: the plane stands where it does for the others)
+                stood.hand_over(self.target, follower)
             member.target = follower
 
     def show_status(self):
@@ -1671,6 +1717,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             list(self.names()),
             [(m.body.Name, m.base.Shape, list(self.member_names(m))) for m in self.members],
             options,
+            self._place,
         )
 
     def _live_overlay(self):
@@ -1688,7 +1735,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         try:
             options = self._spec_options()
             pictures = []
-            spec = drafting.build_spec(self.plane_ref, options, self.base)
+            with self.as_for_step():
+                spec = drafting.build_spec(self.plane_ref, options, self.base)
             placement = self.body.getGlobalPlacement() if self.body else None
             pictures.append(
                 draft_live.Picture(self.base.Shape, list(self.names()), spec, placement)
@@ -1697,7 +1745,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 names = list(self.member_names(member))
                 if not names or member.base is None:
                     continue
-                spec = drafting.build_spec(self.plane_ref, options, member.base)
+                with self.as_for_step(member.target):
+                    spec = drafting.build_spec(self.plane_ref, options, member.base)
                 pictures.append(
                     draft_live.Picture(
                         member.base.Shape, names, spec, member.body.getGlobalPlacement()

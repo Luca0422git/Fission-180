@@ -33,19 +33,19 @@ class StoodChecks(unittest.TestCase):
         self.assertNotIn("stood BAD", output)
 
     def test_steps_stay_when_parts_move(self):
-        self._run("stays", 1170)
+        self._run("stays", 1256)
 
     def test_they_follow_what_stands_before_them(self):
-        self._run("follows marker undo", 160)
+        self._run("follows marker undo", 333)
 
     def test_the_dialog(self):
-        self._run("button again edited went_off meanwhile", 535)
+        self._run("button again edited went_off meanwhile", 607)
 
     def test_saved_and_copied(self):
-        self._run("saved copies of_7_1_1 other_design deleted", 475)
+        self._run("saved copies of_7_1_1 other_design deleted", 541)
 
     def test_copied_into_another_design(self):
-        self._run("pasted_over", 108)
+        self._run("pasted_over", 156)
 
 
 if __name__ == "__main__":
