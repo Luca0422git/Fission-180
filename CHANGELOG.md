@@ -44,6 +44,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
   edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
 - **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
+- **Draft:** walls tilted so far that they meet each other or another face are joined. They ran through each other, and the part counted as done with a
+  wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
 - **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
   down a rod from its top face is joined to it in one piece; OK refused it before.
 - **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
