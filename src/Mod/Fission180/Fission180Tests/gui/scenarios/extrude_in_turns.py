@@ -13,13 +13,15 @@ bodies. A circle of radius 5 is drawn in the air at z 42, so what Extrude propos
   G  the person picks Join: 40 and 2 typed leave it; the bodies to join are asked in turns as well
   H  what it does in several bodies comes in turns too: the extrusion first (it sits in Low), then High and Roof, each
      once; 2 typed over that, OK and Cancel in the middle of it, each as it must be
-  I  the profile cleared in the middle of it: the extrusion goes, and all four bodies are whole"""
+  I  the profile cleared in the middle of it: the extrusion goes, and all four bodies are whole
+  J  a new one, the digits and Enter straight after them, before anything was asked or shown: 40 cuts, 3 joins Low,
+     2 is a body of its own, as when the preview was there first"""
 
 import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
@@ -332,6 +334,32 @@ def i_cleared():
     h.task_button("Cancel")
 
 
+def typed_and_enter(text):
+    def step():
+        s["bodies"] = [o.Name for o in doc().Objects if o.TypeId == "PartDesign::Body"]
+        del s["asked"][:], s["built"][:], s["cut"][:]
+        turn = s["turn"]
+        number(text)
+        h.check("J, %s: nothing was asked before Enter" % text, not s["asked"] and not s["built"], (s["asked"], s["built"]))
+        QtTest.QTest.keyClick(QtWidgets.QApplication.focusWidget(), QtCore.Qt.Key_Return)
+        h.check("J, %s: Enter closes the dialog, in the same turn" % text, panel() is None and s["turn"] == turn)
+
+    step.__name__ = "%s_and_enter" % text
+    return step
+
+
+def j_made(text, new_bodies, *wanted):
+    def step():
+        found = [o.Name for o in doc().Objects if o.TypeId == "PartDesign::Body" and o.Name not in s["bodies"]]
+        h.check("J, %s: new bodies" % text, len(found) == new_bodies, found)
+        h.check("J, %s: nothing is broken" % text, not [o.Label for o in doc().Objects if "Invalid" in o.State])
+        nothing_kept("J, " + text)
+        lost("J, " + text, *wanted)
+
+    step.__name__ = "j_%s" % text
+    return step
+
+
 def join_picked():
     p = panel()
     at = p.operation.findData("join")
@@ -388,6 +416,21 @@ h.run(
         extrude_it,
         typed("40", at_cut=cleared_at_the_cut),
         i_cleared,
+        extrude_it,
+        typed_and_enter("40"),
+        j_made("40", 0, 0.0, 10.0, 13.0, 8.0),
+        undo,
+        d_whole,
+        extrude_it,
+        typed_and_enter("3"),
+        j_made("3", 0, 0.0, -3.0, 0.0, 0.0),
+        undo,
+        d_whole,
+        extrude_it,
+        typed_and_enter("2"),
+        j_made("2", 1, 0.0, 0.0, 0.0, 0.0),
+        undo,
+        d_whole,
         extrude_it,
         quick,
         typed("2"),
