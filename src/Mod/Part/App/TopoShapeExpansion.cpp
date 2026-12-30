@@ -4882,6 +4882,10 @@ TopoShape& TopoShape::makeElementFace(
     }
 
     for (auto& shape : shapes) {
+        // FISSION180: a null shape in the list ended the program
+        if (shape.isNull()) {
+            FC_THROWM(NullShapeException, "Null shape");
+        }
         if (shape.getShape().ShapeType() == TopAbs_COMPOUND) {
             mkFace->useTopoCompound(shape);
         }
@@ -5995,6 +5999,10 @@ TopoShape& TopoShape::makeElementBoolean(
         TopoDS_Shell shell;
         builder.MakeShell(shell);
         for (auto& s : shapes) {
+            // FISSION180: a null shape in the list ended the program
+            if (s.isNull()) {
+                FC_THROWM(NullShapeException, "Null shape");
+            }
             builder.Add(shell, s.getShape());
         }
         setShape(shell);

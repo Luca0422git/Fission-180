@@ -119,7 +119,145 @@ def refused_numbers():
         )
 
 
-PARTS = (constructors, refused_numbers)
+def missing_things():
+    """#74: what is not there (a shape, a face, a page, a base) was used all the same, or the call never ended."""
+    import Fem
+    import Materials
+    import Measure
+    import Mesh
+    import PathApp
+
+    null = Part.Shape()
+    doc = _document()
+    offset, plate, hidden, fix = Part.BRepOffsetAPI, Part.GeomPlate, Part.HLRBRep, Part.ShapeFix
+    first, second = Part.makeLine(V(0, 0, 0), V(10, 0, 0)), Part.makeLine(V(10, 0, 0), V(10, 10, 0))
+
+    for name in ("Shell", "makeFace", "makeShell"):
+        _try("Part.%s of a shape without anything" % name, lambda: getattr(Part, name)(null))
+    for kind, names in (
+        ("Edge", "Continuity Degenerated countNodes discretize split curveOnSurface"),
+        ("Face", "countNodes countTriangles isPartOfDomain addWire curveOnSurface"),
+        ("Wire", "Continuity approximate discretize"),
+    ):
+        for name in names.split():
+
+            def ask():
+                got = getattr(getattr(Part, kind)(), name)  # an edge, a face or a wire without a shape
+                given = {
+                    "curveOnSurface": 0 if kind == "Edge" else first.Edges[0], "isPartOfDomain": (5, 5),
+                    "discretize": 5, "split": 0.5, "addWire": Part.Wire(),
+                }.get(name, ())
+                return got(*(given if isinstance(given, tuple) else (given,))) if callable(got) else got
+
+            _try("%s of a Part.%s() without a shape" % (name, kind), ask)
+    _try("the tolerance of a Part.Vertex()", lambda: setattr(Part.Vertex(), "Tolerance", 5))
+    for name in ("Cylinder", "Cone"):
+        _try("the shell of a %s without a size" % name.lower(), lambda: getattr(Part, name)().toShell())
+    swept = Part.SurfaceOfExtrusion(Part.Circle(), V(0, 0, 1))
+    _try("the shell of a circle swept without an end", swept.toShell)
+    _try("a surface from sections that are a text", lambda: Part.BSplineSurface().buildFromNSections("x"))
+    _try("a prism of nothing", lambda: Part.BRepFeat.MakePrism().perform(5))
+    for name in ("G0Error", "G1Error", "G2Error"):
+        _try("a filling that is not made, %s" % name, lambda: getattr(offset.MakeFilling(), name)())
+        _try("a filling that is not made, %s of a curve" % name, lambda: getattr(offset.MakeFilling(), name)(5))
+        _try("a plate that is not made, %s of a curve" % name, lambda: getattr(plate.BuildPlateSurface(), name)(5))
+    _try("a plate that is not made, its flat outline", lambda: plate.BuildPlateSurface().disc2dContour(5))
+    _try("a plate that is not made, its outline", lambda: plate.BuildPlateSurface().disc3dContour(5, 5))
+    _try("hidden lines of nothing", lambda: hidden.Algo().initEdgeStatus())
+    for name in (
+        "vCompound", "hCompound", "outLineVCompound", "outLineHCompound",
+        "Rg1LineVCompound", "Rg1LineHCompound", "RgNLineVCompound", "RgNLineHCompound",
+    ):
+        _try("hidden lines of nothing, %s" % name, lambda: getattr(hidden.PolyHLRToShape(), name)(), Part.Shape.isNull)
+        _try(
+            "hidden lines of nothing, %s of a shape" % name,
+            lambda: getattr(hidden.PolyHLRToShape(), name)(null), Part.Shape.isNull,
+        )
+    _try("the regularity of a shape without anything", lambda: fix.encodeRegularity(null))
+    for kind, names in (
+        ("Face", "fixAddNaturalBound fixMissingSeam fixPeriodicDegenerated fixWiresTwoCoincidentEdges perform"),
+        ("FixSmallFace", "fixSpotFace perform"), ("Shape", "perform"), ("Shell", "perform"),
+        ("SplitCommonVertex", "perform"), ("Wire", "wire wireAPIMake"), ("WireVertex", "wire"),
+    ):
+        for name in names.split():
+            _try("ShapeFix.%s().%s() without a shape" % (kind, name), lambda: getattr(getattr(fix, kind)(), name)())
+    for name in ("FilletAPI", "FilletAlgo"):
+        kind = getattr(Part.ChFi2d, name)
+
+        def rounded():
+            made = kind()
+            made.init(first, second, Part.Plane())
+            made.perform(2.0)
+            return made.numberOfResults(V(10, 0, 0))
+
+        _try("ChFi2d.%s without edges, its results" % name, lambda: kind().numberOfResults(V(10, 0, 0)))
+        _try("ChFi2d.%s without edges, its result" % name, lambda: kind().result(V(10, 0, 0)))
+        _try("ChFi2d.%s of edges without a curve" % name, lambda: kind().init(Part.Edge(), Part.Edge(), Part.Plane()))
+        _try("ChFi2d.%s of two edges" % name, rounded, lambda gave: gave == 1)
+    _try("the parameter of a corner without a place", lambda: first.Edges[0].parameterAt(Part.Vertex()))
+    _try("a matrix to the power 2**62", lambda: App.Matrix() ** 2**62)
+
+    cube = Mesh.createBox(1, 1, 1)
+    for name in ("removeFacets", "collapseFacets", "meshFromSegment"):
+        _try("%s of a face the mesh does not have" % name, lambda: getattr(cube, name)([99999]))
+    _try("smooth a mesh -1 times", lambda: cube.copy().smooth("Laplace", -1))
+    meshed = doc.addObject("Mesh::Cube", "Cube")
+    doc.recompute()
+    _try("smooth a mesh object -1 times", lambda: meshed.smooth(-1))
+
+    for name in ("LibraryName", "LibraryRoot", "LibraryIcon"):
+        _try("a new material, its %s" % name, lambda: getattr(Materials.Material(), name), lambda gave: True)
+    for name in ("LibraryRoot", "LibraryIcon"):
+        _try("a new material model, its %s" % name, lambda: getattr(Materials.Model(), name), lambda gave: True)
+    for what, call in (
+        ("clearExpression", lambda: Measure.MeasureBase().clearExpression("x")),
+        ("evalExpression", lambda: Measure.MeasureBase().evalExpression("x")),
+        ("getPlacementOf", lambda: Measure.MeasureBase().getPlacementOf("x")),
+        ("setExpression", lambda: Measure.MeasureBase().setExpression("x", "x")),
+    ):
+        _try("a measurement without an object, %s" % what, call)
+    _try(
+        "Fem.readResult of a file that is not there",
+        lambda: Fem.readResult("/no/such/file.vtk", "x"), lambda gave: gave is None,
+    )
+    _try("a tool path without commands, delete one", lambda: PathApp.Path().deleteCommand())
+    _try("a tool path without commands, delete the one before", lambda: PathApp.Path().deleteCommand(-1))
+
+    part = doc.addObject("App::Part", "Part")
+    _try("the notes of a part set to a text", lambda: setattr(part, "Meta", "x"))
+    material = doc.addObject("App::MaterialObject", "Material")
+    _try("a material set to a list", lambda: setattr(material, "Material", [1]))
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    _try("a template's texts set to a text", lambda: setattr(template, "EditableTexts", "x"))
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    _try("toggleDriving of a constraint that is not there", lambda: sketch.toggleDriving(5))
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    _try("the page of a view that is on none", view.findParentPage, lambda gave: gave is None)
+    _try("remove a cosmetic corner of an empty view", lambda: view.removeCosmeticVertex("x"), lambda gave: True)
+    section = doc.addObject("TechDraw::DrawViewSection", "Section")
+    _try("the line of a section without a view", lambda: setattr(section, "SectionLineStretch", 5), lambda gave: True)
+
+    def common():
+        made = doc.addObject("Part::MultiCommon", "Common")
+        doc.recompute()
+        said = made.getStatusString()
+        doc.removeObject(made.Name)
+        return said
+
+    _try("what nothing has in common", common, lambda said: "null" in said.lower())
+
+    def spiral():
+        made = doc.addObject("Part::Spiral", "Spiral")
+        made.Rotations = 1e300
+        doc.recompute()
+        said = made.getStatusString()
+        doc.removeObject(made.Name)
+        return said
+
+    _try("a spiral with 1e300 turns", spiral, lambda said: "rotations" in said.lower())
+
+
+PARTS = (constructors, refused_numbers, missing_things)
 
 
 def patched():

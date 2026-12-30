@@ -375,6 +375,10 @@ private:
         }
 
         TopoDS_Shape sh = static_cast<TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
+        // FISSION180: a null shape ended the program
+        if (sh.IsNull()) {
+            throw Py::ValueError("Null shape");
+        }
         ShapeFix::EncodeRegularity(sh, tolang);
         return Py::None();
     }
@@ -386,7 +390,7 @@ private:
             throw Py::Exception();
         }
 
-        TopoDS_Shape sh = static_cast<TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
+        TopoDS_Shape sh = shapeIn(shape);
         Handle(ShapeBuild_ReShape) reshape = new ShapeBuild_ReShape();
         TopoShape res = ShapeFix::RemoveSmallEdges(sh, tol, reshape);
         return Py::asObject(res.getPyObject());

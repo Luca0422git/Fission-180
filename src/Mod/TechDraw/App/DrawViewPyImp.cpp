@@ -99,6 +99,9 @@ PyObject* DrawViewPy::findParentPage(PyObject *args) const
 
     DrawView* dv = getDrawViewPtr();
     DrawPage* parent = dv->findParentPage();
+    if (!parent) {  // FISSION180: a view on no page ended the program (core-patches.md #74)
+        Py_Return;
+    }
 
     return Py::new_reference_to(parent->getPyObject());
 }

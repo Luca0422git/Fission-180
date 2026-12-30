@@ -1911,6 +1911,16 @@ void PropertyMap::setPyObject(PyObject* value)
         // get key and item list
         PyObject* keyList = PyMapping_Keys(value);
         PyObject* itemList = PyMapping_Values(value);
+        // FISSION180: a text, a list or a vector counts as a mapping for Python but has no keys:
+        // the null pointer in their place ended the program
+        if (!keyList || !itemList) {
+            PyErr_Clear();
+            Py_XDECREF(itemList);
+            Py_XDECREF(keyList);
+            std::string error("type must be a dict or object with mapping protocol, not ");
+            error += value->ob_type->tp_name;
+            throw Base::TypeError(error);
+        }
         Py_ssize_t nSize = PyList_Size(keyList);
 
         for (Py_ssize_t i = 0; i < nSize; ++i) {
