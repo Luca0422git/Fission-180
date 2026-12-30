@@ -11,6 +11,9 @@ A  Three changes of the design in a row, the sheet's tab behind it: nothing is d
    design and to the sheet again: nothing is drawn.
 B  Ctrl+Z in the design right after the late drawing, and Ctrl+Y: the Undo builds and draws nothing, opened the sheet is as
    the other one. Then a dimension is made on the sheet, the design changed behind it, and both are undone and done again.
+U  Of a sheet with views of two parts only those of the changed one are drawn, and TechDraw is asked for one view at a time.
+   A design of some hundred faces with four views, opened and looked at, and the same after a change: each view has the lines
+   it has when it is drawn alone.
 C  While it waits it is read: PDF, DXF, the parts list's file, a dimension's value, a line of a view, an AI tool, the facts
    of an export: each has the new sizes, whoever asks.
 D  Save and the recovery copy do not draw it and leave the open design as it is; in the file each of its views says that it is
@@ -337,6 +340,113 @@ def change_old(what):
     wait_right("old")
 
 
+def two_parts():
+    """A sheet with a view of each of two parts, one of them changed; then both."""
+    from unittest import mock
+
+    from fission180 import drawing, drawing_late
+
+    doc = App.newDocument("Two")
+    state["two"] = doc.Name
+    parts = [fx.plate(doc), fx.plate(doc)]
+    page = drawing.create_drawing(doc, parts, label="Two")
+    one, two = [drawing.add_base_view(page, [part], 120.0 + 150.0 * i, 200.0, orientation="Top", scale=1.0) for i, part in enumerate(parts)]
+    doc.recompute()
+    idle()
+    drawing_late.ready(doc)
+    asked, ask = [], drawing_late._draw_again
+
+    def spied(objects):
+        asked.append([obj.Name for obj in objects if drawing.is_view(obj)])
+        ask(objects)
+
+    boxes = [part.Group[0] for part in parts]
+    with mock.patch.object(drawing_late, "_draw_again", spied):
+        for changed in (boxes[:1], boxes):
+            forget_drawn()
+            asked.clear()
+            for box in changed:
+                box.Length = box.Length.Value + 5.0
+            doc.recompute()
+            idle()
+            drawing_late.ready(doc)
+            want = [view.Name for view in (one, two)][: len(changed)]
+            h.check("%d of 2 parts changed: only its views are drawn, each in a turn of its own" % len(changed),
+                    (drawn("two"), asked) == (dict.fromkeys(want, 1), [[name] for name in want]), (drawn("two"), asked))  # fmt: skip
+    App.closeDocument(doc.Name)
+    App.setActiveDocument(state["late"])
+
+
+def many_faces(doc):
+    """A plate with 12 x 8 pins and holes: some hundred faces, seconds of work for TechDraw's threads."""
+    import Part
+
+    box = Part.makeBox(130.0, 90.0, 8.0)
+    pins, holes = [], []
+    for i in range(12):
+        for j in range(8):
+            at = App.Vector(8.0 + 10.0 * i, 8.0 + 10.0 * j, 0.0)
+            (pins if (i + j) % 2 else holes).append(Part.makeCylinder(2.0 + 0.1 * (i % 5), 8.0 + i, at))
+    part = doc.addObject("Part::Feature", "Many")
+    part.Shape = box.cut(Part.makeCompound(holes)).fuse(pins)
+    return part
+
+
+def one_by_one(page):
+    """What the views show when each is drawn alone, with nothing else at work."""
+    from fission180 import drawing
+
+    found = {}
+    for view in drawing.all_views(page):
+        view.touch()
+        view.recompute()
+        idle()
+        found[view.Name] = lines_of(view)
+    return found
+
+
+def many_views():
+    from fission180 import drawing, drawing_late, drawing_ui
+
+    doc = App.newDocument("Many")
+    part = many_faces(doc)
+    doc.recompute()
+    page = drawing.create_drawing(doc, [part], label="Many")
+    for i, side in enumerate(("Front", "Top", "Right", "Isometric")):
+        drawing.add_base_view(page, [part], 80.0 + 75.0 * i, 180.0, orientation=side, scale=0.4)
+    doc.recompute()
+    idle()
+    drawing_late.ready(doc)
+    h.check("a design of some hundred faces", len(part.Shape.Faces) > 150, len(part.Shape.Faces))
+    doc.saveAs(path("many.FCStd"))
+    App.closeDocument(doc.Name)
+    idle()
+    doc = App.openDocument(path("many.FCStd"))
+    page = doc.getObject("Drawing")
+
+    def looked_at(when):
+        h.check("%s: the sheet waits" % when, drawing_late.waiting(page))
+        drawing_ui.open_drawing(page)
+        drawing_ui.sync_mode()
+        key = drawing_late._key(page)
+        h.wait_for(lambda: key not in drawing_late._waits and key not in drawing_late._drawing, "all views of it to be drawn", timeout_s=90)
+        got = {view.Name: lines_of(view) for view in drawing.all_views(page)}
+        h.check("%s: every view has its lines" % when, all(lines[0] for lines in got.values()))
+        idle()
+        alone = one_by_one(page)
+        h.check("%s: ... the same as drawn alone" % when, got == alone, [name for name in got if got[name] != alone[name]])
+
+    looked_at("opened")
+    drawing_ui.show_design(doc)
+    drawing_ui.sync_mode()
+    doc.Many.Shape = doc.Many.Shape.cut(__import__("Part").makeBox(30.0, 30.0, 30.0))
+    doc.recompute()
+    idle()
+    looked_at("after a change")
+    App.closeDocument(doc.Name)
+    App.setActiveDocument(state["late"])
+
+
 def b_dimension():
     from fission180 import drawing
 
@@ -654,6 +764,7 @@ h.run(
     "drawing_late",
     [new_designs, to_design, a_changes, to_sheet, a_drawn, to_design, to_sheet, a_again]
     + [to_design, b_undo, b_undone, to_sheet, b_right_undone, to_design, b_redo, b_redone, to_sheet, b_right_redone]
+    + [to_design, to_sheet, two_parts, many_views, to_sheet]
     + [b_dimension, to_design, b_behind, to_sheet, b_as_before]
     + [to_design, c_read, d_files, h_opening, e_side_by_side, f_delete, to_sheet, f_said, to_design, g_off],
     paced_by="state",

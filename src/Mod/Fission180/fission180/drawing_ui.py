@@ -665,7 +665,7 @@ def _refresh_drawings(doc, again, gen):
     else:
         _later(_watch_depth, doc_name, 0, gen, ms=DEPTH_WATCH_MS[0])
     for page in pages:
-        if again and drawing_late.being_drawn(page) and hlr_busy():
+        if again and drawing_late.being_drawn(page) and _at_work(doc):
             continue  # (its lines are the old ones still: the look when they are there)
         if not again:  # (the looks once TechDraw has drawn the views, not the first one)
             try:
@@ -728,7 +728,7 @@ def hlr_busy():
 
 def _at_work(doc):
     """The design computes, or lines of its drawings are still to come."""
-    if getattr(doc, "Recomputing", False):
+    if getattr(doc, "Recomputing", False) or drawing_late.asking(doc):
         return True
     return drawing_drawn.arriving(v for page in drawing.all_pages(doc) for v in drawing.all_views(page))
 

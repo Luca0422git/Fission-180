@@ -39,6 +39,7 @@ TIMEOUT_S = 900.0
 _waits = {}  # (design, sheet) -> names of what is to be drawn on it (none: only its texts and marks)
 _moved = {}  # (design, sheet) -> names of its views with parts that were moved meanwhile
 _drawing = set()  # (design, sheet) being drawn now
+_queue = {}  # (design, sheet) being drawn -> names of what TechDraw is still to be asked for
 _right = set()  # (design, sheet) looked after to the end since the last change
 _new = set()  # (design, view, dimension...) made and not drawn yet
 _spans = []  # the designs computing now: (name, whether TechDraw was switched off before)
@@ -251,6 +252,8 @@ class Observer:
             _new.discard(_key(obj))
             if page is not None and _key(page) in _waits:
                 _waits[_key(page)].discard(obj.Name)
+            if page is not None and obj.Name in _queue.get(_key(page), ()):
+                _queue[_key(page)].remove(obj.Name)  # (drawn with a change of the design that came meanwhile)
         except Exception as exc:
             log("drawings: %s" % exc)
 
@@ -298,7 +301,7 @@ class Observer:
     def slotDeletedObject(self, obj):
         try:
             if obj.TypeId.startswith("TechDraw::"):
-                for kept in (_waits, _moved, _eyes):
+                for kept in (_waits, _moved, _eyes, _queue):
                     kept.pop(_key(obj), None)
                 for kept in (_drawing, _new, _right, _lines):
                     kept.discard(_key(obj))
@@ -308,7 +311,7 @@ class Observer:
     def slotDeletedDocument(self, doc):
         try:
             _read.pop(doc.Name, None)
-            for kept in (_waits, _moved, _eyes):
+            for kept in (_waits, _moved, _eyes, _queue):
                 for key in [k for k in kept if k[0] == doc.Name]:
                     del kept[key]
             for kept in (_drawing, _new, _right, _lines):
@@ -344,6 +347,7 @@ def opened(doc):
         drawing_ui.show_design(doc)
     waited = note.partition(NOTE)[2].split(";")[0].split(",")
     with mark_kept(doc):
+        _sizes_known(pages)
         for page in pages:
             # (an older Fission 180 that saved the file kept the sign and not the words at its end)
             old = any([_sign_off(view) for view in drawing.all_views(page)]) or page.Name in waited
@@ -356,6 +360,20 @@ def opened(doc):
                     _lines.add(_key(page))
                 _watch(page)
                 drawing_ui._later(_painted, *_key(page))  # (it was in front when the design was closed)
+
+
+def _sizes_known(pages):
+    """The line of a section along a bent line is drawn on its base view with the size of the part, which TechDraw knows once
+    the section was worked out: until then every look at the base view failed ("Complex section failed to create circular arc
+    to close profile"). So these alone are worked out once now; for that they need no lines of the base view."""
+    bent = [view for page in pages for view in drawing.all_views(page) if view.TypeId == drawing.COMPLEX]
+    if bent:
+        off = held()
+        _switch(False)
+        try:
+            _draw_again(bent)
+        finally:
+            _switch(off)
 
 
 def _sign_off(view):
@@ -473,7 +491,7 @@ def needed(page):
         return True
     with mark_kept(doc):
         _draw(page, _waits.pop(key), _moved.pop(key, ()))
-    drawing_ui.refresh_drawings(doc.Name)
+        _ask_next(*key)
     return True
 
 
@@ -489,11 +507,49 @@ def _draw(page, names, moved):
     later = [obj for obj in objects if drawing.is_section(obj) or obj.TypeId == drawing.DETAIL]
     for obj in later:
         drawing_drawn.not_yet(obj)  # (after what they are taken from: only then their place on the part is known)
-    _draw_again([obj for obj in objects if obj not in later])
+    now = sorted((obj for obj in objects if obj not in later), key=_views_first)
+    _queue[_key(page)] = [obj.Name for obj in now]
+
+
+def _views_first(obj):
+    return not drawing.is_view(obj), obj.ID
+
+
+def _ask_next(doc_name, name):
+    """TechDraw is asked for one view at a time, and the window lives in between: it copies all parts of a view and looks for
+    their middle before its thread begins. What stands on the views comes with the last one."""
+    from . import drawing_ui
+
+    key = doc_name, name
+    doc = App.listDocuments().get(doc_name)
+    if doc is None or doc.getObject(name) is None:
+        _queue.pop(key, None)
+    if key not in _queue:
+        return
+    if getattr(doc, "Recomputing", False) or getattr(doc, "Transacting", False):
+        drawing_ui._later(_ask_next, *key, ms=50)
+        return
+    objects = [obj for obj in map(doc.getObject, _queue[key]) if drawing.alive(obj)]
+    views = [obj for obj in objects if drawing.is_view(obj)]
+    if len(views) > 1:
+        objects = views[:1]
+    _queue[key] = [name for name in _queue[key] if name not in {obj.Name for obj in objects}]
+    with mark_kept(doc):
+        _draw_again(objects)
+    if len(views) > 1:
+        drawing_ui._later(_ask_next, *key, ms=0)
+    else:
+        _queue.pop(key, None)
+        drawing_ui.refresh_drawings(doc_name)
+
+
+def asking(doc):
+    """Some of its views are still to be asked for."""
+    return any(name == doc.Name for name, _page in _queue)
 
 
 def _draw_again(objects):
-    for obj in sorted(objects, key=lambda obj: (not drawing.is_view(obj), obj.ID)):
+    for obj in sorted(objects, key=_views_first):
         try:
             obj.touch()
             obj.recompute()
@@ -510,7 +566,7 @@ def looked_after(page, busy, last=False):
     """The sheet was brought up to date after its views were drawn (drawing_ui). busy: some are drawn once more. last: that
     was the look after TechDraw had drawn all."""
     key = _key(page)
-    if not busy and key not in _waits and (last or key in _drawing):
+    if not busy and key not in _waits and key not in _queue and (last or key in _drawing):
         _drawing.discard(key)
         _lines.discard(key)
         _right.add(key)
