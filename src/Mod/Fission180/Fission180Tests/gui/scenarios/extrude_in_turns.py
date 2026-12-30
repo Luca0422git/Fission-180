@@ -202,7 +202,8 @@ def cut_in_turns(letter):
     bodies = {s[name] for name in ("Low", "High", "Roof")}
     h.check("%s: what hangs on them is computed, each step once" % letter,
             bodies <= set(names) and len(names) == len(set(names)), names)  # fmt: skip
-    turns = [turn for turn, _name in s["steps"]]
+    made_of = {obj.Name for obj in panel().target.OutListRecursive}  # (its profile comes before it)
+    turns = [turn for turn, name in s["steps"] if name not in made_of]
     h.check("%s: in several turns, after the cuts" % letter,
             len(set(turns)) >= 3 and s["cut"][-1] <= turns[0], (s["cut"], s["steps"]))  # fmt: skip
     nothing_kept(letter)

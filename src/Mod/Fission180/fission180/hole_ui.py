@@ -932,16 +932,16 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
     def _others_later(self):
         if self._others_wait and not self._closed:
             self._whole_begins()
-            self._pieces = piecewise.in_turns(self._in_turns(), proposed_operation.AT_ONCE)
+            self._pieces = piecewise.in_turns(self._in_turns(self._one_preview), proposed_operation.AT_ONCE)
             self._piece_soon()
 
-    def _in_turns(self):
+    def _in_turns(self, whole=None):
         """The hole is computed: which other bodies it goes through and what is left of each, its steps in them, and all
         that hangs on it but for the recompute at the end."""
         yield from self.bodies_row.pieces()
         self.bodies_row.refresh()
         yield
-        yield from rest_in_turns.ahead(self.doc)
+        yield from rest_in_turns.ahead(self.doc, whole, self.target)
 
     def _all_in_turns(self):
         if rest_in_turns.alone(self.doc, self.target):
@@ -949,7 +949,8 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             yield from self._in_turns()
 
     def _piece_soon(self):
-        turns.soon(self._next_piece, key=(self, "other bodies"), shows=True, doc=self.doc.Name)
+        # (before what follows a change of the design: that is not whole yet)
+        turns.soon(self._next_piece, key=(self, "other bodies"), first=True, shows=True, doc=self.doc.Name)
 
     def _use_body(self, body):
         """Holes go into the body whose face was clicked (made the active one)."""
@@ -1609,7 +1610,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         if not told:
             self._took = 0.0
         if self.dirty:
-            self._whole_ends()  # (what was begun was for another value)
+            self._whole_ends(shown=False)  # (what was begun was for another value)
         placed, self._placed = self._placed, False
         later = False
         try:
@@ -1678,6 +1679,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             return False
         self.dirty = False
         extrude_bodies.forget_ahead()  # (worked out for the value before)
+        self._picture_stays()
         self._apply()
         if self.error:
             return False
@@ -1690,6 +1692,11 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
 
     def _preview_goes_on(self):
         return self._alone
+
+    def _left_to_do(self):
+        return self._others_wait
+
+    _goes_on = _next_piece
 
     def _other_bodies(self):
         """The other bodies in the hole's way are cut too (hole_bodies.py), once the hole is computed."""

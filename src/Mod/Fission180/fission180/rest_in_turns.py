@@ -13,13 +13,12 @@ Between two pieces the person's next key comes in, and the design is half old, h
   * a value typed then drops the rest: the next preview computes everything that hangs on the step again;
   * OK brings the pieces to their end first, Cancel takes back what they computed with the undo step;
   * nothing takes the design for the finished one (Whole), and the 3D view, which can be turned meanwhile, shows the
-    steps that wait as they were until all of them are there (held_picture.py)."""
+    bodies that wait as they were until all of them are there (held_picture.py)."""
 
 from . import doc_epoch, held_picture, in_pieces, picks
 
-PIECE_S = 0.05  # seconds a piece should take; a single step may take longer
+PIECE_S = 0.05  # seconds of work a piece should take; a single step may take longer
 FEWEST = 6  # steps: with fewer to compute, and no other body to cut, all of it is done in one call
-MOST = 4  # steps in one piece: how long the next ones take is not known
 
 
 class Whole:
@@ -36,9 +35,9 @@ class Whole:
             self._enter(in_pieces.run())
             self._enter(picks.one_recompute(doc))
 
-    def rest(self, doc, names):
-        """From here on the steps that hang on the dialog's own are computed: what is drawn beside the bodies waits."""
-        self.picture.hold(doc, names)
+    def rest(self, doc, names, lead):
+        """From here on what hangs on the dialog's own step `lead` is computed: what is drawn beside the bodies waits."""
+        self.picture.hold(doc, names, but=lead)
         if len(self._blocks) == 2:
             self._enter(doc_epoch.hold())
 
@@ -89,12 +88,12 @@ def _all_of(doc, names):
         pass
 
 
-def ahead(doc, whole=None):
-    """What hangs on the steps computed last: a generator, a piece at each step of it. A step that fails ends it: the
-    recompute after it goes on from there."""
+def ahead(doc, whole=None, lead=None):
+    """What hangs on the steps computed last (`lead`: the dialog's own among them): a generator, a piece at each step of
+    it. A step that fails ends it: the recompute after it goes on from there."""
     names = waiting(doc)
     if whole is not None:
-        whole.rest(doc, names)
+        whole.rest(doc, names, lead)
     yield from _pieces(doc, names)
     if whole is not None:
         whole.last()
@@ -103,7 +102,7 @@ def ahead(doc, whole=None):
 def _pieces(doc, names):
     from . import preview
 
-    pieces = in_pieces.steps(doc, names, first=1, piece_s=PIECE_S, most=MOST)
+    pieces = in_pieces.steps(doc, names, first=1, piece_s=PIECE_S)
     while True:
         with preview.quiet(), preview.keys_wait(doc):
             if next(pieces, None) is None:
