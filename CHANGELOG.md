@@ -31,6 +31,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.
 - **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
+- **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
 - **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
 - **A spring made of one long tube** no longer shows its turns through one another in a drawing.
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
