@@ -89,9 +89,10 @@ def turned(linked, count):
 
 
 def main():
-    from fission180 import picks, undo_fast
+    from fission180 import doc_epoch, picks, undo_fast
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     undo_fast.install()
     hard.Bench = person_edits.Bench
     count, since = hard.Count(), time.time()

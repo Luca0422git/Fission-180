@@ -1495,6 +1495,17 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   one from Python. What many things in the scene need for each picture goes into one node that they share (`vr_scene._Markers`: compiled code
   works out what differs, Python sets the one number that is the same for all). `fake_xr` draws nothing: the size as drawn is checked with VR's
   own OpenGL context and a framebuffer (scenario `vr_joint_origins`). Coin's own offscreen renderer has no context here and crashes.
+- **What a picture costs a headset's processor cannot be read from the time it takes here.** The sandbox has no graphics card, so Mesa draws on
+  the processor: most of the time measured is the card's work, and samples of a running program blame Coin for it (three estimates of ours were
+  wrong that way in one evening, 2026-12-29). Count the OpenGL calls and time the same picture with the calls that draw thrown away: a small
+  library before Mesa (`LD_PRELOAD`) that answers `glDrawArrays`, `glCallList`, `glVertex...` itself. What is left is Coin's own work. In a big
+  assembly the joints' origins alone were five sixths of it, at 75 calls each; kept as one list each (`origin_marker.py`) they are 13.
+- **Coin keeps a drawing as a list on the graphics card only while nothing in it asks for the camera.** `SoShapeScale` does, and so does every
+  see-through shape in FreeCAD's 3D view (its triangles are sorted by distance). Put what depends on the camera above the separator that is
+  kept, and an `SoTransparencyType` inside it for flat see-through shapes. A separator holds two lists, for all windows together.
+- **"The same picture as before" needs a check that the thing is in the picture.** The first runs of `joint_origins` compared pictures without a
+  single origin in them and said "the same" six times. Beside every such check there is one that hides, colours or moves the thing and wants
+  pixels to change, and one that a single different pixel is seen.
 - **A test that passes once is no proof, neither for a fix nor for "the last version did not have this".** `vr_panels` typed 5 instead of 25 about
   one run in two (2026-12-29). One good run of the released version made it look new, three good runs after the fix proved nothing either: the
   log showed that the keyboard's focus had been elsewhere each time. Run it several at a time (pinned to one core each), log the state that

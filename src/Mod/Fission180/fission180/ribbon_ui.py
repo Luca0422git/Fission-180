@@ -1128,6 +1128,7 @@ class RibbonWidget(QtWidgets.QWidget):
                 if action.text().replace("&", "").strip() == "Help":
                     try:  # Help > Report a Problem... (report_ui)
                         __import__("fission180.report_ui").report_ui.add_help_entry(action.menu())
+                        __import__("fission180.update_ui").update_ui.add_help_entry(action.menu())
                     except Exception as exc:
                         warn("help menu: %s" % exc)
                 menu.addMenu(self._without_freecad_preferences(menu, action.menu()))

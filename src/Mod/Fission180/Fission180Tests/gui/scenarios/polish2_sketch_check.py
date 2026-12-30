@@ -38,16 +38,6 @@ def session():
     return sketch_mode.current()
 
 
-def check_button():
-    from fission180 import sketch_check
-
-    gl = h.gl_widget()
-    for button in gl.findChildren(QtWidgets.QAbstractButton, sketch_check.NAME):
-        if button.isVisible():
-            return button
-    return None
-
-
 def chain():
     se = session()
     return se.line if se is not None else None
@@ -62,7 +52,7 @@ def end_pixel(point):
 
 
 def press_check():
-    button = check_button()
+    button = si.check_button()
     if not h.check("the check is there to click", button is not None):
         return False
     centre = button.rect().center()
@@ -91,7 +81,7 @@ def pick_xy():
 def opened():
     s["sk"] = h.in_sketch()
     h.check("sketch open on XY", s["sk"] is not None)
-    h.check("no check before anything is drawn", check_button() is None)
+    h.check("no check before anything is drawn", si.check_button() is None)
 
 
 # -- A: the check beside the chain's end ----------------------------------------------------
@@ -110,7 +100,7 @@ def a_p2():
 def a_shown():
     h.check("A: one line", count() == 1, count())
     h.check("A: the chain goes on", chain() is not None and chain().current is not None)
-    button = check_button()
+    button = si.check_button()
     if not h.check("A: the green check shows", button is not None):
         return
     end = end_pixel(V(40, 0, 0))
@@ -137,7 +127,7 @@ def b_zoom():
 
 
 def b_follows():
-    button = check_button()
+    button = si.check_button()
     if not h.check("B: still shown after zooming", button is not None):
         return
     end = end_pixel(V(40, 0, 0))
@@ -161,7 +151,7 @@ def c_ended():
         c.current if c is not None else None,
     )
     h.check("C: the Line tool stays on", c is not None and c.active and si.drawing())
-    h.check("C: the check went with the chain", check_button() is None)
+    h.check("C: the check went with the chain", si.check_button() is None)
 
 
 def c_p1():
@@ -181,7 +171,7 @@ def c_new_line():
         (start - V(0, 20, 0)).Length < 1.0,
         tuple(start),
     )
-    h.check("C: the check shows for the new chain", check_button() is not None)
+    h.check("C: the check shows for the new chain", si.check_button() is not None)
     si.key(QtCore.Qt.Key_Escape)
 
 
@@ -215,13 +205,13 @@ def d_p2():
 
 
 def d_esc():
-    h.check("D: the check shows while drawing", check_button() is not None)
+    h.check("D: the check shows while drawing", si.check_button() is not None)
     si.key(QtCore.Qt.Key_Escape)
 
 
 def d_gone():
     h.check("D: Esc: the tool is off", not si.drawing())
-    h.check("D: Esc: no check", check_button() is None)
+    h.check("D: Esc: no check", si.check_button() is None)
     s["lines"] = count()
 
 
@@ -247,7 +237,7 @@ def e_p3():
 
 
 def e_shown():
-    h.check("E: the check shows on a spline being drawn", check_button() is not None)
+    h.check("E: the check shows on a spline being drawn", si.check_button() is not None)
     h.shot("E-spline-check")
     press_check()
 
@@ -256,7 +246,7 @@ def e_made():
     splines = [g for g in s["sk"].Geometry if g.TypeId == "Part::GeomBSplineCurve"]
     h.check("E: the check made the spline", len(splines) == 1, [g.TypeId for g in s["sk"].Geometry])
     h.check("E: the spline tool stays on", si.drawing())
-    h.check("E: the check went with it", check_button() is None)
+    h.check("E: the check went with it", si.check_button() is None)
     si.key(QtCore.Qt.Key_Escape)
 
 

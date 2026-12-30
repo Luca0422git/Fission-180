@@ -46,16 +46,6 @@ def session():
     return sketch_mode.current()
 
 
-def check_button():
-    from fission180 import sketch_check
-
-    gl = h.gl_widget()
-    for button in gl.findChildren(QtWidgets.QAbstractButton, sketch_check.NAME):
-        if button.isVisible():
-            return button
-    return None
-
-
 def splines():
     return [i for i, g in enumerate(s["sk"].Geometry) if g.TypeId == "Part::GeomBSplineCurve"]
 
@@ -86,8 +76,8 @@ def ends_on_the_l(index):
 
 
 def press_check():
-    h.wait_for(lambda: check_button() is not None, "the green check beside the spline's last point")
-    button = check_button()
+    h.wait_for(lambda: si.check_button() is not None, "the green check beside the spline's last point")
+    button = si.check_button()
     if not h.check("the check is there to click", button is not None):
         return False
     centre = button.rect().center()

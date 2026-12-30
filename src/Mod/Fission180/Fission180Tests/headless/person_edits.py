@@ -321,10 +321,11 @@ def flipped(part, count):
 
 
 def main():
-    from fission180 import picks, undo_fast
+    from fission180 import doc_epoch, picks, undo_fast
     from Fission180Tests.headless import person_parts
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     undo_fast.install()
     hard.Bench = Bench
     count, since = hard.Count(), time.time()
