@@ -21,7 +21,7 @@ AI measure it with mass_exact.py.
 """
 import FreeCAD as App
 
-from . import log, warn
+from . import log, stood, warn
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Scale"
@@ -502,10 +502,30 @@ def copied_from(body, chosen):
     return source if any(source is b for b in chosen) else None
 
 
+def _lay(obj, body, home):
+    """The hidden step `obj` in `body` keeps where the scale's own body `home` stands, seen from there."""
+    from . import instances, modify_bodies
+
+    here = stood.place_of(body).inverse().toMatrix()
+    there = stood.place_of(home).toMatrix()
+    obj.Frame = here.multiply(there)
+    if isinstance(obj.Proxy, modify_bodies.ScaleCopyFollower):
+        obj.Carried = here.multiply(instances.carried(body).multiply(there))
+    obj.FrameSet = True
+
+
+def frames_now(obj):
+    """A scale's hidden step in another body takes the point from where it stands now (stood.use_now)."""
+    from . import modify_bodies
+
+    if isinstance(getattr(obj, "Proxy", None), modify_bodies.ScaleFollower):
+        _lay(obj, owner_body(obj), owner_body(modify_bodies.lead_of(obj)))
+
+
 def sync_bodies(lead, others):
     """The hidden steps of a Scale in the `others` bodies (modify_bodies.sync, with a step of its
     own kind for a linked copy whose original is scaled too). Returns them, in order."""
-    from . import instances, modify_bodies
+    from . import modify_bodies
 
     home = owner_body(lead)
     others = [b for b in others if b is not None and b is not home]
@@ -526,12 +546,7 @@ def sync_bodies(lead, others):
         obj = modify_bodies.follower_in(lead, body)
         if obj is None:
             obj = modify_bodies.add(body, lead, kind, "Scale")
-            here = body.getGlobalPlacement().inverse().toMatrix()
-            there = home.getGlobalPlacement().toMatrix()
-            obj.Frame = here.multiply(there)
-            if kind is modify_bodies.ScaleCopyFollower:
-                obj.Carried = here.multiply(instances.carried(body).multiply(there))
-            obj.FrameSet = True
+            _lay(obj, body, home)
         found.append(obj)
     return found
 
@@ -629,7 +644,7 @@ def sketch_point(sketch, point=None):
     2D coordinates (on its plane)."""
     if point is None:
         return App.Vector(0, 0, 0)
-    local = sketch.getGlobalPlacement().inverse().multVec(App.Vector(point))
+    local = stood.place_of(sketch).inverse().multVec(App.Vector(point))
     return App.Vector(local.x, local.y, 0)
 
 

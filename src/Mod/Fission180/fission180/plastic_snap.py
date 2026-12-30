@@ -22,7 +22,7 @@ Saved documents store "fission180.plastic_snap.SnapFitFeature" and
 
 import FreeCAD as App
 
-from . import bodies, log, modify_bodies, plastic
+from . import bodies, log, modify_bodies, plastic, stood
 from . import plastic_snap_core as core
 from . import merge_faces, plastic_walls
 
@@ -75,7 +75,7 @@ def sketch_points(sketch):
     """[(geometry index, point in design coordinates)] of the sketch's points."""
     import Part
 
-    place = sketch.getGlobalPlacement()
+    place = stood.place_of(sketch)
     found = []
     for i, geo in enumerate(sketch.Geometry):
         if isinstance(geo, Part.Point):
@@ -85,7 +85,7 @@ def sketch_points(sketch):
 
 def sketch_axes(sketch):
     """(normal, x axis) of the sketch plane in design coordinates."""
-    rot = sketch.getGlobalPlacement().Rotation
+    rot = stood.place_of(sketch).Rotation
     return rot.multVec(V(0, 0, 1)), rot.multVec(V(1, 0, 0))
 
 
@@ -628,6 +628,7 @@ class SnapFitFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
@@ -779,6 +780,7 @@ class SnapGrooveFollower(modify_bodies._Follower):
 
     KIND = FOLLOWER_KIND
 
+    @stood.step
     def execute(self, obj):
         follower_execute(self, obj)
 
@@ -791,7 +793,7 @@ class SnapGrooveFollower(modify_bodies._Follower):
             modify_bodies._set_note(obj, "")
             return base_shape
         body = bodies.body_of(obj)
-        place = body.getGlobalPlacement() if body is not None else App.Placement()
+        place = stood.place_of(body) if body is not None else App.Placement()
         shape = bodies.baked(base_shape)
         if not place.isIdentity():
             shape.transformShape(place.toMatrix(), True)

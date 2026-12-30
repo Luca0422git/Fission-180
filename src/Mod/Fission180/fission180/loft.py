@@ -53,7 +53,7 @@ import json
 
 import FreeCAD as App
 
-from . import curves, extrude, loft_ends, warn
+from . import curves, extrude, loft_ends, stood, warn
 from . import merge_faces
 from .bodies import has_result, opened, set_shape
 
@@ -161,7 +161,7 @@ def point_of(profile):
     obj, sub = profile
     try:
         if is_point_object(obj):
-            return App.Vector(obj.getGlobalPlacement().Base)
+            return App.Vector(stood.place_of(obj).Base)
         vertex = obj.Shape.getElement(sub)
         return curves.to_global(vertex, obj).Point
     except Exception:
@@ -906,6 +906,7 @@ class LoftFeature:
         self.ensure_properties(obj)
         opened(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         has_base = base is not None and not base.Shape.isNull() and bool(base.Shape.Solids)
@@ -926,7 +927,7 @@ class LoftFeature:
         tool = tool_shape(ordered_profiles(obj), _links(obj.Rails), _links(obj.Centerline), options)
         body = owner_body(obj)
         if body is not None:
-            inverse = body.getGlobalPlacement().inverse()
+            inverse = stood.place_of(body).inverse()
             if not inverse.isIdentity():
                 tool = tool.copy()
                 tool.transformShape(inverse.toMatrix(), True)
@@ -1131,6 +1132,7 @@ def _new_body(src_body, component=False):
     return components.body_for_new(src_body, component)
 
 
+@stood.asked_for("feature")
 def build(profiles, rail_refs, centerline_refs, options, name="Loft", feature=None, hide=True):
     """Create the loft, or rebuild `feature`. Returns the feature (a different object when
     its kind had to change)."""

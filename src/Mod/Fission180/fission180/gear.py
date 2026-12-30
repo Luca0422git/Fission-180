@@ -15,7 +15,7 @@ do not know they are a gear). The dialog's values are kept as JSON in the hidden
 import FreeCAD as App
 
 from . import gear_core as core
-from . import primitives
+from . import primitives, stood
 from .primitives import PrimitiveError
 
 META = "Fission180Gear"
@@ -249,6 +249,7 @@ def _joins_nothing(src, feature, ref, options):
         return False
 
 
+@stood.asked_for("feature")
 def build(ref, options, feature=None, name="Gear"):
     """Create the gear, or rebuild `feature`. Returns the step (another object when the
     operation changed its kind)."""

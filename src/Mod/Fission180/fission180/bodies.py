@@ -26,7 +26,7 @@ it again while it is used up (keep_hidden).
 import json
 
 import FreeCAD as App
-from . import change_log, log, merge_faces
+from . import change_log, log, merge_faces, stood
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -565,15 +565,11 @@ def global_shape(obj, copy=True):
     shape = obj.Shape
     if shape.isNull():
         return shape.copy() if copy else shape
-    try:
-        parent = obj.getParentGeoFeatureGroup()
-    except Exception:
-        parent = None
-    place = parent.getGlobalPlacement() if parent is not None else None
-    if not copy and shape.Placement.isIdentity() and (place is None or place.isIdentity()):
+    place = stood.frame_of(obj)
+    if not copy and shape.Placement.isIdentity() and place.isIdentity():
         return shape
     out = baked(shape)
-    if place is not None and not place.isIdentity():
+    if not place.isIdentity():
         out.transformShape(place.toMatrix(), True)
     return out
 
@@ -587,9 +583,8 @@ def placed_shape(obj):
     shape = obj.Shape
     if shape.isNull():
         return shape
-    parent = obj.getParentGeoFeatureGroup()
-    place = parent.getGlobalPlacement() if parent is not None else None
-    if place is None or place.isIdentity():
+    place = stood.frame_of(obj)
+    if place.isIdentity():
         return shape
     matrix = place.toMatrix()
     key = (obj.Document.Name, obj.Name)
@@ -629,8 +624,7 @@ def global_box(obj):
 
 
 def _place_of(obj):
-    parent = obj.getParentGeoFeatureGroup()
-    return parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+    return stood.frame_of(obj).toMatrix().A
 
 
 def _kept_box(obj, shape, place):
@@ -688,7 +682,7 @@ BOXES_KEPT = 4096
 def to_local(shape, body):
     """A shape in design coordinates moved into `body`'s own coordinates (a copy)."""
     out = baked(shape)
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     if not place.isIdentity():
         out.transformShape(place.inverse().toMatrix(), True)
     return out
@@ -889,22 +883,17 @@ def remove_step(obj):
 STOOD = "Fission180OtherStood"
 
 
-def note_stood(step, place):
-    """`step` remembers where the body it takes its shape from stood, seen from its own body."""
-    if STOOD not in step.PropertiesList:  # 4 hidden, 16 setting it does not mark the step for recompute
-        step.addProperty("App::PropertyPlacement", STOOD, "Fission180", "Where the other body stood", 4 | 16)
-    setattr(step, STOOD, place)
-
-
-def stood(step):
-    """What note_stood kept, or None: that body is taken where it stands now."""
+def other_stood(step):
+    """What a copy pasted by 0.1.0-beta.7.1.1 has instead of the note of stood.py, or None."""
     return getattr(step, STOOD) if step is not None and STOOD in step.PropertiesList else None
 
 
 def moved_since(step, body, other):
     """The movement (in the design) from where the body of the step `other` stood for `step`, a step of `body`, to
     where it stands now; None: it did not move, or `step` does not remember."""
-    place = stood(step)
+    if stood.read(step):
+        return stood.moved(step, other)
+    place = other_stood(step)
     if place is None:
         return None
     try:

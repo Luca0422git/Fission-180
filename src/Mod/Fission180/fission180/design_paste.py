@@ -320,12 +320,13 @@ def copy_between(doc, sources, names=None):
     if parameters.container(other) is not None and parameters.container(doc) is None:
         parameters.container(doc, create=True)  # else the copied set would become this one's
         made_set = True
-    copies, _names = design_sync.copy_all(doc, sources)
+    copies, copy_of = design_sync.copy_all(doc, sources)
     new = [o for o in doc.Objects if o.Name not in before]
     for source, copied in zip(sources, copies):
         _same_labels(source, copied)
     made_names = [o.Name for o in new if o.Name != parameters_core.CONTAINER]
     cut_loose(doc, copies, made_names)
+    design_sync.settle_over(other, doc, copy_of)
     left = [o for o in (doc.getObject(n) for n in made_names) if o is not None]
     names = {} if names is None else names
     names.update(merge_parameters(doc, other, left))
