@@ -48,8 +48,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   down a rod from its top face is joined to it in one piece; OK refused it before.
 - **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
   had moved along the extrude; a saved design gets the right length the next time that step is computed.
-- **Spun Profile** in a body that had been moved or turned draws its outline on the part's axis; it lay beside the part. Compute All puts a design made
-  before right.
+- **Spun Profile** in a body that had been moved or turned draws its outline on the part's axis; it lay beside the part.
 - **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
   materials, a simulation and what the AI is told.
 - **The halves of a split body** no longer change places when their component is moved and the design is computed again.
