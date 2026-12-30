@@ -83,6 +83,8 @@ public:
                          DrawViewSection* dvs);
     void postHlrTasks(void) override;
     void waitingForDetail(bool s) { m_waitingForDetail = s; }
+    void endJobs() override;  // FISSION180: core-patches.md #85
+    void endReaders() override;
     bool waitingForDetail(void) const { return m_waitingForDetail; }
     bool waitingForResult() const override;
 

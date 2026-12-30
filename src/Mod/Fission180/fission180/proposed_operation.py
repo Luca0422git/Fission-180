@@ -15,13 +15,15 @@ loop, and the preview is built in the one after the last. The order is as it was
 Where the answer is quick (a small design) all of it happens in one turn, as before.
 
 What Extrude, Revolve, Sweep and Loft do in other bodies (a cut through three of them) comes in turns too: the step
-itself, then what is left of each other body, then all that hangs on them (Proposes._others_wait)."""
+itself, then what is left of each other body, then all that hangs on them, a few steps in each (Proposes._others_wait,
+rest_in_turns.py)."""
 
 import time
 
-from . import change_log, extrude_bodies, piecewise, taskui, turns, warn
+from . import change_log, extrude_bodies, piecewise, preview, rest_in_turns, taskui, turns, warn
 
 AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
+NO_MORE = iter(())  # the pieces of a preview, all of them done
 
 
 class TestSolid:
@@ -93,11 +95,56 @@ class PreviewInTurns:
     decides how it follows a drag: here that is all its turns together, and only a whole one counts."""
 
     _in_tick = False  # the preview's timer runs it (not OK, nor a dialog that opens with its picks)
+    _one_preview = None  # a rest_in_turns.Whole while the design is computed in turns
     _took = 0.0  # seconds, the turns before this one
 
     def _preview_goes_on(self):
         """The preview is not whole yet: the rest follows in later turns."""
         return False
+
+    def _whole_begins(self):
+        """Until _whole_ends() all that is computed is one preview."""
+        if self._one_preview is None:
+            self._one_preview = rest_in_turns.Whole(self._rest_now)
+        self._one_preview.begin(self.doc)
+
+    def _picture_stays(self):
+        """What the step does in other bodies is about to change: these are shown as they are now until the preview is
+        whole."""
+        if self._one_preview is None:
+            self._one_preview = rest_in_turns.Whole(self._rest_now)
+        followers = extrude_bodies.followers_of(self.target)
+        self._one_preview.picture.hold(self.doc, [step.Name for step in followers], but=self.target)
+
+    def _whole_ends(self, shown=True):
+        """`shown` False: another preview follows, and until that is whole the 3D view shows what it did."""
+        if self._one_preview is not None:
+            self._one_preview.end(shown)
+
+    def _rest_now(self):
+        """A click in the 3D view comes: what is still computed in turns is brought to its end first."""
+        if self._closed or self.doc.Recomputing:
+            return
+        if self._timer.isActive():
+            self._timer.stop()
+            self._tick()
+        for _turn in range(10000):
+            if self._closed or self._timer.isActive() or not self._left_to_do():
+                break
+            self._goes_on()
+        if not self._closed and self._one_preview is not None and len(self._one_preview.picture):
+            preview.recompute(self.doc)  # (the value typed last was refused, the one before is half computed)
+            self._whole_ends()
+
+    def _left_to_do(self):
+        return self._preview_goes_on()
+
+    def _goes_on(self):
+        """The next turn's share of the preview."""
+
+    def cleanup(self):
+        self._whole_ends()  # (closed between two turns)
+        super().cleanup()
 
     def _tick(self):
         costs = getattr(self, "_preview_cost", None), getattr(self, "_held_cost", None)
@@ -132,7 +179,7 @@ class Proposes(PreviewInTurns):
     _to_propose = False  # a change waits whose operation is not worked out yet
     _question = None
     _asked_again = False
-    _others = None  # what the step does in other bodies, being worked out (extrude_bodies.ahead_in_steps)
+    _others = None  # the step, what it does in other bodies and what hangs on them, being worked out (_in_turns)
     _others_due = False
 
     def _made_of(self):
@@ -144,6 +191,7 @@ class Proposes(PreviewInTurns):
         self._to_propose, self._question = True, None
         self._asked_again, self._took = False, 0.0
         self._others, self._others_due = None, True
+        self._whole_ends(shown=False)
         if self._solid is not None:
             self._solid.close()
 
@@ -193,19 +241,27 @@ class Proposes(PreviewInTurns):
         return True
 
     def _others_wait(self):
-        """Asked by the preview's timer when a change is taken in, before the design is computed: True while the step
-        and what it does in other bodies are worked out. That goes on in the next turn, which comes back here."""
+        """Asked by the preview's timer when a change is taken in, before the design is computed: True while the step,
+        what it does in other bodies and what hangs on them are worked out. That goes on in the next turn, which comes
+        back here."""
         due, self._others_due = self._others_due, False
         if not self._in_tick or self.target is None or getattr(self, "error", ""):
-            self._others = None  # (no target: the picks were cleared, and the step went in between)
+            # (no target: the picks were cleared, and the step went in between)
+            self._others_dropped() if due else self._others_now()
+            if not self._in_tick:
+                self._whole_ends()  # (OK: the design is computed before anything is drawn)
             return False
         waits = False
         try:
             if due:
-                cost = getattr(self, "_preview_cost", None)
-                if (cost is None or cost >= AT_ONCE) and not (taskui.button_held() and not self._slow()):
-                    self._others = extrude_bodies.ahead_in_steps(self.target)
-                waits = self._others is not None and bool(extrude_bodies.followers_of(self.target))
+                self._others_dropped()
+                if self._takes_turns():
+                    others = bool(extrude_bodies.followers_of(self.target))
+                    waits = others or len(rest_in_turns.waiting(self.doc)) >= rest_in_turns.FEWEST
+                if waits:
+                    self._picture_stays()  # (also of a body whose step is new)
+                    self._whole_begins()
+                    self._others = self._in_turns()
             else:
                 waits = self._others is not None and self._others_go_on()
         except Exception as exc:  # (the design is computed all the same, at once)
@@ -216,27 +272,47 @@ class Proposes(PreviewInTurns):
             self._others = None
         return waits
 
+    def _takes_turns(self):
+        """The preview is not so quick that all of it fits in one turn."""
+        cost = getattr(self, "_preview_cost", None)
+        return (cost is None or cost >= AT_ONCE) and not (taskui.button_held() and not self._slow())
+
+    def _in_turns(self):
+        """All of the preview but the recompute at its end."""
+        if (yield from rest_in_turns.alone(self.doc, self.target)):
+            yield
+            yield from extrude_bodies.ahead_in_steps(self.target)
+            yield from rest_in_turns.ahead(self.doc, self._one_preview, self.target)
+
     def _others_go_on(self):
         """At least one step more; False once all is done, and quickly: the design is computed in the same turn."""
         began = time.perf_counter()
         for _done in self._others:
             if time.perf_counter() - began >= AT_ONCE:
                 return True
-        return False
+        last, self._others = self._others, NO_MORE
+        return last is not NO_MORE and time.perf_counter() - began >= AT_ONCE  # (a long one: the design in the next turn)
+
+    def _others_dropped(self):
+        self._others = None
+        self._whole_ends(shown=False)
 
     def _others_now(self):
         """OK, before it computes the design: what is being worked out is brought to its end. Dropped, a body half cut would
         be cut a second time, by its step."""
         others, self._others = self._others, None
-        if others is None or self.target is None or getattr(self, "error", ""):
-            return
         try:
-            piecewise.finish(others)
+            if others is not None and self.target is not None and not getattr(self, "error", ""):
+                piecewise.finish(others)
+                preview.recompute(self.doc)
         except Exception as exc:  # (the design is computed all the same)
             warn("what it does in other bodies: %s" % exc)
+        finally:
+            self._whole_ends()
 
     def _come_back(self):
-        turns.soon(self._goes_on, key=(self, "preview"), shows=True, doc=self.doc.Name)
+        # (before what follows a change of the design: that is not whole yet)
+        turns.soon(self._goes_on, key=(self, "preview"), first=True, shows=True, doc=self.doc.Name)
 
     def _goes_on(self):
         if not self._closed and not self._timer.isActive() and self._preview_goes_on():  # (else a change came)
@@ -246,9 +322,12 @@ class Proposes(PreviewInTurns):
         return self._question is not None or self._others is not None
 
     def _tick(self):
+        if self.dirty and extrude_bodies.lead_kind(self.target) and self._takes_turns():
+            self._picture_stays()
         super()._tick()
         if self._others is None:
             extrude_bodies.forget_ahead()
+            self._whole_ends(shown=not (self.dirty or self._preview_goes_on()))  # (dirty: it waits for the mouse to rest)
 
     def cleanup(self):
         extrude_bodies.forget_ahead()  # (closed between two turns)

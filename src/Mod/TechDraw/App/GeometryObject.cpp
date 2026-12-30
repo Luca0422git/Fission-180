@@ -245,6 +245,13 @@ void GeometryObject::projectShape(const TopoDS_Shape& inShape, const gp_Ax2& vie
     makeTDGeometry();
 }
 
+// FISSION180: core-patches.md #85
+void GeometryObject::forgetView()
+{
+    const std::lock_guard<std::mutex> lock(m_viewMutex);
+    m_viewIsGone = true;
+}
+
 //convert the hlr output into TD Geometry
 void GeometryObject::makeTDGeometry()
 {
@@ -259,26 +266,42 @@ void GeometryObject::makeTDGeometry()
         return;//some routines do not have a dvp (ex shape outline)
     }
 
-    if (dvp->SmoothVisible.getValue()) {
+    // FISSION180: the settings are read at once: the view may be deleted while this runs (core-patches.md #85)
+    bool smoothVisible {}, seamVisible {}, isoVisible {}, hardHidden {}, smoothHidden {}, seamHidden {}, isoHidden {};
+    {
+        const std::lock_guard<std::mutex> lock(m_viewMutex);
+        if (m_viewIsGone) {
+            return;
+        }
+        smoothVisible = dvp->SmoothVisible.getValue();
+        seamVisible = dvp->SeamVisible.getValue();
+        isoVisible = dvp->IsoVisible.getValue() && dvp->IsoCount.getValue() > 0;
+        hardHidden = dvp->HardHidden.getValue();
+        smoothHidden = dvp->SmoothHidden.getValue();
+        seamHidden = dvp->SeamHidden.getValue();
+        isoHidden = dvp->IsoHidden.getValue() && dvp->IsoCount.getValue() > 0;
+    }
+
+    if (smoothVisible) {
         extractGeometry(EdgeClass::SMOOTH, true);
     }
-    if (dvp->SeamVisible.getValue()) {
+    if (seamVisible) {
         extractGeometry(EdgeClass::SEAM, true);
     }
-    if ((dvp->IsoVisible.getValue()) && (dvp->IsoCount.getValue() > 0)) {
+    if (isoVisible) {
         extractGeometry(EdgeClass::UVISO, true);
     }
-    if (dvp->HardHidden.getValue()) {
+    if (hardHidden) {
         extractGeometry(EdgeClass::HARD, false);
         extractGeometry(EdgeClass::OUTLINE, false);
     }
-    if (dvp->SmoothHidden.getValue()) {
+    if (smoothHidden) {
         extractGeometry(EdgeClass::SMOOTH, false);
     }
-    if (dvp->SeamHidden.getValue()) {
+    if (seamHidden) {
         extractGeometry(EdgeClass::SEAM, false);
     }
-    if (dvp->IsoHidden.getValue() && (dvp->IsoCount.getValue() > 0)) {
+    if (isoHidden) {
         extractGeometry(EdgeClass::UVISO, false);
     }
 }

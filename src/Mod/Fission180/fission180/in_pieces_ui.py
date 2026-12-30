@@ -2,11 +2,12 @@
 """The steps after a change, computed while the window lives and the person can stop it (in_pieces.py for a person).
 
     whole = in_pieces_ui.recompute(doc, "Finishing the sketch")
+    in_pieces_ui.operate(doc, "Computing all steps", lambda: timeline_ops.recompute(doc))
 
-stands where doc.recompute() does, inside the caller's one undo step, which stays open over all pieces. True: the design
-is computed. False: the person pressed Stop or Esc: the change stays, and what was not built waits, marked as changed
-(in_pieces.stopped). The caller must not have it computed by the way then. What waits is told here. Ctrl+Z stops it as
-well, and does its usual work once the caller is done: it takes back the change.
+The first stands where doc.recompute() does, inside the caller's one undo step, which stays open over all pieces. True:
+the design is computed. False: the person pressed Stop or Esc: the change stays, and what was not built waits, marked as
+changed (in_pieces.stopped). The caller must not have it computed by the way then. What waits is told here. Ctrl+Z stops
+it as well, and does its usual work once the caller is done: it takes back the change.
 
 It can end only between two pieces, but the window is looked at after a step in the middle of one too, and in the middle
 of a long step where the step says that it may (piecewise.py). Only one long call of the kernel keeps it waiting.
@@ -67,6 +68,72 @@ def recompute(doc, words, first=None, stopped=None):
     return whole
 
 
+# -- work that computes the design by timeline_ops.recompute -----------------------------------------
+_OPERATION = []  # the one running
+
+
+def operate(doc, words, work, stopped=None):
+    """What work() returns: a person's operation, in which ai.compute.recompute(doc) computes the design (as
+    timeline_ops.recompute does), once or several times. Where many steps wait, they are computed in pieces, with one
+    window for all of the operation; with few there is no window. Stop leaves the rest waiting, as in recompute(), and
+    `stopped` is called then in place of what is told here."""
+    if _OPERATION or not _can(doc):
+        return work()
+    this = _Operation(doc, words)
+    _OPERATION.append(this)
+    try:
+        with this.held:
+            return work()
+    finally:
+        _OPERATION.remove(this)
+        if this.over:
+            _after_stop(doc, False, stopped and (lambda _undo: stopped()))
+
+
+def compute(doc):
+    """doc.recompute(), in pieces in a person's operation (ai.compute.recompute, outside an AI's call)."""
+    if _OPERATION and _OPERATION[-1].doc.Name == doc.Name:
+        _OPERATION[-1].compute()
+    else:
+        doc.recompute()
+
+
+class _Operation:
+    def __init__(self, doc, words):
+        self.doc, self.words = doc, words
+        self.job, self.over = None, False
+        self.held = contextlib.ExitStack()
+
+    def compute(self):
+        """One recompute of the operation."""
+        doc = self.doc
+        if self.over:  # (stopped: the rest waits)
+            return
+        names = in_pieces.many(doc)
+        if not names:
+            doc.recompute()
+            return
+        from . import picks
+
+        if self.job is None:
+            self.held.enter_context(in_pieces.run())
+            self.held.enter_context(_without_its_bar())
+            hold = self.held.enter_context(_held())
+            self.job = self.held.enter_context(_window(self.words, None, hold))
+        with picks.one_recompute(doc):
+            if self.job.ahead(doc, names):
+                doc.recompute()
+            else:
+                self.over = True
+                in_pieces.stop(doc)
+
+
+def _say(text):
+    from . import commands
+
+    commands.tell(text)
+
+
 def _can(doc):
     if in_pieces.going() or not App.GuiUp or doc.Recomputing or doc.RecomputesFrozen:
         return False
@@ -103,9 +170,7 @@ def _after_stop(doc, undo, then=None):
 
 
 def _tell():
-    from . import commands
-
-    commands.tell(
+    _say(
         "Stopped. The steps after this change are not built again and show their old shape: your next change builds "
         "them, or Compute All (Ctrl+B)."
     )
@@ -147,43 +212,60 @@ def _held():
 def _with_window(doc, names, words, undo, first, hold):
     """`first` and the steps `names`, computed with the window of a long job. False when the person stopped it; undo()
     was called before when it was Ctrl+Z."""
-    from .compat import QtWidgets
-    from .progress_window import ProgressWindow
+    with _window(words, undo, hold) as job:
+        return job.ahead(doc, names, first)
 
-    window = ProgressWindow(words, "Stop", name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=undo)
-    bar = window.dialog.findChild(QtWidgets.QProgressBar)
-    bar.setRange(0, len(names))
 
-    seen = [0.0, 0.0]
+class _window:
+    """The small window of a long job, for one recompute after the other, and who looks at it."""
 
-    def look():
-        window.pump(hold.more)
-        seen[:] = time.thread_time(), time.monotonic()
+    def __init__(self, words, undo, hold):
+        self.words, self.undo, self.hold = words, undo, hold
+        self.steps = types.SimpleNamespace(slotRecomputedObject=self.between)  # (a document observer)
+        self.seen = 0.0, 0.0
 
-    def between(_obj=None):
+    def __enter__(self):
+        from .compat import QtWidgets
+        from .progress_window import ProgressWindow
+
+        self.window = ProgressWindow(
+            self.words, "Stop", name="Fission180InPieces", after_ms=SHOW_MS, width=360, undo=self.undo
+        )
+        self.bar = self.window.dialog.findChild(QtWidgets.QProgressBar)
+        App.addDocumentObserver(self.steps)
+        piecewise.BETWEEN.append(self.between)
+        return self
+
+    def __exit__(self, *_error):
+        piecewise.BETWEEN.remove(self.between)
+        App.removeDocumentObserver(self.steps)
+        self.window.close()
+
+    def look(self):
+        self.window.pump(self.hold.more)
+        self.seen = time.thread_time(), time.monotonic()
+
+    def between(self, _obj=None):
         """In the middle of a piece or a step: Stop is taken now, and holds when the piece is through."""
-        if in_pieces.share(time.thread_time() - seen[0], time.monotonic() - seen[1]) >= LOOK:
-            look()
+        if in_pieces.share(time.thread_time() - self.seen[0], time.monotonic() - self.seen[1]) >= LOOK:
+            self.look()
 
-    def safe(done, total):
-        window.tell("%s: %d of %d steps" % (words, done, total))
-        bar.setValue(done)  # (the dialog's own looks at the window by itself, and lets clicks through before it shows)
-        look()
-        if ON_SAFE_POINT is not None:
-            ON_SAFE_POINT(window, done, total)
-        return not window.cancelled()
+    def ahead(self, doc, names, first=None):
+        """in_pieces.ahead(), after the generator `first`. False when the person stopped it."""
 
-    steps = types.SimpleNamespace(slotRecomputedObject=between)  # (a document observer)
-    App.addDocumentObserver(steps)
-    piecewise.BETWEEN.append(between)
-    try:
+        def safe(done, total):
+            self.window.tell("%s: %d of %d steps" % (self.words, done, total))
+            self.bar.setValue(done)  # (the dialog's own looks at the window by itself, and lets clicks through before
+            # it shows)
+            self.look()
+            if ON_SAFE_POINT is not None:
+                ON_SAFE_POINT(self.window, done, total)
+            return not self.window.cancelled()
+
+        self.bar.setRange(0, len(names))
         if first is not None and not _before(first, lambda: safe(0, len(names))):
             return False
         return in_pieces.ahead(doc, names, safe)
-    finally:
-        piecewise.BETWEEN.remove(between)
-        App.removeDocumentObserver(steps)
-        window.close()
 
 
 def _before(first, safe):
