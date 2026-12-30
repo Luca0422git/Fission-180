@@ -69,6 +69,13 @@ class DraftError(ValueError):
     """The draft cannot be made; the message says why and what to try."""
 
 
+class Unfit(DraftError):
+    """The angle is fine, but this way of building did not give the drafted part: another may.
+    `nearly`: what it gave when only a sliver is off."""
+
+    nearly = None
+
+
 def default_options():
     return {
         "angle": 1.0,
@@ -1768,9 +1775,25 @@ def _scratch(shape, points, hinge, pull, angle):
     native_points = [p for p, name in zip(points, at) if name not in own]
     if native_points:
         shape = _occ_draft(shape, _faces_at(shape, native_points), hinge, pull, angle)
-    return _closed_checked(
-        draft_walls.draft(shape, _faces_at(shape, own_points), hinge, pull, angle)
-    )
+    return _closed_checked(_walls(shape, _faces_at(shape, own_points), hinge, pull, angle))
+
+
+def _walls(shape, names, hinge, pull, angle):
+    """draft_walls' draft of the faces `names`; where that is not fitted to the part as a whole (a
+    neighbour covers only a piece of a wall's height), slab by slab: there each wall runs from one
+    cut to the other."""
+    from . import draft_walls
+
+    try:
+        return draft_walls.draft(shape, names, hinge, pull, angle)
+    except Unfit as exc:
+        first = exc
+    try:
+        return _sliced(shape, names, hinge, pull, angle, make=draft_walls.draft)
+    except Exception:
+        if first.nearly is not None:
+            return first.nearly
+        raise first
 
 
 def _occ_draft(shape, names, hinge, pull, angle):
@@ -1942,7 +1965,7 @@ def slice_levels(heights, low, high, tol=1e-7):
 MAX_SLICES = 64  # more cuts than this: the slab-by-slab draft is not tried (too slow)
 
 
-def _sliced(shape, names, hinge, pull, angle):
+def _sliced(shape, names, hinge, pull, angle, make=None):
     """The faces `names` of `shape` drafted slab by slab, where OpenCASCADE's draft of the whole
     part cannot move a corner off another face's edge. The part is cut across the pull
     direction at the height of every corner of the faces; inside a slab no corner of the faces
@@ -1962,7 +1985,7 @@ def _sliced(shape, names, hinge, pull, angle):
     levels = slice_levels(heights, min(part), max(part))
     if not levels or len(levels) > MAX_SLICES:
         raise DraftError("Nothing to cut the part at.")
-    if not _slices_meet(shape, faces, pull, levels):
+    if not _slices_meet(shape, faces, pull, levels, need=make is None):
         raise DraftError("Slab by slab does not help here.")
     tools = [_big_plane(pull * h, pull, shape) for h in levels]
     split, _map = shape.generalFuse(tools)
@@ -1992,7 +2015,10 @@ def _sliced(shape, names, hinge, pull, angle):
             for i, face in enumerate(slab.Faces, start=1)
             if any(face.isSame(piece) for piece in found)
         ]
-        done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
+        if make is not None:
+            done.append(make(slab, slab_names, hinge, pull, angle))
+        else:
+            done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
     joined = done[0].fuse(done[1:])
     try:
         refined = merge_faces.refined(joined)  # each drafted face in one piece again
@@ -2009,7 +2035,7 @@ def _sliced(shape, names, hinge, pull, angle):
     return _closed_checked(out)  # (pieces ending at a point, joined through it)
 
 
-def _slices_meet(shape, faces, pull, levels, tol=1e-7):
+def _slices_meet(shape, faces, pull, levels, tol=1e-7, need=True):
     """True when drafting `faces` slab by slab (_sliced) gives the part drafted as a whole and
     can do what OpenCASCADE's draft of the whole part could not.
 
@@ -2025,7 +2051,7 @@ def _slices_meet(shape, faces, pull, levels, tol=1e-7):
     cut parts them. Where the flat face is the drafted faces' own slab's (a block's top at the
     walls' top edges, bosses standing higher), the slab is drafted as the part was, refused the
     same way: 5 s of cutting and joining a part of 180 faces for every angle the limit search
-    tried past the limit."""
+    tried past the limit. (Not asked without `need`: draft_walls gains by every cut.)"""
 
     def at_level(h):
         return any(abs(h - level) <= tol * max(1.0, abs(h)) for level in levels)
@@ -2065,7 +2091,7 @@ def _slices_meet(shape, faces, pull, levels, tol=1e-7):
                     return False
                 if outside * side > 0:
                     helps = True  # the drafted face stands on it (its outside faces the face)
-    return helps
+    return helps or not need
 
 
 def _occ_build(shape, names, hinge, pull, angle):
