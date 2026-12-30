@@ -1132,6 +1132,7 @@ NOTE_M = 0.018  # the line under the sliders: the warning, or what the numbers a
 NOTE_MATCH = "Set Virtual Desktop's green screen to these numbers"
 NOTE_OFF = "Keying off: a plain dark void"
 NOTE_PASSTHROUGH_ON = "Keying off: passthrough shows your room"
+KEEP_MOVING_LABEL = "Keep the picture moving while Fission computes"
 
 # Passthrough (where the headset can show the real room: the Quest running Fission itself): the ≡
 # menu's row and the VR page's switch (plain words for a beginner)
@@ -1231,6 +1232,7 @@ class VrMenu:
     beside them; a note line: the warning when the look uses a colour near the key, else what
     the numbers are for (always there: a warning never resizes the page during a drag).
     SKYBOX: vr_settings' skyboxes. SMOOTHING: off, normal, strong.
+    PICTURE (only with a VR module that can: keep_moving not None): KEEP_MOVING_LABEL on / off.
 
     rgb: the key colour 0-255; keying: on; skyboxes / smoothings: [(name, label)]; skybox /
     smoothing: the current names; warning: warning_text(...); focus: the slider (0, 1, 2) the
@@ -1241,7 +1243,7 @@ class VrMenu:
 
     def __init__(self, rgb, keying=True, skybox="off", smoothing=vr_settings_core.DEFAULT_SMOOTHING, skyboxes=SKYBOXES,
                  smoothings=SMOOTHINGS, warning="", focus=None, controller_size=DEFAULT_CONTROLLER_SIZE,
-                 controller_fit=(0.0, 0.0), passthrough=None):
+                 controller_fit=(0.0, 0.0), passthrough=None, keep_moving=None):
         self.width = MENU_W
         self.buttons = []
         self.headers = []
@@ -1252,6 +1254,7 @@ class VrMenu:
         self.rgb = clean_rgb(rgb) or DEFAULT_KEY
         self.keying = bool(keying)
         self.passthrough = None if passthrough is None else bool(passthrough)
+        self.keep_moving = None if keep_moving is None else bool(keep_moving)
         inner = MENU_W - 2 * PAD
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
         y = PAD
@@ -1295,6 +1298,12 @@ class VrMenu:
         y += NOTE_M + PAD
         y = self._grid(y, "SKYBOX", [(("skybox", name), label, name == skybox) for name, label in skyboxes])
         y = self._grid(y, "SMOOTHING", [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
+        if self.keep_moving is not None:
+            self.headers.append(((PAD, y, inner, HEAD_M), "PICTURE"))
+            y += HEAD_M
+            self.buttons.append(Button((PAD, y, inner, ROW_M), ("keep_moving",), KEEP_MOVING_LABEL, "toggle",
+                                       self.keep_moving))
+            y += ROW_M + PAD
         y = self._grid(y, "CONTROLLER SIZE", [(("controller_size", size), label, abs(size - controller_size) < 1e-9)
                                               for size, label in CONTROLLER_SIZES])
         self.controller_size = controller_size
@@ -1502,6 +1511,16 @@ class Settings:
 
     def set_smoothing(self, level):
         self._write("set_smoothing", str(level))
+
+    def keep_moving(self):
+        """The picture is kept moving while Fission computes; None: these settings do not know it."""
+        if self._fn("set_keep_moving") is None:
+            return None
+        return self._read("keep_moving", "set_keep_moving", False,
+                          lambda v: bool(v) if v is not _MISSING and v is not None else None)
+
+    def set_keep_moving(self, on):
+        self._write("set_keep_moving", bool(on))
 
     def controller_size(self):
         def clean(value):

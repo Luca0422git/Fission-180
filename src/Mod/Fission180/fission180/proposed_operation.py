@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The operation a dialog proposes until the person picks one, worked out without holding up the window.
+
+Revolve, Sweep, Loft, Pipe, the primitives, Coil and Gear ask every body in the way of the new solid whether it
+goes into it, before each preview. In a big design that took longer than the preview itself, all in one block: no
+key, no mouse and in VR no movement of the head came through. Now the bodies are asked in turns of Qt's event
+loop, and the preview is built in the one after the last. The order is as it was, so is what comes out:
+
+  * a change in between drops the question; its own preview asks anew;
+  * the design changed in between: asked anew too;
+  * OK, or a dialog that opens with its picks: what is left is asked at once;
+  * so it is while an arrow is dragged and the preview keeps up with it (taskui.Panel._slow says so): else each move
+    would drop the question, and the preview stood still until the mouse did.
+
+Where the answer is quick (a small design) all of it happens in one turn, as before."""
+
+import time
+
+from . import change_log, taskui, turns
+
+AT_ONCE = 0.05  # seconds: once the questions of a turn took so long, the rest waits for the next one
+
+
+class TestSolid:
+    """The solid a change is tested with, for the operation proposed and for the bodies in its way: built once for
+    both while the change is worked in (`with`), its triangles too (reach_look keeps them by the solid)."""
+
+    def __init__(self):
+        self._open, self._of, self._solid = False, None, None
+
+    def start(self):
+        self._open, self._of, self._solid = True, None, None
+
+    def close(self):
+        self._open, self._of, self._solid = False, None, None
+
+    def __enter__(self):
+        if not self._open:  # (else a question has made it already)
+            self.start()
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+
+    def of(self, made_of, build):
+        """The solid made of these picks and values; build() makes it."""
+        if not self._open:
+            return build()
+        if self._solid is None or made_of != self._of:
+            self._solid = build()
+            self._of = made_of
+        return self._solid
+
+
+class _Question:
+    def __init__(self, panel):
+        self.number = change_log.number(panel.doc)  # (None: nobody watches the design)
+        self.made_of = panel._made_of()
+        self._steps = panel._proposal()
+        self.done, self._answer = False, None
+
+    def holds(self, panel):
+        """Neither the dialog nor the design changed since it was asked."""
+        return (
+            self.number is not None
+            and self.number == change_log.number(panel.doc)
+            and self.made_of == panel._made_of()
+        )
+
+    def step(self):
+        """Asks one more; True when all are."""
+        if not self.done:
+            try:
+                next(self._steps)
+            except StopIteration as end:
+                self.done, self._answer = True, end.value
+        return self.done
+
+    def finish(self):
+        while not self.step():
+            pass
+        return self._answer
+
+
+class PreviewInTurns:
+    """For a dialog whose preview can take several turns, before Panel among its bases. How long a preview takes
+    decides how it follows a drag: here that is all its turns together, and only a whole one counts."""
+
+    _in_tick = False  # the preview's timer runs it (not OK, nor a dialog that opens with its picks)
+    _took = 0.0  # seconds, the turns before this one
+
+    def _preview_goes_on(self):
+        """The preview is not whole yet: the rest follows in later turns."""
+        return False
+
+    def _tick(self):
+        costs = getattr(self, "_preview_cost", None), getattr(self, "_held_cost", None)
+        began = time.perf_counter()
+        self._in_tick = True
+        try:
+            super()._tick()
+        finally:
+            self._in_tick = False
+        took = time.perf_counter() - began
+        if self._preview_goes_on():
+            self._took += took
+            self._preview_cost, self._held_cost = costs
+        elif self._took:
+            self._preview_cost, self._took = self._took + took, 0.0
+            if taskui.button_held():
+                self._held_cost = self._preview_cost
+
+
+class Proposes(PreviewInTurns):
+    """For such a dialog, before Panel among its bases. The dialog has
+
+      self._solid     a TestSolid
+      _picks()        what is picked, as something that can be compared
+      _proposal()     a generator: asks one body at each step, returns what it found
+      _proposed(found)    shows it
+
+    and calls _propose_anew() at each change, _proposal_waits() before its timer takes a change in, _propose()
+    when it does."""
+
+    _to_propose = False  # a change waits whose operation is not worked out yet
+    _question = None
+    _asked_again = False
+
+    def _made_of(self):
+        """All the new solid is made of (it does not depend on the operation)."""
+        values = {k: v for k, v in self.options.items() if k not in ("operation", "into", "bodies")}
+        return self._picks(), values
+
+    def _propose_anew(self):
+        self._to_propose, self._question = True, None
+        self._asked_again, self._took = False, 0.0
+        self._solid.close()
+
+    def _ask(self):
+        self._solid.start()
+        self._question = _Question(self)
+        return self._question
+
+    def _propose(self):
+        """The operation for the change that waits: what is still to be asked is asked now. Once for each change (a
+        value held at the largest that works keeps the operation of the value typed)."""
+        if not self._to_propose:
+            return
+        question = self._question
+        if question is None or not question.holds(self):
+            question = self._ask()
+        self._to_propose, self._question = False, None
+        self._proposed(question.finish())
+
+    def _proposal_waits(self):
+        """Asked by the preview's timer before a change is taken in: True while bodies are left to ask. That goes on
+        in the next turn, which comes back here."""
+        if not self._in_tick or not self._to_propose:
+            return False
+        if taskui.button_held() and not self._slow():
+            return False  # (a preview quick enough to follow the drag: the next move would drop the question each time)
+        began = time.perf_counter()
+        question = self._question
+        if question is None or not question.holds(self):
+            if question is not None:
+                if self._asked_again:
+                    return False  # (something changes the design all the time: in one go, _propose)
+                self._asked_again = True
+            question = self._ask()
+            if question.number is None:
+                return False
+        if question.done:
+            return False
+        while True:
+            done = question.step()
+            if time.perf_counter() - began >= AT_ONCE:
+                break  # (the preview too in a turn of its own)
+            if done:
+                return False
+        turns.soon(self._proposal_goes_on, key=(self, "operation"), shows=True, doc=self.doc.Name)
+        return True
+
+    def _proposal_goes_on(self):
+        if not self._closed and self._question is not None:  # (None: a change came, its own timer runs)
+            self._tick()
+
+    def _preview_goes_on(self):
+        return self._question is not None

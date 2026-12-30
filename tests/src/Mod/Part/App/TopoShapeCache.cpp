@@ -173,6 +173,7 @@ std::tuple<TopoDS_Shape, std::pair<TopoDS_Shape, TopoDS_Shape>> CreateShapeWithS
     return {fuse.Shape(), {edge1, edge2}};
 }
 
+// FISSION180: the ancestry by reference, as the program takes it (it cannot be copied any more: core patch 46)
 TEST_F(TopoShapeCacheTest, GetAncestrySHAPE)
 {
     // Arrange
@@ -180,7 +181,7 @@ TEST_F(TopoShapeCacheTest, GetAncestrySHAPE)
     Part::TopoShapeCache cache(shape);
 
     // Act
-    auto ancestry = cache.getAncestry(TopAbs_SHAPE);
+    auto& ancestry = cache.getAncestry(TopAbs_SHAPE);
 
     // Assert
     EXPECT_EQ(2, ancestry.count());
@@ -193,7 +194,7 @@ TEST_F(TopoShapeCacheTest, GetAncestryEDGE)
     Part::TopoShapeCache cache(shape);
 
     // Act
-    auto ancestry = cache.getAncestry(TopAbs_EDGE);
+    auto& ancestry = cache.getAncestry(TopAbs_EDGE);
 
     // Assert
     EXPECT_EQ(2, ancestry.count());
@@ -206,7 +207,7 @@ TEST_F(TopoShapeCacheTest, GetAncestryFACE)
     Part::TopoShapeCache cache(shape);
 
     // Act
-    auto ancestry = cache.getAncestry(TopAbs_FACE);
+    auto& ancestry = cache.getAncestry(TopAbs_FACE);
 
     // Assert
     EXPECT_EQ(0, ancestry.count());

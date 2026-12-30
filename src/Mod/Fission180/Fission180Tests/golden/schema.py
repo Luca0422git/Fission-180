@@ -21,6 +21,8 @@ have. Example:
 See golden/README.md for every operation and option.
 """
 
+import re
+
 PLANES = ("XY", "XZ", "YZ")
 OPERATIONS = ("new_body", "join", "cut", "intersect")
 EXTRUDE_EXTENTS = ("distance", "through_all", "to_object")
@@ -321,6 +323,7 @@ def validate(model):
         "expect",
         "xfail",
         "upstream_bug",
+        "from_build",
         "comment",
         "rules",
     }
@@ -331,6 +334,11 @@ def validate(model):
     for key in ("xfail", "upstream_bug"):
         if key in model and (not isinstance(model[key], str) or not model[key].strip()):
             _fail(where, "'%s' must be a non-empty explanation" % key)
+    if "from_build" in model:
+        if not re.fullmatch(r"\d{4}/\d\d/\d\d \d\d:\d\d", str(model["from_build"])):
+            _fail(where, "'from_build' must be a time like '2026/12/30 02:00'")
+        if "upstream_bug" not in model:
+            _fail(where, "'from_build' needs an 'upstream_bug': what an older program does wrong")
     steps = model["steps"]
     if not isinstance(steps, list) or not steps:
         _fail(where, "'steps' must be a non-empty list")

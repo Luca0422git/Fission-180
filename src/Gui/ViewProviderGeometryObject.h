@@ -115,6 +115,9 @@ protected:
 
 private:
     bool isSelectionEnabled() const;
+    /// FISSION180: false while the bounding box is not shown and can be measured later (core-patches.md #48)
+    bool isBoundingBoxNeeded() const;
+    void setBoundingBox(const App::PropertyComplexGeoData* data);
 
 protected:
     SoMaterial* pcShapeMaterial {nullptr};

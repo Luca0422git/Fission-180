@@ -5,9 +5,9 @@ Most readers keep what they read of each object and read again only what a chang
 opening nothing is kept yet, so whatever a person did first paid for all of a big design. It is the same reading
 whenever it is done: so it is done here, a moment at a time, once the design is open.
 
-    ahead.add(job)   job(doc): a generator, asked for each design that is opened (or reverted). It reads and changes
-                     nothing, each of its steps takes a millisecond or so, and what it reads is kept by the reader
-                     itself, who does the rest when he is asked before the end.
+    ahead.add(job)   job(doc): a generator, asked for each design that is opened (or reverted) in a window. It reads
+                     and changes nothing, each of its steps takes a millisecond or so, and what it reads is kept by
+                     the reader itself, who does the rest when he is asked before the end.
 
 It waits while a person does anything (the pointer or the view moves, a button is held, a dialog or a sketch is open)
 and while the design is changed. In the headset it goes on only between pictures that come in time.
@@ -144,12 +144,21 @@ def _tick():
         warn("read ahead: %s" % exc)
 
 
+def _seen(doc):
+    """A design with a 3D view: one opened without (the source of an Insert) is copied from, and nobody works in it."""
+    import FreeCADGui as Gui
+
+    return bool(Gui.getDocument(doc.Name).mdiViewsOfType("Gui::View3DInventor"))
+
+
 def opened(doc):
     import FreeCAD as App
 
     if not App.GuiUp:
         return
     try:
+        if not _seen(doc):
+            return
         from .compat import QtCore
 
         _queue.opened(doc.Name, [job(doc) for job in _JOBS])

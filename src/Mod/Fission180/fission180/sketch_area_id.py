@@ -30,6 +30,7 @@ Parameters' trial rebuild included).
 import json
 import math
 import re
+import sys
 
 import FreeCAD as App
 
@@ -1175,10 +1176,14 @@ def heal(doc, among=None, opened=False):
 
 
 def _saved(doc):
-    """The design has nothing to save (its tab shows no star)."""
+    """The design has nothing to save (its tab shows no star). Not one brought back from a recovery copy: its work is
+    in no file until the next save, and closing it unmarked would lose it, copy and all, without a question."""
     try:
         import FreeCADGui as Gui
 
+        versions = sys.modules.get(__package__ + ".versions_ui")
+        if versions is not None and doc.Name in versions._recovered:
+            return
         Gui.getDocument(doc.Name).Modified = False
     except Exception:
         pass
@@ -1246,9 +1251,14 @@ class Follower:
                 pass
         imported = None
         if "Fission180PartdownSketch" in sketch.PropertiesList:
-            from .partdown import follow as imported
+            from .partdown import follow as partdown
 
-            meant = imported.takes_all(sketch)
+            try:
+                meant, imported = partdown.takes_all(sketch), partdown
+            except Exception as exc:  # (a note that cannot be read: its areas are followed as in any other sketch)
+                from . import warn
+
+                warn("%s does not follow the parameters: %s" % (sketch.Label, exc))
         carriers = sketch_profile_keep.sketch_computed(sketch)
         for user, areas in keep_whole(sketch):
             if areas is None:

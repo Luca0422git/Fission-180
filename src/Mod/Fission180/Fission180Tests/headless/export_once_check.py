@@ -180,8 +180,41 @@ def stopped_step(doc, folder):
     ok("STEP: the next export goes through", os.path.getsize(path) > 0)
 
 
+def gaps(doc, folder):
+    """A gap the mesher leaves in a solid's triangles is said after the export, with the body and the place."""
+    from fission180 import export_report, whole_mesh
+    from Fission180Tests.headless import whole_mesh_check
+
+    arm = doc.addObject("App::Part", "Arm")
+    arm.Placement = App.Placement(V(50, 0, 0), App.Rotation(V(0, 0, 1), 180))
+    corner, touching = arm.newObject("PartDesign::Body", "Corner"), doc.addObject("PartDesign::Body", "Touching")
+    corner.newObject("PartDesign::Feature", "Base").Shape = whole_mesh_check.cut_corner()
+    two = Part.makeBox(5, 5, 5).fuse(Part.makeBox(5, 5, 5, V(5, 5, 0)))  # (they touch along an edge: nothing is missing)
+    touching.newObject("PartDesign::Feature", "Base").Shape = two
+    for body in (corner, touching):
+        body.Tip = body.Group[-1]
+    doc.recompute()
+    path, asked = os.path.join(folder, "gap.stl"), {"level": "Custom", "surface": 0.127, "normal": 30}
+
+    def said(chosen, **options):
+        export.export_mesh_files(doc, chosen, "STL (Binary)", path, **options)
+        return [e["text"] for e in export_report.losses(doc, chosen, "STL (Binary)", "print", **options) if e["key"] == "gaps"]
+
+    tries, whole_mesh.GAP = whole_mesh.GAP, ()  # (else a finer mesh closes this one)
+    try:
+        text = said([corner, touching], **asked)
+        ok("gaps: the body is named", len(text) == 1 and "closed surface of Corner: a small gap" in text[0], text)
+        ok("gaps: the place, as it stands in the design", "near its front" in text[0], (text, export.GAPS))
+        ok("gaps: the file is there all the same", os.path.getsize(path) > 1000)
+    finally:
+        whole_mesh.GAP = tries
+    ok("gaps: closed at the next export: nothing said", said([corner, touching], **asked) == [], export.GAPS)
+    whole = said([touching], level="Medium")
+    ok("gaps: two blocks that touch along an edge miss nothing", whole == [] and not export.GAPS and not export.body_mesh(touching).isSolid(), whole)
+
+
 def main():
-    for part in (check, stopped, stopped_step):
+    for part in (check, stopped, stopped_step, gaps):
         doc = App.newDocument("Once")
         try:
             with tempfile.TemporaryDirectory() as folder:

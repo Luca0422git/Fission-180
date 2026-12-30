@@ -262,6 +262,8 @@ def shape_facts(shape):
     try:  # (a wrapper of its own over the same OpenCASCADE shape: a caller that moves its
         import Part  # shape afterwards in place, transformShape, does not move the key)
 
+        if not isinstance(shape, Part.Shape):  # (Part.Shape of anything else ended the whole program before core patch #71)
+            raise TypeError("not a shape")
         key, size = Part.Shape(shape), int(shape.countSubElements("Face"))
     except Exception:
         key, size = shape, KEEP_FACES
@@ -366,6 +368,13 @@ def quick(shape, name):
         return getattr(shape, name)
 
     return _kept(shape, "quick " + name, work)
+
+
+def as_given(shape, name):
+    """shape.Volume, .Area, .CenterOfMass or .MatrixOfInertia to the last digit as FreeCAD gives them, kept: for what is saved and
+    compared with it later. (FreeCAD works each out anew at every reading, a second each on a form of 250 faces.)"""
+    found = _kept(shape, "given " + name, lambda: getattr(shape, name))
+    return found if isinstance(found, float) else type(found)(found)  # (a vector, a matrix: the caller may change its own)
 
 
 def marks(shape):

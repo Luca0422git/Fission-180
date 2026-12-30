@@ -57,6 +57,8 @@ void DocumentObserverPython::removeObserver(const Py::Object& obj)
 
 DocumentObserverPython::DocumentObserverPython(const Py::Object& obj)
     : inst(obj)
+    , beforeChangeObjectNames(obj, "slotBeforeChangeObjectProperties")
+    , changedObjectNames(obj, "slotChangedObjectProperties")
 {
     // NOLINTBEGIN
 #define FC_PY_ELEMENT_ARG1(_name1, _name2) \
@@ -196,17 +198,21 @@ void DocumentObserverPython::slotBeforeChangeObject(
     const App::Property& Prop
 )
 {
+    // If a property is touched but not part of a document object then its name is null.
+    // In this case the slot function must not be called.
+    // FISSION180: asked before Python is entered, as is whether the observer wants to hear of it
+    // (docs/fission180/core-patches.md, 58)
+    const char* prop_name = Obj.getPropertyName(&Prop);
+    if (!prop_name || !beforeChangeObjectNames.wants(prop_name)) {
+        return;
+    }
+
     Base::PyGILStateLocker lock;
     try {
         Py::Tuple args(2);
         args.setItem(0, Py::asObject(const_cast<Gui::ViewProvider&>(Obj).getPyObject()));
-        // If a property is touched but not part of a document object then its name is null.
-        // In this case the slot function must not be called.
-        const char* prop_name = Obj.getPropertyName(&Prop);
-        if (prop_name) {
-            args.setItem(1, Py::String(prop_name));
-            Base::pyCall(pyBeforeChangeObject.ptr(), args.ptr());
-        }
+        args.setItem(1, Py::String(prop_name));
+        Base::pyCall(pyBeforeChangeObject.ptr(), args.ptr());
     }
     catch (Py::Exception&) {
         Base::PyException e;  // extract the Python error text
@@ -216,17 +222,21 @@ void DocumentObserverPython::slotBeforeChangeObject(
 
 void DocumentObserverPython::slotChangedObject(const Gui::ViewProvider& Obj, const App::Property& Prop)
 {
+    // If a property is touched but not part of a document object then its name is null.
+    // In this case the slot function must not be called.
+    // FISSION180: asked before Python is entered, as is whether the observer wants to hear of it
+    // (docs/fission180/core-patches.md, 58)
+    const char* prop_name = Obj.getPropertyName(&Prop);
+    if (!prop_name || !changedObjectNames.wants(prop_name)) {
+        return;
+    }
+
     Base::PyGILStateLocker lock;
     try {
         Py::Tuple args(2);
         args.setItem(0, Py::asObject(const_cast<Gui::ViewProvider&>(Obj).getPyObject()));
-        // If a property is touched but not part of a document object then its name is null.
-        // In this case the slot function must not be called.
-        const char* prop_name = Obj.getPropertyName(&Prop);
-        if (prop_name) {
-            args.setItem(1, Py::String(prop_name));
-            Base::pyCall(pyChangedObject.ptr(), args.ptr());
-        }
+        args.setItem(1, Py::String(prop_name));
+        Base::pyCall(pyChangedObject.ptr(), args.ptr());
     }
     catch (Py::Exception&) {
         Base::PyException e;  // extract the Python error text

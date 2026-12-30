@@ -50,7 +50,7 @@ step was rebuilt at every Ctrl+Z (found 2026-12-28).
 
 Whether a step is in error is not put back by FreeCAD, and it solves some sketches while half of the
 design is back, which leaves them in error. Only those steps are computed then, by themselves
-(_errors_right), not all that the Undo put back (found 2026-12-29: 95 steps, 11 s).
+(_errors_right), not all that the Undo put back (found 2026-12-29).
 
 When the design has to be built again after all, that is no change made outside an undo step: what is
 built is what the values say (rebuilding). It was counted, and once one Ctrl+Z had to build the design,
@@ -76,7 +76,7 @@ the observer need FreeCAD.
 
 import contextlib
 
-from . import sketch_tolerance
+from . import built_from, doc_epoch, sketch_tolerance
 
 PROBLEMS = ("Touched", "Invalid", "Error")
 SHAPES = ("Shape", "Mesh")  # the property that holds what a step built
@@ -135,6 +135,7 @@ class Ledger:
         self.restored = set()  # objects whose Shape the running Undo / Redo put back
         self.stale_before = set()  # those out of date when it began
         self.noted, self.valued_now = set(), set()  # ... those with a change in NOT_GEOMETRY / another one
+        self.areas_now = set()  # ... those with one in what says which areas of a sketch they are made from
         self.decision = None  # {"ok", "seq", "restored"} of the last Undo / Redo, until it is settled
         self.settled_at = None  # the counter when it was, and nothing had to be built again
         # FreeCAD applies an Undo / Redo, then lets some objects finish it before it signals
@@ -147,6 +148,7 @@ class Ledger:
         self.rested = set()  # of `marked`, those up to date when the running one began
         self.shown = set()  # components marked only because something in them was shown or hidden
         self.valued = set()  # components one of whose values changed since they were computed
+        self.told = {}  # steps marked only because the open sketch was computed alone: {step: that sketch}
         self.waiting = set()  # components a recompute that was stopped, or a step in error, left marked
         self.began = None  # how the design was when the running Undo / Redo began (begins)
 
@@ -218,16 +220,17 @@ class Ledger:
         self.shown.discard(name)
         self.valued.discard(name)
 
-    def put_back(self, name, builds):
-        """The running Undo / Redo changed a property of `name`; `builds`: one a shape can depend on."""
-        (self.valued_now if builds else self.noted).add(name)
+    def put_back(self, name, builds, areas=False):
+        """The running Undo / Redo changed a property of `name`; `builds`: one a shape can depend on; `areas`: one that
+        says which areas of a sketch it is made from."""
+        (self.areas_now if areas else self.valued_now if builds else self.noted).add(name)
 
     def begins(self, up_to_date, dirty=(), failed=()):
         """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
         for the sketches earlier cancelled commands left marked. `dirty`: the names of the objects
         out of date now: they still are after it, and are computed then; `failed`: of those in error."""
         self.began = {"clean": not dirty and self.decision is None, "failed": set(failed), "stood": _stood(failed)}
-        self.noted, self.valued_now = set(), set()
+        self.noted, self.valued_now, self.areas_now = set(), set(), set()
         self.stale_before = set(dirty)
         self.sketches = set()
         self.rested = {name for name in self.marked if up_to_date(name)}
@@ -371,15 +374,17 @@ class Ledger:
         Ctrl+Z of a sketch's change is two undos: FreeCAD's compute at Finish Sketch, then the change).
         `errors`: the names of the steps in error in the design as it was put back, and of those now;
         `shaped`: of the objects whose shape changed in it or since."""
-        before, noted, valued = self.stale_before, self.noted, self.valued_now
+        before, noted, valued, areas = self.stale_before, self.noted, self.valued_now, self.areas_now
         first = self.decision
         if first:
             before = first["before"] | (before - first["restored"] - first["changed"])
             restored, shaped = restored | first["restored"], shaped | first["shaped"]
-            noted, valued = noted | first["noted"], valued | (first["changed"] - first["noted"])
+            noted, areas = noted | first["noted"], areas | first["areas"]
+            valued = valued | (first["changed"] - first["noted"] - first["areas"])
         self.decision = {
             "ok": not why, "seq": self.seq, "restored": restored, "why": why, "again": again | before,
-            "before": before, "noted": noted - valued, "changed": noted | valued,
+            "before": before, "noted": noted - valued - areas, "areas": areas - valued,
+            "changed": noted | valued | areas,
             "failed": errors[0], "errors": errors[0] ^ errors[1], "shaped": set(shaped),
         }  # fmt: skip
         self.settled_at = None
@@ -433,6 +438,10 @@ class Ledger:
             return set()
         names = {name for name, has_shape, broken in touched if has_shape and not broken}
         return (names & d["shaped"]) - d["restored"] - d["errors"] - d["again"] - d["noted"]
+
+    def only_areas(self, touched):
+        """Of those that are lost(), the names of the steps whose areas alone the last Undo / Redo changed."""
+        return self.lost(touched) & (self.decision or {}).get("areas", set())
 
     def why_not(self, touched, by_itself=()):
         """Why the design must be rebuilt after the last Undo / Redo ("" when it need not). `by_itself`: the names
@@ -505,13 +514,24 @@ def uncounted(obj):
 @contextlib.contextmanager
 def sketch_alone(sketch):
     """The open `sketch` is computed in this block, from what an Undo / Redo put back; what is made from it waits."""
-    name = sketch.Document.Name
-    _alone.add(name)
+    doc = sketch.Document
+    waited = {obj.Name for obj in doc.Objects if "Touched" in obj.State}
+    _alone.add(doc.Name)
     try:
         with uncounted(sketch):
             yield
     finally:
-        _alone.discard(name)
+        _alone.discard(doc.Name)
+    # (FreeCAD marks what is made from it: these wait for the sketch, not for a change of their own, see _dirty)
+    now = {obj.Name for obj in sketch.InListRecursive if obj.Document is doc and _only_touched(obj)}
+    ledger(doc.Name).told.update({name: sketch.Name for name in now - waited})
+
+
+def _takes_areas_with(obj):
+    """The name of the property the step `obj` takes areas of a sketch with, None for anything else."""
+    from . import sketch_same_areas
+
+    return sketch_same_areas.profile(obj)
 
 
 def _joint(obj):
@@ -715,15 +735,23 @@ def _up_to_date(doc, name):
 
 
 def _dirty(doc):
-    """Names of the design's objects not up to date (None when they cannot be read)."""
+    """Names of the design's objects not up to date (None when they cannot be read). For the steps that wait only for
+    the open sketch, computed alone after an Undo in it, that sketch: once it is closed and there is another Undo, it
+    is asked which of them have to be built (_sketches_first). Named themselves, all of them and all on them were."""
     try:
         found = [doc.getObject(name) for name, _shape, broken in touched(doc) if not broken]
-        return [
+        names = [
             obj.Name
             for obj in found
             if not derived(obj) and not _only_shown(obj) and obj.TypeId not in JOINTS_KEPT_IN
             and not sketch_tolerance.mending(obj)
         ]
+        led = _ledgers.get(doc.Name)
+        if led is None or not led.told:
+            return names
+        led.told = {name: by for name, by in led.told.items() if name in names and doc.getObject(by) is not None}
+        wait_for = {led.told[name] for name in names if name in led.told}
+        return [name for name in names if name not in led.told] + sorted(wait_for - set(names))
     except Exception:
         return None
 
@@ -738,9 +766,11 @@ class _Watch:
 
     def slotChangedObject(self, obj, prop):
         try:
-            doc = obj.Document
-            if doc.Restoring:
+            if doc_epoch.reading(obj):
                 return
+            doc = obj.Document
+            if prop == "InternalShape":
+                built_from.changed(obj, prop)
             sets = True
             if prop in self.TOLD:
                 key = (doc.Name, obj.Name, prop)
@@ -749,9 +779,11 @@ class _Watch:
             if doc.Transacting:
                 led = self._begins(doc)
                 sketch = obj.Name if obj.isDerivedFrom("Sketcher::SketchObject") else None
-                led.put_back(obj.Name, prop not in NOT_GEOMETRY)
+                areas = prop == AREA_NOTE or prop in RESULTS or prop == _takes_areas_with(obj)
+                led.put_back(obj.Name, prop not in NOT_GEOMETRY, areas and _takes_areas_with(obj) is not None)
                 if prop in SHAPES or only_values(obj):
                     led.shape_restored(obj.Name)
+                    built_from.put_back(doc.Name, obj.Name)
                 if sketch or prop not in SHAPES:
                     led.transacting_change(sketch)
                 return
@@ -763,9 +795,12 @@ class _Watch:
                 ledger(doc.Name).component_change(obj.Name, prop == "_GroupTouched")
             if (doc.Name, obj.Name) in _quiet or doc.Name in _laid or derived(obj):
                 return
-            if prop == AREA_NOTE and doc.Name in _alone and not doc.HasPendingTransaction:
-                return  # (worked out from the sketch, as its shape is. An Undo that gives the sketch other values has
-                # it computed again, and the note with it, or puts back both: they changed in one transaction)
+            if doc.Name in _alone and not doc.HasPendingTransaction and prop in (AREA_NOTE, _takes_areas_with(obj)):
+                return  # (worked out from the sketch, as its shape is: the note, and the numbers its areas have. An
+                # Undo that gives the sketch other values has it computed again, and them with it, or puts back all:
+                # they changed in one transaction)
+            if prop not in NOT_GEOMETRY and doc.Name in _ledgers:
+                ledger(doc.Name).told.pop(obj.Name, None)  # (it waits for a change of its own now)
             if sketch_tolerance.mending(obj):
                 return  # (computed only to be exact again: the same sketch)
             if (doc.Name, obj.Name) in _late and not doc.HasPendingTransaction:
@@ -789,13 +824,15 @@ class _Watch:
 
     def slotBeforeChangeObject(self, obj, prop):
         try:
-            doc = obj.Document
-            if doc.Restoring:
+            if doc_epoch.reading(obj):
                 return
+            doc = obj.Document
             if prop in self.TOLD:
                 self.set_now.add((doc.Name, obj.Name, prop))
             if doc.Transacting:
                 self._begins(doc).applying = True  # (before anything is marked as changed)
+            if prop in built_from.CURVES + built_from.AREAS and obj.TypeId.startswith("Sketcher::"):
+                built_from.before_change(obj, prop)
         except Exception:
             pass
 
@@ -816,6 +853,9 @@ class _Watch:
 
     def slotRecomputedObject(self, obj):
         try:
+            built_from.computed(obj.Document.Name, obj.Name)
+            if obj.Document.Name in _ledgers:
+                ledger(obj.Document.Name).told.pop(obj.Name, None)
             if obj.TypeId == "App::Part":
                 ledger(obj.Document.Name).component_computed(obj.Name)
         except Exception:
@@ -921,6 +961,7 @@ class _Watch:
     def slotDeletedDocument(self, doc):
         try:
             _ledgers.pop(doc.Name, None)
+            built_from.forget(doc.Name)
             _LAY.pop(doc.Name, None)
         except Exception:
             pass
@@ -1185,23 +1226,87 @@ def _errors_right(doc, names, wanted):
     return out
 
 
-def _sketches_again(doc, names):
-    """Each of the sketches `names` computed by itself, from what an Undo / Redo put back; what is made from it was
-    built from just this and stays as it is. Raises when that is not so after all: then the design is built."""
-    from . import timeline_ops
+def _sketches_first(doc, again, lost):
+    """`again`: the names of what is out of date after an Undo / Redo; `lost`: of the sketches whose values it put
+    back and whose shape it did not. The sketches are computed by themselves first, and what was built from areas
+    that came out as they are now (built_from) stays as it is: the names of what is left to compute with all on it.
+
+    A change in a sketch that stood between two others was never built, so no undo step holds its shape. Lines drawn
+    beside the areas in use, Finish Sketch, and each Ctrl+Z built every step on the sketch again (2026-12-30). The
+    hidden copy a sketch keeps of an edge of another component (components.is_reference) waits with it, and is
+    computed before it."""
+    from . import built_from, components, timeline_ops
 
     led = ledger(doc.Name)
+    left, seen, counted = again | lost, set(), led.seq
     waiting = {obj.Name for obj in doc.Objects if "Touched" in obj.State}
-    for sketch in sorted(map(doc.getObject, names), key=lambda o: len(o.OutListRecursive)):
-        counted = led.seq
-        with sketch_alone(sketch), timeline_ops.quiet():
-            sketch.recompute()
-        if not sketch.isValid() or led.seq != counted:  # (a step on it had to look for its area again)
-            raise RuntimeError("%s is not as it was" % sketch.Label)
-        sketch.purgeTouched()
-        for obj in sketch.InListRecursive:  # (told of the new shape, or given its note of the areas)
+    while True:
+        todo = [one for one in map(doc.getObject, left - seen) if one is not None]
+        todo = [one for one in todo if one.isDerivedFrom("Sketcher::SketchObject") or components.is_reference(one)]
+        if not todo:
+            break
+        first = min(todo, key=lambda o: len(o.OutListRecursive))
+        seen.add(first.Name)
+        if any(one.Name in left for one in first.OutListRecursive):
+            continue  # (what it is drawn on is built first)
+        with sketch_alone(first), timeline_ops.quiet():
+            first.recompute()
+        if not first.isValid():
+            continue
+        # (a lost one is as it was when the shapes there are now were built, or they are in `again`)
+        found, read = first.Name in lost - again, {}
+        for step in _taken_from(first):
+            if built_from.lost_its_area(step, first) or not (found or built_from.same(step, first, read)):
+                left.add(step.Name)
+        left.discard(first.Name)
+        first.purgeTouched()
+        for obj in first.InListRecursive:  # (told of the new shape, or of the number its area has now)
             if obj.Document is doc and obj.Name not in waiting and _only_touched(obj):
                 obj.purgeTouched()
+                led.told.pop(obj.Name, None)
+    led.seq = counted  # (all of it follows from the sketches as the Undo / Redo left them)
+    return left
+
+
+def _taken_from(obj):
+    """What is made directly from `obj`: not the body, components and groups that only hold it, nor what shows it."""
+    from . import sketch_same_areas
+
+    for user in obj.InList:
+        if user.Document is not obj.Document or derived(user):
+            continue
+        props = user.PropertiesList
+        links = [p for p in props if p != "Group" and "Link" in user.getTypeIdOfProperty(p)] if "Group" in props else ()
+        if "Group" not in props or any(sketch_same_areas._uses(getattr(user, p), obj) for p in links):
+            yield user
+
+
+def _by_their_areas(doc, led, stale):
+    """{step: its sketch}, by name: the steps out of date of which an Undo / Redo put back no shape, only what areas of
+    the sketch they are made from, and nothing else they are made from. The shape such a step has was right until
+    then, so it still is where it was built from the areas it takes now (_sketches_first compares them).
+
+    Finish Sketch leaves a step alone whose areas stay, but for its note: no shape of it is in that undo step. An Undo
+    of something before it had the step built, and the Redo then built the whole design (2026-12-30)."""
+    found, only = {}, led.only_areas(stale)
+    if not only:
+        return found
+    d = led.decision
+    other_now = d["restored"] | (d["changed"] - d["noted"] - d["areas"])
+    for name in only:
+        step, takes = doc.getObject(name), None
+        if step is not None:
+            takes = _takes_areas_with(step)
+        if takes is None:
+            continue
+        sketches = {obj.Name: obj for obj in step.OutList if obj.isDerivedFrom("Sketcher::SketchObject")}
+        others = {obj.Name for obj in step.OutList} - set(sketches)
+        if len(sketches) != 1 or others & other_now:
+            continue
+        ((of, sketch),) = sketches.items()
+        if sketch.Document is doc and sketch.isValid():
+            found[name] = of
+    return found
 
 
 def _same_shape(a, b):
@@ -1269,8 +1374,12 @@ def settle_without_rebuild(doc, sketch=None):
             (shown if obj is not None and derived(obj) and not entry[2] else stale).append(entry)
         # (the ledger agrees only when the steps in error are those that were in error then, `still`:
         # they are made from what they were made from then, and fail the same way)
-        drawn = {name for name, _shape, _broken in stale if doc.getObject(name).isDerivedFrom("Sketcher::SketchObject")}
-        why = "no ledger" if led is None else led.why_not(stale, drawn)
+        kinds = {name: doc.getObject(name) for name, _shape, _broken in stale}
+        drawn = {name for name, obj in kinds.items() if obj.isDerivedFrom("Sketcher::SketchObject")}
+        # (a body has the shape of its last step: lost, it is computed again after that)
+        bodies = {name for name, obj in kinds.items() if obj.TypeId == "PartDesign::Body"}
+        taken = _by_their_areas(doc, led, stale) if led is not None else {}
+        why = "no ledger" if led is None else led.why_not(stale, drawn | bodies | set(taken))
         if not why and led.decision is None:
             let_eyes_rest(doc)
             return True  # (settled a moment ago)
@@ -1284,9 +1393,11 @@ def settle_without_rebuild(doc, sketch=None):
         again = set(led.decision.get("again") or ())
         errors, wanted = led.decision["errors"] - again, led.decision["failed"]
         stood = led.decision.get("stood") or {}
-        lost = led.lost(stale)
+        lost = led.lost(stale) - set(taken)
+        again |= set(taken.values())  # (that sketch by itself, and what is on it that is made from other areas now)
         for obj in map(doc.getObject, lost):  # (what is made from it and was computed since as well is built again)
             again |= (_made_from(obj) & led.decision["shaped"]) - restored - lost
+        again, lost = again | (lost & bodies), lost - bodies
         for name, _has_shape, _broken in stale:
             restored.add(name)
             obj = doc.getObject(name)
@@ -1305,10 +1416,10 @@ def settle_without_rebuild(doc, sketch=None):
                 # sketch: every step in an open sketch but the first starts with the sketch out of date)
                 for name in again | lost:
                     doc.getObject(name).touch()
+                    led.told.pop(name, None)
                 led.settled_at = led.seq
                 return False
-            again = _with_what_is_on_them(doc, again)
-            _sketches_again(doc, lost - {obj.Name for obj in again})
+            again = _with_what_is_on_them(doc, _sketches_first(doc, again, lost))
             # what depends on the shapes put back but computed something from them that the
             # Undo / Redo could not put back (a drawing view): recomputed, nothing else
             # (a decal that lost its face was tried twice at Ctrl+Y, 2026-12-29)
@@ -1342,6 +1453,7 @@ def settle_without_rebuild(doc, sketch=None):
         instances.note_put_back(doc, restored)
         let_eyes_rest(doc)  # (what the Undo hides or shows again marked the components around it: nothing is computed
         led.settled_at = led.seq  # now that would take the marks away. A linked copy stayed so, 2026-12-29)
+        built_from.settled(doc.Name)
         stats["skipped"] += 1
         return True
     except Exception:

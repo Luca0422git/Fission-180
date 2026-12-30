@@ -26,6 +26,7 @@
 #include <Eigen/QR>
 
 #include "../../SketcherGlobal.h"
+#include "SparsePivQR.h"
 #include "SubSystem.h"
 
 
@@ -39,6 +40,16 @@
 
 namespace GCS
 {
+
+// FISSION180: a sketch's matrix is nearly all zeros, and SparsePivQR leaves those out: the same pivots,
+// the same matrix, 5 to 20 times as quick (docs/fission180/core-patches.md #40). The switch for looking
+// into the solver still takes Eigen's, which has the Q matrix as well.
+#ifdef _GCS_DEBUG_SOLVER_JACOBIAN_QR_DECOMPOSITION_TRIANGULAR_MATRIX
+using DenseQR = Eigen::FullPivHouseholderQR<Eigen::MatrixXd>;
+#else
+using DenseQR = SparsePivQR;
+#endif
+
 ///////////////////////////////////////
 // Other BFGS Solver parameters
 ///////////////////////////////////////
@@ -157,7 +168,7 @@ private:
     void makeDenseQRDecomposition(
         const Eigen::MatrixXd& J,
         const std::map<int, int>& jacobianconstraintmap,
-        Eigen::FullPivHouseholderQR<Eigen::MatrixXd>& qrJT,
+        DenseQR& qrJT,
         int& rank,
         Eigen::MatrixXd& R,
         bool transposeJ = true,

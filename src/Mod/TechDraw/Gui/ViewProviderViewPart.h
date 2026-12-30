@@ -85,6 +85,11 @@ public:
 
     TechDraw::DrawViewPart* getViewObject() const override;
     TechDraw::DrawViewPart* getViewPart() const;
+
+private:
+    // FISSION180: core-patches.md #60
+    void onEdgeAdded(const TechDraw::DrawViewPart* dvp, int iEdge);
+    Connection connectEdgeAdded;
 };
 
 } // namespace TechDrawGui

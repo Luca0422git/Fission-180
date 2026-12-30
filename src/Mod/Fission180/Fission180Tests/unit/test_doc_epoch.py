@@ -99,7 +99,7 @@ class GateTest(unittest.TestCase):
             dialog[0] = False
             self.assertFalse(doc_epoch.previewing())  # OK was pressed: at once
             dialog[0] = True
-            doc_epoch._computed[0] = now - doc_epoch.CALM
+            doc_epoch._computed[0] = now - doc_epoch.CALM - 0.001  # (Windows' clock may still show `now`: not on the edge)
             self.assertFalse(doc_epoch.previewing())
         finally:
             doc_epoch._computed[0] = None

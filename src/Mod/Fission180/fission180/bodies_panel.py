@@ -54,6 +54,7 @@ class BodyPanel(Panel):
         self._computed = editing  # the design was computed with the dialog's changes in it (_recompute)
         self._quiet = False
         self._syncing = False
+        self._in_line = False  # after_close has brought the view in line with the design
         self._busy_until = 0.0  # a handle was just dragged: the click is not a pick
         # when FreeCAD made the selection the dialog is about to take (the click itself):
         # a click is judged by when it was made, not by when the dialog gets to it (after a
@@ -381,6 +382,7 @@ class BodyPanel(Panel):
     def after_close(self, ok):
         try:
             bodies_gui.sync(self.doc)
+            self._in_line = True
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
@@ -400,9 +402,11 @@ class BodyPanel(Panel):
             warn("%s: %s" % (self.title, exc))
         super().cleanup()
         # However the dialog ended (OK, Cancel, Esc, Ctrl+Z, another command): the view is
-        # brought in line with the design a moment later.
+        # brought in line with the design a moment later. After OK and Cancel after_close has done it: then only what
+        # changed since is worked out again, and what is on the screen compared (every dialog of a large design did
+        # all of it twice, 2026-12-29).
         name = self.doc.Name
-        QtCore.QTimer.singleShot(0, lambda: _sync_later(name))
+        QtCore.QTimer.singleShot(0, lambda: _sync_later(name, self._in_line))
 
     def restore_view(self):
         """Undo what the dialog changed in the view only (see-through bodies...)."""
@@ -424,10 +428,11 @@ def _owner(obj):
         return None
 
 
-def _sync_later(name):
+def _sync_later(name, changed=False):
+    """changed: only what changed since the last time (bodies_gui.sync)."""
     try:
         if name in App.listDocuments():
-            bodies_gui.sync(App.getDocument(name))
+            bodies_gui.sync(App.getDocument(name), changed)
     except Exception as exc:
         warn("body tools: %s" % exc)
 

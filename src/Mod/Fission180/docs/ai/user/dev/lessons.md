@@ -1519,3 +1519,20 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   across a packer: try it with an odd second, and check the result where it ends up (`test_installer.ps1`), not where it was made.
 - **`dumpPropertyContent` gives a zip file with the time in it** (in steps of two seconds): two dumps of the same property are not the same bytes.
   Compare what is inside (`sketch_solved._content`, 2026-12-29: a check that should spare solves of a big sketch spared none on a slow computer).
+- **Code that runs in FreeCAD is also loaded without it.** GitHub's Windows job, and the two unit jobs, run the plain unit tests with no FreeCAD at all.
+  A new module that imports FreeCAD or Part at its top, or a function that now asks a real shape something, turned six of their files red an hour and a
+  half into the tests of 0.1.0-beta.7.0.6 (`kernel_blend.py`, `origin_marker.py`, 2026-12-30), though every check in FreeCAD was green. Before a push
+  that starts the full tests, run `python3 -m pytest` over the unit tests of each changed module and of what imports it, with `FISSION180_FC_CMD` unset
+  and `PYTHONPATH=src/Mod/Fission180`. All of them take half an hour on a busy machine; the ones a change can reach are often a few minutes.
+- **An endless loop in the geometry engine is worse than a crash**: Python gets no turn, so neither Cancel nor a timer can end it. Two touching round
+  walls drafted by the same angle become cones of the same half angle; rounding puts their crossing point a million km away, and OpenCASCADE walks
+  there in steps of 0.0001 mm (2026-12-30). Look for the input that sends it there before building a guard with a second program around it.
+- **A check that wants "nothing left of the old" must say what would be wrong.** `copies_once_check` wanted no triangles at all on a changed copy; with core
+  patches 38 and 49 two walls the change does not touch rightly keep theirs. It now asks that no face has triangles that are not its own.
+- **A changed library that is preloaded (`LD_PRELOAD`) in front of the released program makes it end with "double free or corruption" (exit code 134)**
+  after everything is done: its global objects exist in both files, and the program's end takes each apart twice (`App::Document::propertyData`,
+  2026-12-30). That is the way it is tried, not a fault of the change. Before looking for a crash at closing, run the same without preloading.
+- **OpenCASCADE's reader of shapes written as text is not safe for several threads**: read ahead that way, some shapes of a big design came out different,
+  with nothing said (2026-12-30). The binary form gave the same shapes every time.
+- **What GitHub's tests leave out has to be known when a change relies on them.** Of `shape_study_check` they run the parts "study" and "light" only; "creases"
+  needs 4 GB for its solver and has to be run by itself, with nothing large beside it.

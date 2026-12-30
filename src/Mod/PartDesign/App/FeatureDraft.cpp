@@ -122,6 +122,12 @@ App::DocumentObjectExecReturn* Draft::execute()
         return App::DocumentObject::StdReturn;
     }
 
+    // FISSION180: the step takes its place before the pull direction and the neutral plane are turned
+    // into it. It did so after them, and the first computing used the place of a new step: refused, or
+    // drafted about a wrong plane, in a body that does not lie on XY (docs/fission180/core-patches.md
+    // #70)
+    this->positionByBaseFeature();
+
     // Draft angle
     double angle = Base::toRadians(Angle.getValue());
 
@@ -312,7 +318,6 @@ App::DocumentObjectExecReturn* Draft::execute()
         angle *= -1.0;
     }
 
-    this->positionByBaseFeature();
     // create an untransformed copy of the base shape
     Part::TopoShape baseShape(TopShape);
     baseShape.setTransform(Base::Matrix4D());

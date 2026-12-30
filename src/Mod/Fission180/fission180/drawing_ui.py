@@ -450,6 +450,28 @@ class _Observer:
     def __init__(self):
         self.pending = set()
         self.moved = {}  # doc name -> names of components moved since the last redraw
+        self.titles = []  # [(a sheet's window, its title)] while the design gets another name
+
+    def slotBeforeChangeDocument(self, doc, prop):
+        """A design that gets another name (its first Save, Save As) names all its tabs after it, the sheets' too. A sheet's tab
+        is known by the sheet's name, so it keeps that."""
+        try:
+            if prop == "Label":
+                labels, area = {page.Label for page in drawing.all_pages(doc)}, _area()
+                windows = [sub.widget() for sub in area.subWindowList()] if area is not None and labels else []
+                windows += QtWidgets.QApplication.topLevelWidgets() if labels else []
+                self.titles = [(one, one.windowTitle()) for one in windows if one is not None and one.metaObject().className() == PAGE_VIEW
+                               and one.windowTitle().replace("[*]", "").strip() in labels]
+        except Exception as exc:
+            log("the names of the sheets' tabs: %s" % exc)
+
+    def slotRelabelDocument(self, _doc):
+        for window, title in self.titles:
+            try:
+                window.setWindowTitle(title)
+            except RuntimeError:
+                pass  # (closed)
+        self.titles = []
 
     def slotRecomputedDocument(self, doc):
         try:

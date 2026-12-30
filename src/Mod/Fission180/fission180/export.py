@@ -719,6 +719,7 @@ def export_mesh_files(
     component: "the selected component defines the coordinate system"); None: the design's.
     Returns [(path, triangles)]."""
     turns.finish()
+    GAPS.clear()
     if not body_list:
         raise ExportError("Pick at least one body to export.")
     extension = extension_of(fmt)
@@ -739,12 +740,10 @@ def export_mesh_files(
             else:
                 mesh, own, which = coloured_mesh(body, surface, normal, level)
                 colours.append((own, which))
+            _look_for_gaps(body, mesh)
             if inverse is not None:
                 mesh = mesh.copy()
                 mesh.transform(inverse)
-            if not _closed(mesh):
-                # said in the export message too (export_report: "not closed"), so no warning
-                log("%s: the mesh is not watertight (open edges); a slicer may complain" % body.Label)
             meshes.append((body.Label, mesh))
         steps.step("writing the file", len(body_list), len(body_list))
     written = []
@@ -760,6 +759,32 @@ def export_mesh_files(
     for file_path, count in written:
         log("export: %s (%d triangles)" % (file_path, count))
     return written
+
+
+GAPS = {}  # (design, body) -> where triangles are missing in the files written last (the export message says it)
+
+
+def _look_for_gaps(body, mesh):
+    """A body whose triangles leave something open (in the design's coordinates). Two solids that touch along an edge are open to
+    FreeCAD's test as well, but nothing is missing there."""
+    if _closed(mesh):
+        return
+    from . import whole_mesh
+
+    ends = whole_mesh._gaps(mesh)
+    if ends is not None and not len(ends):
+        return
+    GAPS[(body.Document.Name, body.Name)] = where = "" if ends is None else _place(ends.mean(axis=0), mesh.BoundBox)
+    at = "" if ends is None else ", at %.3f, %.3f, %.3f mm" % tuple(ends.mean(axis=0))
+    log("%s: the mesh is not watertight (open edges%s%s); a slicer may complain" % (body.Label, " " + where if where else "", at))
+
+
+def _place(point, box):
+    """Where on a body a point is, in words."""
+    sides = (("left side", "right side", box.XMin, box.XLength), ("front", "back", box.YMin, box.YLength), ("bottom", "top", box.ZMin, box.ZLength))
+    far, name = max((abs(p - low - size / 2.0) / size if size > 0 else 0.0, high_name if p > low + size / 2.0 else low_name)
+                    for p, (low_name, high_name, low, size) in zip(point, sides))  # fmt: skip
+    return "near its %s" % name if far > 0.25 else "in its middle"
 
 
 def _closed(mesh):

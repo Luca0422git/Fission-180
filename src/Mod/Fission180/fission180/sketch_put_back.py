@@ -12,7 +12,9 @@ An Undo in an open sketch computes the sketch alone, and what is made from it wa
 That is so only when nothing else changed since. From the moment the sketch opens the documents are watched:
 another object's property (but those that feed no shape), anything computed besides the sketch, an object
 made or deleted, a property of the sketch that is not compared here. After any of these there is no more to
-say about this sketch until it opens again, and what waits is computed as before.
+say about this sketch until it opens again, and what waits is computed as before. One kind of object may come and
+go: the hidden copy of what the sketch takes from another component (components.reference_binder), as long as only
+the sketch uses it. A line begun on the edge of another part built everything on the sketch again.
 
 No Qt."""
 
@@ -32,9 +34,28 @@ COMPARED = (
     "MapMode",
     "AttachmentOffset",
     "ExpressionEngine",
+    "MakeInternals",  # (who makes its areas: sketch_area_fill)
 )
-# (Partdown's note of what it drew the sketch from is written again as it is computed; no step reads it)
-WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained", "Fission180PartdownSketch")
+# What a sketch writes down for itself as it is drawn and computed, read by its own tools and by no step (one that is
+# read by a step does not belong here): what Partdown drew it from, what it stands on, projects and lost of that, its
+# center lines, named sizes and patterns, and that Fission 180 makes its areas (with MakeInternals above). A second
+# Finish Sketch built every step again.
+NOTES = (
+    "Fission180PartdownSketch",
+    "Fission180Picks",
+    "Fission180PickedCurves",
+    "Fission180SizedCurves",
+    "Fission180LostSizes",
+    "Fission180AutoProjected",
+    "Fission180AutoProjectedAt",
+    "Fission180AutoProjectedGone",
+    "Fission180AutoProjectedOn",
+    "Fission180Centerlines",
+    "Fission180NamedDimensions",
+    "Fission180SketchPatterns",
+    "Fission180Areas",
+)
+WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained") + NOTES
 
 RECOMPUTE_STEP = "Sketch recompute"  # FreeCAD's undo step as a sketch closes (sketch_mode takes it back with the change)
 
@@ -48,11 +69,27 @@ class _Watch:
         doc = sketch.Document
         self.current = {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
         self.areas = sketch_same_areas.Areas(sketch)
+        self.taken = set()  # names of the copies of other components' edges made since
+        self.body = sketch.getParentGeoFeatureGroup()
+        self.body = self.body and self.body.Name
+        self.beside = self.in_body(doc)  # names of what is in the body of the sketch
         self.steps = {}  # name of a step made only from areas of the sketch: those areas
         for step in sketch.InList:
             subs = sketch_same_areas.areas(step, sketch) if step.Name in self.current else None
             if subs:
                 self.steps[step.Name] = subs
+
+    def in_body(self, doc):
+        """Names of what is in the body of the sketch, in order, without the copies made since."""
+        body = doc.getObject(self.body) if self.body else None
+        return [o.Name for o in getattr(body, "Group", ()) if o.Name not in self.taken]
+
+    def only_here(self, doc):
+        """True when each copy made since is one, and only the sketch uses it."""
+        from . import components
+
+        copies = [o for o in map(doc.getObject, self.taken) if o is not None]
+        return all(components.is_reference(c) and {o.Name for o in c.InList} <= {self.name, self.body} for c in copies)
 
 
 _watched = {}  # design name: _Watch
@@ -72,19 +109,21 @@ class _Observer:
             return
         if _is_watched(obj) and (prop in COMPARED or prop in WORKED_OUT):
             return
-        if _follows(obj, prop):
+        if _follows(obj, prop) or _taken(obj) or _only_taken_in(obj, prop):
             return
         _end("changed: %s %s" % (_kind(obj), prop))
 
     def slotRecomputedObject(self, obj):
-        if _watched and not _is_watched(obj):
+        if _watched and not _is_watched(obj) and not _taken(obj):
             _end("computed: %s" % _kind(obj))
 
-    def slotCreatedObject(self, _obj):
-        _end("an object made")
+    def slotCreatedObject(self, obj):
+        if _watched and not _take(obj):
+            _end("an object made")
 
-    def slotDeletedObject(self, _obj):
-        _end("an object deleted")
+    def slotDeletedObject(self, obj):
+        if _watched and not _taken(obj):
+            _end("an object deleted")
 
     def slotDeletedDocument(self, _doc):
         _end("a design closed")
@@ -97,6 +136,36 @@ def _kind(obj):
 def _is_watched(obj):
     try:
         return _watched[obj.Document.Name].name == obj.Name
+    except Exception:
+        return False
+
+
+def _take(obj):
+    """An object was made: True when it can be a copy of something of another component (what it is, is written
+    after this: only_here)."""
+    from . import components
+
+    try:
+        if obj.TypeId != components.REF_OBJECT:
+            return False
+        _watched[obj.Document.Name].taken.add(obj.Name)
+        return True
+    except Exception:
+        return False
+
+
+def _taken(obj):
+    try:
+        return obj.Name in _watched[obj.Document.Name].taken
+    except Exception:
+        return False
+
+
+def _only_taken_in(obj, prop):
+    """The body of the sketch has what it had, in the same order, and the copies made since."""
+    try:
+        seen = _watched[obj.Document.Name]
+        return prop == "Group" and obj.Name == seen.body and seen.in_body(obj.Document) == seen.beside
     except Exception:
         return False
 
@@ -149,8 +218,10 @@ def as_opened(sketch):
     try:
         if not _is_watched(sketch):
             return False
-        was, now = _watched[sketch.Document.Name].made_of, _made_of(sketch)
-        return now.keys() == was.keys() and all(sketch_ui._same_but_noise(was[p], now[p]) for p in was)
+        was = _watched[sketch.Document.Name].made_of
+        there = [p for p in COMPARED if p in sketch.PropertiesList]
+        # (one after the other: the first that differs says it)
+        return there == list(was) and all(sketch_ui._same_but_noise(was[p], sketch_ui._content(sketch, p)) for p in there)
     except Exception as exc:
         warn("sketch: %s" % exc)
         return False
@@ -163,12 +234,16 @@ def settle(sketch):
         if not _is_watched(sketch) or "Touched" in sketch.State or not sketch.isValid():
             return False
         seen = _watched[sketch.Document.Name]
+        if not seen.only_here(sketch.Document):
+            _end("an object made")
+            return False
         waiting = [o for o in sketch.Document.Objects if o.Name in seen.current and "Touched" in o.State]
         steps = [o for o in waiting if o.Name in seen.steps]
         same = _same_steps(sketch, seen, steps)
         back = len(same) == len(steps) and as_opened(sketch)
         if not back:
-            waiting = same
+            # (its body is marked for the copies that came into it: a step computed there marks it again)
+            waiting = same + [o for o in waiting if seen.taken and o.Name == seen.body]
         for obj in waiting:
             if "Invalid" not in obj.State:
                 obj.purgeTouched()

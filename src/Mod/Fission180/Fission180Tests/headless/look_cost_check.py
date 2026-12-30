@@ -328,8 +328,149 @@ def _readout():
         App.closeDocument(doc.Name)
 
 
+def _ai_measures():
+    """physical_properties, center_of_mass and section_analysis on every body: a safe point after each face of a big
+    body, not only after the body (the window stood still for the whole of physical_properties, 2026-12-30); Stop
+    works there; the same answers as in one go; a cut asked for again is not made again."""
+    from fission180 import components, face_facts, mass_exact, section
+    from fission180.ai import executor, geometry_facts, headless, progress
+
+    doc = App.newDocument("AiMeasures")
+    part = components.new_component(doc, "Part")
+
+    def body(name, shape, where):
+        base = doc.addObject("Part::Feature", name + "Shape")
+        base.Shape = shape
+        made = doc.addObject("PartDesign::Body", name)
+        if where is not None:
+            where.addObject(made)
+        made.BaseFeature = base
+        return made
+
+    block = Part.makeBox(10, 20, 30, V(-5, 60, -28))
+    hill = body("Hill", _hilly_block(), None)
+    body("Moved", _hilly_block((60, 0, 0)), part)
+    small = body("Small", block, part)
+    body("Far", Part.makeBox(4, 5, 6, V(0, 0, -200)), None)
+    part.Placement = App.Placement(V(3, 4, 5), App.Rotation(V(1, 2, 3), 20))
+    doc.recompute()
+    host, ends = headless.HeadlessHost(), []
+    host.doc = doc
+    App.setActiveDocument(doc.Name)
+
+    def forget():
+        geometry_facts.forget()
+        face_facts.forget()
+        for kept in (mass_exact._SOLIDS, mass_exact._GRIDS, mass_exact._KNOTS):
+            kept.clear()
+
+    def ask(tool, **args):
+        answer = executor.run(tool, args, host)
+        return not answer.get("is_error"), answer["text"]
+
+    def ended(event, call):
+        if event == "end":
+            ends.append(call["steps"])
+
+    calls = [("physical_properties", {}), ("center_of_mass", {}), ("section_analysis", {"plane": "XY"}),
+             ("section_analysis", {"plane": "XZ", "distance": 7.5, "x_angle": 11.0})]  # fmt: skip
+    progress.add_listener(ended)
+    ahead = mass_exact.read_ahead
+    try:
+        for tool, args in calls:
+            forget()
+            mass_exact.read_ahead = lambda shape: iter(())
+            whole = ask(tool, **args)
+            mass_exact.read_ahead = ahead
+            forget()
+            del ends[:]
+            pieces = ask(tool, **args)
+            check("%s in small pieces: the same answer" % tool, whole[0] and whole == pieces, (whole, pieces))
+            read = []
+            mass_exact.read_ahead = lambda shape: read.append(1) or ahead(shape)
+            again = ask(tool, **args)
+            mass_exact.read_ahead = ahead
+            check("... asked again nothing is read again", again == whole and not read, len(read))
+            if tool != "section_analysis":  # (there both big bodies are cut, not measured)
+                forget()
+                pieces = sum(1 for _ in ahead(hill.Shape))
+                check("... with a safe point after each piece of a big body", pieces > 10 and ends[0] >= pieces + 4, (ends, pieces))
+        forget()
+        asked, every, pump = [], progress.PUMP_EVERY, progress._state["pump"]
+
+        def stop(_call):
+            asked.append(1)
+            if len(asked) == 20:
+                progress.request_stop("the person pressed Stop")
+
+        progress.PUMP_EVERY = 0.0
+        progress.set_pump(stop)
+        begin = progress._new_call
+        progress._new_call = lambda *args: dict(begin(*args), next_pump=0.0)
+        try:
+            stopped = ask("physical_properties")
+        finally:
+            progress._new_call, progress.PUMP_EVERY = begin, every
+            progress.set_pump(pump)
+        check("Stop within the first big body ends the call there", not stopped[0] and len(asked) == 20, (stopped, len(asked)))
+        check("... and the next call has the whole answer", ask("physical_properties") == _whole(ask, forget, mass_exact), "")
+    finally:
+        mass_exact.read_ahead = ahead
+        progress.remove_listener(ended)
+
+    kept_volume, cuts = section.kept_volume, []
+    section.kept_volume = lambda shape, place: cuts.append(1) or kept_volume(shape, place)
+
+    def cut(**args):
+        """(bodies cut for the answer, whether it is the one of a design that nothing is kept of)"""
+        del cuts[:]
+        got = ask("section_analysis", plane="XY", **args)
+        many = len(cuts)
+        kept = geometry_facts._KEPT.copy()
+        forget()
+        fresh = ask("section_analysis", plane="XY", **args)
+        geometry_facts._KEPT.clear()
+        geometry_facts._KEPT.update(kept)
+        return many, got[0] and got == fresh
+
+    try:
+        forget()
+        check("a section cuts what the plane goes through", *_is(cut(), (3, True)))
+        check("... asked again it cuts nothing", *_is(cut(), (0, True)))
+        check("... another plane: all of them", *_is(cut(distance=2.0), (3, True)))
+        small.BaseFeature.Shape = Part.makeBox(10, 21, 30, V(-5, 60, -28))
+        doc.recompute()
+        check("... one body changed: that one", *_is(cut(), (1, True)))
+        part.Placement = App.Placement(V(3, 4, 6), App.Rotation(V(1, 2, 3), 20))
+        doc.recompute()
+        check("... a component moved: its two", *_is(cut(), (2, True)))
+        for k in range(12):
+            ask("section_analysis", plane="XY", distance=0.25 * k)
+        most = max(len(geometry_facts.shape_facts(o.Shape).get("cuts", ())) for o in doc.Objects if o.TypeId == "PartDesign::Body")
+        check("... and no more planes are kept than a few", 0 < most <= 8, most)
+    finally:
+        section.kept_volume = kept_volume
+    App.closeDocument(doc.Name)
+
+
+def _is(got, wanted):
+    return got == wanted, got
+
+
+def _whole(ask, forget, mass_exact):
+    """physical_properties with nothing kept and nothing read ahead."""
+    ahead = mass_exact.read_ahead
+    forget()
+    mass_exact.read_ahead = lambda shape: iter(())
+    try:
+        return ask("physical_properties")
+    finally:
+        mass_exact.read_ahead = ahead
+
+
 def main():
-    for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _the_same_part_elsewhere, _readout):
+    for part in (_outline_of_many_places, _nearest_faces, _printing, _places_of_steps, _the_same_part_elsewhere, _readout,
+                 _ai_measures):
         try:
             part()
         except Exception as exc:

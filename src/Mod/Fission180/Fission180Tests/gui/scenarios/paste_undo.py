@@ -8,13 +8,15 @@ whole design again (found 2026-12-29).
 Design "From": Assembly (a plate) with Pin and its linked copy Pin:2, saved. Design "Into": a plate of three steps,
 the last thing done in it one edit of its first step. Then, with real keys, each of
   A  Assembly pasted from From (Ctrl+C, Ctrl+V, OK)
-  B  Paste New of the plate beside it, OK
+  B  Paste New of the plate beside it, OK; and Paste of it
   C  From inserted as a linked component
   D  From's Assembly derived
   E  another design opened from its file while Into is open, and back to Into
 is followed by Ctrl+Z until it and the edit before it are gone, and Ctrl+Y until both are back: nothing is built, not
 one step of Into is computed, and the shapes are those of a whole rebuild. After A and B the browser and the timeline
-hold what a read of the whole design gives. And nothing that follows the opening of a design runs for a paste: that is
+hold what a read of the whole design gives, and it is one step to undo: the plate is red, and the colour of a copy
+was written into the undo step of the Move dialog that opens on it, so that after OK the first Ctrl+Z took back nothing
+one could see. And nothing that follows the opening of a design runs for a paste: that is
 what forgot the undo steps (in a small design such as this one they were kept all the same).
 F  Copies made by a script outside any undo step: the next Ctrl+Z vouches for nothing and builds.
 G  Into reverted to its file: that is still what forgets the steps, and what is asked for after an opening runs.
@@ -69,7 +71,7 @@ def _box(doc, part, size):
 
 
 def setup():
-    from fission180 import components, doc_opened, instances
+    from fission180 import appearance, components, doc_opened, instances
 
     Gui.activateWorkbench("Fission180Workbench")
     doc = App.newDocument("From")
@@ -88,6 +90,7 @@ def setup():
     doc = App.newDocument("Into")
     components.new_body_in(doc, None).Label = "Body"  # (a new design has one: it holds the design's Origin)
     body = components.new_body_in(doc, components.new_component(doc, "Plate"))
+    appearance.set_body(body, {"name": "Red", "color": [1.0, 0.0, 0.0], "shininess": 0.5, "transparency": 0.0})
     for kind, size in (("AdditiveBox", (90, 30, 5)), ("AdditiveBox", (20, 30, 25)), ("SubtractiveBox", (8, 8, 40))):
         step = body.newObject("PartDesign::" + kind, "Step")
         step.Length, step.Width, step.Height = size
@@ -204,7 +207,7 @@ def told(copied):
 def there():
     state["with"] = shapes()
     state["steps"] = into().UndoCount - state["depth"]
-    h.check("it is a step to undo", state["steps"] >= state["least"], into().UndoNames)
+    h.check("it is one step to undo", state["steps"] == state["wanted"], into().UndoNames)
     h.check("it waits for nothing", not _waiting(), _waiting())
 
 
@@ -262,15 +265,17 @@ def _rebuilt_same(what):
     h.check("%s: right (rebuilt, it is the same)" % what, shapes() == now, (now, shapes()))
 
 
-def around(name, *steps, least=2, lists=False):
+def around(name, *steps, wanted=2, lists=False, copied=False):
+    """wanted: undo steps, the edit before it among them."""
+
     def case():
-        state["least"] = least
+        state["wanted"] = wanted
         del state["called"][:]
 
     case.__name__ = "case_" + name
     return [
         edit, h.idle_step(), case, *steps, h.idle_step(),
-        there, told(lists), *([same_lists] if lists else []),
+        there, told(copied), *([same_lists] if lists else []),
         *_undo(), nothing_built(name + ", Ctrl+Z", "without"),
         *_redo(), nothing_built(name + ", Ctrl+Y", "with"),
         *_undo(), nothing_built(name + ", Ctrl+Z again", "without"),
@@ -316,11 +321,12 @@ h.run(
     [
         setup,
         front("From"), select("Assembly"), copy, front("Into"),
-        *around("a paste from another design", a_paste, ok, lists=True),
-        *around("Paste New", select("Plate"), copy, b_paste_new, ok, lists=True),
+        *around("a paste from another design", a_paste, ok, lists=True, copied=True),
+        *around("Paste New", select("Plate"), copy, b_paste_new, ok, lists=True, copied=True),
+        *around("Paste", select("Plate"), copy, a_paste, ok, lists=True),
         *around("Insert", c_insert),
         *around("Derive", d_derive),
-        *around("another design opened", e_open, front("Into"), least=1),
+        *around("another design opened", e_open, front("Into"), wanted=1),
         edit, h.idle_step(), f_script, h.idle_step(), f_undo, f_built,
         g_revert, g_reverted,
     ],

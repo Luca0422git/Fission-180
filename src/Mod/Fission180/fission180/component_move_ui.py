@@ -464,9 +464,16 @@ def edit(feature):
 
 
 def start(picks=None):
-    """The component Move dialog, with `picks` (components) already picked (Paste)."""
+    """The component Move dialog, with `picks` (components) already picked: what was just pasted or inserted. That gets
+    its looks before the dialog opens: written a moment later they were the first change in the dialog's undo step, and
+    after an OK that moved nothing the first Ctrl+Z took back nothing one could see."""
+    from . import bodies_gui, commands
     from .bodies_panel import start as _start
 
+    if picks:
+        if not commands.finish_open_dialog():
+            return None
+        bodies_gui.sync(picks[0].Document, changed=True)
     return _start(ComponentMovePanel, picks=picks)
 
 

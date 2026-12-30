@@ -1204,6 +1204,13 @@ void Document::setExportInfo(const ExportInfo& info)
 
 void Document::exportObjects(const std::vector<DocumentObject*>& obj, std::ostream& out)
 {
+    // FISSION180: the writer comes from outside, see copyObject() (core-patches.md #50)
+    Base::ZipWriter writer(out);
+    exportObjects(obj, writer);
+}
+
+void Document::exportObjects(const std::vector<DocumentObject*>& obj, Base::Writer& writer)
+{
 
     DocumentExporting exporting(obj);
     d->hashers.clear();
@@ -1225,7 +1232,6 @@ void Document::exportObjects(const std::vector<DocumentObject*>& obj, std::ostre
         }
     }
 
-    Base::ZipWriter writer(out);
     writer.putNextEntry("Document.xml");
     writer.Stream() << "<?xml version='1.0' encoding='utf-8'?>" << '\n';
     writer.Stream() << R"(<Document SchemaVersion="4" ProgramVersion=")"
@@ -3403,11 +3409,20 @@ Document::copyObject(const std::vector<DocumentObject*>& objs, bool recursive, b
         use_buffer = false;
     }
 
+    // FISSION180: this program reads it at once and nobody else does, so shapes are written as they are in
+    // memory, not as text (each number there and back), and hardly packed (core-patches.md #50)
+    auto exportForHere = [this](const std::vector<DocumentObject*>& all, std::ostream& out) {
+        Base::ZipWriter writer(out);
+        writer.setLevel(1);
+        writer.setMode("BinaryBrep");
+        exportObjects(all, writer);
+    };
+
     std::vector<DocumentObject*> imported;
     if (use_buffer) {
         Base::ByteArrayOStreambuf obuf(res);
         std::ostream ostr(&obuf);
-        exportObjects(deps, ostr);
+        exportForHere(deps, ostr);
 
         Base::ByteArrayIStreambuf ibuf(res);
         std::istream istr(nullptr);
@@ -3417,7 +3432,7 @@ Document::copyObject(const std::vector<DocumentObject*>& objs, bool recursive, b
     else {
         static Base::FileInfo fi(Application::getTempFileName());
         Base::ofstream ostr(fi, std::ios::out | std::ios::binary);
-        exportObjects(deps, ostr);
+        exportForHere(deps, ostr);
         ostr.close();
 
         Base::ifstream istr(fi, std::ios::in | std::ios::binary);

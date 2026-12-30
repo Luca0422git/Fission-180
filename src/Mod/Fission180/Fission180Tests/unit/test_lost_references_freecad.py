@@ -46,6 +46,9 @@ class LostReferences(unittest.TestCase):
         self.assertEqual(re.findall(r"lost refs (.*): FAIL", self.output), [], self.output[-4000:])
 
     def test_found_again_is_said(self):
+        if "lost refs names last" in self.output:  # (core patch #54: nothing to find again)
+            self.assertNotRegex(self.output, r": Edge\d+ of \w+ found again")
+            return
         self.assertRegex(self.output, r"\[Fission 180\] Fillet: Edge\d+ of Pad found again")
         self.assertRegex(self.output, r"\[Fission 180\] OnFront: Edge\d+ of Pad found again")
 
