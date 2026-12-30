@@ -27,6 +27,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
   word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
   the surface it has until you edit it and press OK.
+- **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
+- **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
 
 ## 0.1.0-beta.7.1.1
 
