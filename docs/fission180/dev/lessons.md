@@ -1559,3 +1559,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   the mark stays. A test for it judges by the file (`saved_steps.held`, `differs`): it differs, then there is a mark.
 - **A test that saves must save as a person does.** `Std_Save` in a test is FreeCAD's own; Ctrl+S is `Fission180_Save`, which closes an open sketch, saves
   and opens it again. A lost save "found" with the first did not exist with the second (2026-12-30).
+- **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
+  `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
+  scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
