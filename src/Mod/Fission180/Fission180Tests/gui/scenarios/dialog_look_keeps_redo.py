@@ -6,6 +6,8 @@ the first block's Extrude is opened from the timeline and nothing is done in it;
 typed, so that there was a preview; and Fillet is started, with an edge and a radius. After each of them the design,
 the undo list and the Redo list are as they were, and the saved design is not marked as changed. Ctrl+Y twice gives
 both heights back. A dialog that is closed with OK after a change empties the Redo list, as after any other step.
+Last in the first block's sketch, for both kinds of spline: one is drawn and taken back with Ctrl+Z, two points of
+another are clicked (an undo step of their own while it is drawn) and given up with Esc; Ctrl+Y brings the first back.
 
 FreeCAD empties the Redo list with the first change of a step, also when Cancel takes the step back. A core patch of
 Fission 180 gives it back (transactions.keeps_redo: asked of the program that runs). Without the patch the list is
@@ -21,6 +23,8 @@ from PySide import QtCore
 from Fission180Tests.gui import book_components_steps as k
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import sketch_input as si
+from Fission180Tests.gui import sketch_tools_steps as st
 from Fission180Tests.gui.saved_steps import quiet
 from Fission180Tests.gui import timeline_input as t
 
@@ -164,6 +168,90 @@ def changed():
 
 def last_undone():
     h.check("Ctrl+Z takes it back", volumes()[0] == s["heights"][0][0], volumes())
+    s["last"] = volumes()
+
+
+# == a spline that is given up ====================================================================
+def edit_sketch():
+    t.menu("Sketch 1", "Edit Sketch")
+
+
+edit_sketch.done = lambda: h.in_sketch() is not None
+
+
+def curves():
+    """What the open sketch holds: (the kind of each curve, the ends of the splines)."""
+    kinds, ends = [], []
+    for g in h.in_sketch().Geometry:
+        kinds.append(g.TypeId.replace("Part::Geom", ""))
+        if kinds[-1] == "BSplineCurve":
+            ends.append([round(c, 6) for p in (g.StartPoint, g.EndPoint) for c in (p.x, p.y)])
+    return kinds, ends
+
+
+def spline_steps(name):
+    def start():
+        s["empty"] = curves()
+        si.menu_item("CREATE", name)
+
+    def point(x, y):
+        def click():
+            st.click(V(x, y, 0))
+
+        return click
+
+    def enter():
+        st.enter()
+
+    def made():
+        s["spline"] = curves()
+        h.check("%s: one spline" % name, len(s["spline"][1]) == 1, s["spline"])
+
+    def taken_back():
+        s["to_redo"] = lists()[1]
+        h.check("%s: Ctrl+Z took it back" % name, curves() == s["empty"], curves())
+        h.check("%s: there is something to redo" % name, len(s["to_redo"]) > 0, lists())
+
+    def half_drawn():
+        h.check("%s: another one is begun" % name, len(curves()[0]) > len(s["empty"][0]), curves())
+
+    def leave():
+        st.esc()
+
+    def given_up():
+        h.check("%s: Esc leaves nothing of it" % name, curves() == s["empty"], curves())
+        if s["patched"]:
+            h.check("%s: what can be redone is as it was" % name, lists()[1] == s["to_redo"], (lists(), s["to_redo"]))
+
+    def back():
+        if s["patched"]:
+            h.check("%s: Ctrl+Y brings the first one back" % name, curves() == s["spline"], (curves(), s["spline"]))
+            h.check("%s: nothing is left to redo" % name, lists()[1] == [], lists())
+        h.check("%s: the sketch solves" % name, h.in_sketch().solve() == 0)
+
+    def away():
+        if s["patched"]:  # (without the core patch Ctrl+Y brought nothing)
+            t.ctrl("Z")
+
+    def cleared():
+        h.check("%s: the sketch is as it was" % name, curves() == s["empty"], curves())
+
+    first, second = [(11, 9), (18, 21), (29, 8)], [(8, 23), (24, 19)]
+    return (
+        [start] + [point(*p) for p in first] + [enter, made, key("Z"), taken_back, start]
+        + [point(*p) for p in second] + [half_drawn, leave, given_up, key("Y"), back, leave, away, cleared]
+    )
+
+
+def finish_sketch():
+    h.ribbon("Finish Sketch")
+
+
+finish_sketch.done = lambda: h.in_sketch() is None
+
+
+def the_end():
+    h.check("the blocks are as they were", volumes() == s["last"], volumes())
 
 
 h.run(
@@ -173,6 +261,10 @@ h.run(
     + [open_extrude, other_distance, esc, as_before("a preview")]
     + [start_fillet, an_edge, esc, as_before("a new step")]
     + [key("Y"), key("Y"), redone, key("Z"), undone_again]
-    + [open_extrude, other_distance, ok, changed, key("Z"), last_undone],
+    + [open_extrude, other_distance, ok, changed, key("Z"), last_undone]
+    + [edit_sketch, st.sketch_open]
+    + spline_steps("Fit Point Spline")
+    + spline_steps("Control Point Spline")
+    + [finish_sketch, the_end],
     paced_by="state",
 )
