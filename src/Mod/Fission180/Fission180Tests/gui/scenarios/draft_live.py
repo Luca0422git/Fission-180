@@ -251,14 +251,9 @@ def drag(to_deg, label, hold_ms=600, moves=30, check=True):
         h.check("%s: the angle handle" % label, False)
         return
     p._timer.stop()
-    S["rec"] = rec = {"samples": [], "builds": [], "label": label, "checked": not check}
-    old = p._preview
-
-    def preview(*args, **kwargs):
-        rec["builds"].append(len(rec["samples"]))
-        return old(*args, **kwargs)
-
-    p._preview = preview
+    S["rec"] = rec = {"samples": [], "label": label, "checked": not check}
+    S["drag"] = None
+    rec["builds"] = a.Rebuilds(p, lambda: S["drag"])
 
     def sample(index):
         q = panel()
@@ -297,11 +292,9 @@ def drag(to_deg, label, hold_ms=600, moves=30, check=True):
 def dragged(label, expect_sign=None):
     rec = S.get("rec") or {}
     p = panel()
-    if p is not None:
-        try:
-            del p._preview
-        except Exception:
-            pass
+    builds = rec.get("builds")
+    if builds is not None:
+        builds.stop()
     samples = rec.get("samples", [])
     moving = [x for x in samples if x["i"] > 0 and x["active"]]
     h.check("%s: the disc was held and moved" % label, len(moving) >= 10, len(moving))
@@ -316,9 +309,8 @@ def dragged(label, expect_sign=None):
         all(abs(x["live"] - x["angle"]) < 1e-9 for x in shown),
         [(x["live"], x["angle"]) for x in shown if abs(x["live"] - x["angle"]) >= 1e-9][:4],
     )
-    last_move = max([x["i"] for x in moving], default=0)
-    early = [i for i in rec.get("builds", []) if i < last_move - 1]
-    h.speed_check("%s: no exact rebuild between the moves" % label, not early, early)
+    early = builds.too_soon(max([x["i"] for x in moving], default=0)) if builds else "no drag"
+    h.check("%s: no exact rebuild before the hand rests" % label, not early, early)
     h.check("%s: the picture was checked" % label, rec.get("checked"), rec.get("checked"))
     if expect_sign is not None and p is not None:
         angle = float(p.options.get("angle", 0.0))

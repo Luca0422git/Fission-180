@@ -114,14 +114,9 @@ def held_drag(along, label, index=0, moves=30, hold_ms=500):
     p._timer.stop()
     dragger, spot, _origin, direction = p.arrows[index]
     what = spot["what"]
-    rec = s["rec"] = {"samples": [], "builds": [], "checked": False, "what": what}
-    old = p._preview
-
-    def preview(*args, **kwargs):
-        rec["builds"].append(len(rec["samples"]))
-        return old(*args, **kwargs)
-
-    p._preview = preview
+    rec = s["rec"] = {"samples": [], "checked": False, "what": what}
+    s["drag"] = None
+    rec["builds"] = a.Rebuilds(p, lambda: s["drag"])
 
     def sample(i):
         q = panel()
@@ -149,12 +144,9 @@ def held_drag(along, label, index=0, moves=30, hold_ms=500):
 
 def dragged(label, check_builds=True, limit=None):
     rec = s.get("rec") or {}
-    p = panel()
-    if p is not None:
-        try:
-            del p._preview
-        except Exception:
-            pass
+    builds = rec.get("builds")
+    if builds is not None:
+        builds.stop()
     samples = rec.get("samples", [])
     moving = [x for x in samples if x["i"] > 0]
     h.check("%s: the arrow was held and moved" % label, len(moving) >= 10, len(moving))
@@ -185,9 +177,8 @@ def dragged(label, check_builds=True, limit=None):
         values[:: max(1, len(values) // 8)],
     )
     if check_builds:
-        last = max([x["i"] for x in moving], default=0)
-        early = [i for i in rec.get("builds", []) if i < last - 1]
-        h.speed_check("%s: no exact rebuild between the moves" % label, not early, early)
+        early = builds.too_soon(max([x["i"] for x in moving], default=0)) if builds else "no drag"
+        h.check("%s: no exact rebuild before the hand rests" % label, not early, early)
     h.check("%s: the picture was checked" % label, rec.get("checked"))
 
 
