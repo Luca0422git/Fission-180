@@ -14,9 +14,12 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ### Fixed: slow in a big design
 
+- **Undo and Redo after you changed a sketch and closed it** build only what is made from areas that really changed. In a big design each one takes less
+  than a second now, where it took nine to eleven.
 - **Finishing a sketch you edited again** no longer builds every step made from it when their areas did not change. In a big design that takes about
   a second now, where it took eight.
 - **Deleting a component** with joints, and closing the dialog of a step, is quicker in a design with many bodies.
+- **OK of a late step** is a little quicker in a big design.
 
 ### Fixed
 
