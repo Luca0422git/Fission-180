@@ -90,6 +90,8 @@ public:
     /// FISSION180: draws only this edge, the last one. False when it is not the only change since the
     /// view was drawn, then nothing is done (core-patches.md #60)
     bool drawAddedEdge(int iEdge);
+    /// FISSION180: core-patches.md #65
+    bool hasHatchedFace() const;
 
     bool showThisEdge(TechDraw::BaseGeomPtr geom);
 
