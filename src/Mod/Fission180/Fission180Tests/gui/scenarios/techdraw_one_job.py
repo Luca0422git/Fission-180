@@ -6,6 +6,9 @@ here is that no two jobs run at the same time. (In a program with core patch 84 
 A  A plate with many pins and holes and four views: made, computed again in one go as FreeCAD does it, and opened from its
    file. Never more than one job, and each view has the lines it has when it is drawn alone.
 B  A view deleted, and the design closed, while their jobs still wait for their turn: both end, and the next drawing works.
+   With another design open that has a drawing the jobs go on one after the other; without one they run side by side while
+   the design is closed (nobody sees their lines), and one after the other again after that. Its tab's x and Cancel in the
+   question: it stays open, and nothing ran side by side; a close that comes to nothing leaves them one after the other too.
 """
 
 import os
@@ -14,6 +17,7 @@ import tempfile
 import FreeCAD as App
 from PySide import QtCore, QtWidgets
 
+from Fission180Tests.gui import beginner_input as b
 from Fission180Tests.gui import harness as h
 
 state = {"most": 0}
@@ -31,8 +35,13 @@ def look():
 class Watch:
     """Looks right after each view was asked for: its job has just begun, or waits."""
 
+    closing = 0
+
     def slotRecomputedObject(self, _obj):
         look()
+
+    def slotDeletedDocument(self, _doc):
+        self.closing = pool().activeThreadCount()
 
 
 def one_job(when, most):
@@ -149,7 +158,61 @@ def b_close():
     h.check("jobs under way again", pool().activeThreadCount() >= 1, pool().activeThreadCount())
     App.closeDocument(doc.Name)
     h.check("a design whose jobs wait is closed", "jobs" not in App.listDocuments())
+    closed("no other drawing", 2)
     many("After")
+
+
+def closed(when, least):
+    """What ran while the design was closed: `least` jobs or more, 1: never more."""
+    from fission180 import techdraw_threads
+
+    if techdraw_threads.side_by_side():
+        return
+    most = state["watch"].closing
+    h.check("%s: jobs while it was closed" % when, most >= least if least > 1 else most == 1, most)
+    h.wait_for(lambda: pool().maxThreadCount() == 1, "TechDraw's jobs to run one after the other again")
+
+
+def b_other():
+    """The same with another design open that has a drawing."""
+    drawn("the next drawing")
+    doc = App.ActiveDocument
+    other = many("Other")
+    drawn("the other drawing")
+    for view in views():
+        view.touch()
+        view.recompute()
+    App.closeDocument(other.Name)
+    closed("another drawing is open", 1)
+    App.setActiveDocument(doc.Name)
+
+
+def b_cancel():
+    """The tab's x while jobs wait, then Cancel."""
+    for view in views():
+        view.touch()
+        view.recompute()
+    b.close_front()
+    h.wait_for(lambda: b.dialog() is not None, "the question before closing")
+    b.button("Cancel")
+
+
+def b_nothing():
+    from fission180 import techdraw_threads
+
+    one_job("Cancel", drawn("the drawing that stays open"))
+    h.check("Cancel: still open", "After" in App.listDocuments(), list(App.listDocuments()))
+    if not techdraw_threads.side_by_side():
+        h.check("Cancel: the jobs still wait for each other", pool().maxThreadCount() == 1, pool().maxThreadCount())
+        for view in views():
+            view.touch()
+            view.recompute()
+        techdraw_threads._closing.slotDeletedDocument(App.ActiveDocument)  # (as if closing had begun and then failed)
+        h.wait_for(lambda: pool().maxThreadCount() == 1, "the jobs to wait for each other after a close that failed")
+        drawn("the drawing")
+    for view in views():
+        view.touch()
+        view.recompute()
 
 
 def b_after():
@@ -160,4 +223,4 @@ def b_after():
     App.closeDocument(App.ActiveDocument.Name)
 
 
-h.run("techdraw_one_job", [a_made, a_again, a_open, b_delete, b_close, b_after], paced_by="state")
+h.run("techdraw_one_job", [a_made, a_again, a_open, b_delete, b_close, b_other, b_cancel, b_nothing, b_after], paced_by="state")
