@@ -21,7 +21,9 @@ from . import change_log, doc_epoch, turns, warn
 
 SLICE_S = 0.008  # so long at a time: a key or a click waits no longer than that ...
 PAUSE_MS = 15  # ... and so long all else has in between
-WAIT_MS = 300  # something else is going on: ask again then
+WAIT_MS = 300  # something else goes first that is over soon: ask again then
+LOOK_MS = 1200  # a dialog is open, say, for as long as the person likes: asked now and then (the tests take a shorter
+# timer for work that is about to be done, harness.HORIZON_MS, and would wait for it)
 SHOWN = 65  # pictures a second: a headset that gets fewer has no time to spare
 
 
@@ -105,7 +107,7 @@ def in_the_way(doc):
 
 
 def _waits(doc):
-    """Something else goes first."""
+    """How long something else goes first (ms), 0: nothing does."""
     from . import doc_opened
     from .compat import QtGui
 
@@ -113,12 +115,14 @@ def _waits(doc):
     if view is not None:
         rate = view.STATE.get("rate")
         if rate is None or not on_time(rate.times):
-            return True
+            return LOOK_MS
     else:
         before, _STATE["pointer"] = _STATE["pointer"], QtGui.QCursor.pos()
         if before != _STATE["pointer"]:
-            return True
-    return turns.waiting() or doc_epoch.opening() or doc_opened.at_work(doc) or in_the_way(doc)
+            return WAIT_MS
+    if in_the_way(doc):
+        return LOOK_MS
+    return WAIT_MS if turns.waiting() or doc_epoch.opening() or doc_opened.at_work(doc) else 0
 
 
 def _tick():
@@ -128,15 +132,14 @@ def _tick():
         name = _queue.first()
         if name is None:
             return
-        doc, pause = App.listDocuments().get(name), PAUSE_MS
+        doc = App.listDocuments().get(name)
+        wait = _waits(doc) if doc is not None else 0
         if doc is None:
             _queue.closed(name)
-        elif _waits(doc):
-            pause = WAIT_MS
-        else:
+        elif not wait:
             _queue.work(name, min(SLICE_S, change_log.look_time()) if headset() is not None else SLICE_S)
         if _queue.first() is not None:
-            _STATE["timer"].start(pause)
+            _STATE["timer"].start(wait or PAUSE_MS)
     except Exception as exc:  # (whoever needs it reads it himself)
         warn("read ahead: %s" % exc)
 

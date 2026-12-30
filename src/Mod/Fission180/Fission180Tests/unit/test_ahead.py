@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """ahead.Queue and on_time: what is read of an opened design while nobody waits for it, a moment at a time."""
 
+import pathlib
+import re
 import unittest
 
 from fission180 import ahead
@@ -65,6 +67,14 @@ class TestOnTime(unittest.TestCase):
 
     def test_none_yet(self):
         self.assertFalse(ahead.on_time([]))
+
+
+class TestWaits(unittest.TestCase):
+    def test_a_dialog_that_stays_open_is_no_work_to_come(self):
+        """The window tests wait for every timer that is shorter than this: with a dialog open they waited for ever."""
+        harness = pathlib.Path(__file__).parents[1] / "gui" / "harness.py"
+        counted = re.search(r"^HORIZON_MS = (\d+)$", harness.read_text(encoding="utf-8"), re.M)
+        self.assertGreater(ahead.LOOK_MS, int(counted.group(1)))
 
 
 if __name__ == "__main__":
