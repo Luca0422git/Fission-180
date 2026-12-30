@@ -139,6 +139,11 @@ public:                                                     \
 namespace Base
 {
 
+/** FISSION180: makes the Python error out of the C++ exception that is just caught; only for a catch (...).
+ * An exception that a function called by Python lets out ends the program (core-patches.md #72).
+ */
+BaseExport void setPythonError();
+
 
 /** The PyObjectBase class, exports the class as a Python type
  *  PyObjectBase is the base class for all C++ classes which
@@ -262,7 +267,14 @@ public:
     /// python wrapper for the _repr() function
     static  int __PyInit(PyObject* self, PyObject* args, PyObject* kwd)
     {
-        return ((PyObjectBase*) self)->PyInit(args, kwd);
+        // FISSION180: what a constructor threw went through Python and ended the program (core-patches.md #72)
+        try {
+            return ((PyObjectBase*) self)->PyInit(args, kwd);
+        }
+        catch (...) {
+            setPythonError();
+            return -1;
+        }
     }
 
     void setInvalid() {

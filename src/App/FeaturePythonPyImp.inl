@@ -117,6 +117,9 @@ int FeaturePythonPyT<FeaturePyT>::__setattro(PyObject *obj, PyObject *attro, PyO
     }
 
     int ret = static_cast<Base::PyObjectBase*>(obj)->_setattr(attr, value);
+    if (ret == 0 && PyErr_Occurred()) {
+        ret = -1;  // FISSION180: it noted an error and went on; Python found it at a later line (#72)
+    }
     if (ret == 0) {
         static_cast<Base::PyObjectBase*>(obj)->startNotify();
     }

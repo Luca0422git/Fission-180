@@ -48,6 +48,26 @@ PyObject* Base::PyExc_FC_CADKernelError = nullptr;
 PyObject* Base::PyExc_FC_PropertyError = nullptr;
 PyObject* Base::PyExc_FC_AbortIOException = nullptr;
 
+// FISSION180: core-patches.md #72
+void Base::setPythonError()
+{
+    try {
+        throw;
+    }
+    catch (const Base::Exception& e) {
+        e.setPyException();
+    }
+    catch (const Py::BaseException&) {
+        // (the error is set already)
+    }
+    catch (const std::exception& e) {
+        PyErr_SetString(PyExc_FC_GeneralError, e.what());
+    }
+    catch (...) {
+        PyErr_SetString(PyExc_FC_GeneralError, "Unknown C++ exception");
+    }
+}
+
 typedef struct {            //NOLINT
     PyObject_HEAD
     PyObject* baseobject;
@@ -383,6 +403,9 @@ int PyObjectBase::__setattro(PyObject *obj, PyObject *attro, PyObject *value)
 #endif
 
     int ret = static_cast<PyObjectBase*>(obj)->_setattr(attr, value);
+    if (ret == 0 && PyErr_Occurred()) {
+        ret = -1;  // FISSION180: it noted an error and went on; Python found it at a later line (#72)
+    }
 #ifdef ATTR_TRACKING
     if (ret == 0) {
         static_cast<PyObjectBase*>(obj)->startNotify();
