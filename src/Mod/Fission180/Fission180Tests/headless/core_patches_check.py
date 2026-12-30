@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #88), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #88, #90), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -2517,6 +2517,53 @@ def deleting_ends_the_job():
         pool.setMaxThreadCount(threads)
 
 
+class Kept:
+    """A Python feature that is saved with its design (python_objects_are_freed)."""
+
+    def __init__(self, obj):
+        self.said = "by the program"
+        obj.Proxy = self
+
+    def execute(self, _obj):
+        pass
+
+    def dumps(self):
+        return {"said": self.said}
+
+    def loads(self, state):
+        self.said = state["said"] + ", from the file"
+
+
+def python_objects_are_freed():
+    """#90: a Python feature read from a file stayed in memory after its design was closed, with all it keeps."""
+    import gc
+    import weakref
+
+    import TechDraw
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(2):
+            _print(True, "Python objects are freed: not tried, not in this program (%d)" % number)
+        return
+    path = os.path.join(tempfile.mkdtemp(), "Kept.FCStd")
+    doc = App.newDocument("CoreKept")
+    Kept(doc.addObject("App::FeaturePython", "Feature"))
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    said = doc.Feature.Proxy.said
+    left = weakref.ref(doc.Feature.Proxy)
+    App.closeDocument(doc.Name)
+    del doc
+    gc.collect()
+    text = "Python objects are freed: one read from a file (%s), when its design is closed"
+    _print(said == "by the program, from the file" and left() is None, text % said)
+    curves = TechDraw.build3dCurves(Part.makeLine(V(0, 0, 0), V(1, 0, 0)))
+    once = sys.getrefcount(curves) == sys.getrefcount(object()) + 1  # (the name "curves")
+    _print(once and curves.Edges, "Python objects are freed: a shape that TechDraw gives back")
+
+
 CASES = (
     identity,
     straight_splines,
@@ -2559,6 +2606,7 @@ CASES = (
     views_at_the_same_time,
     closing_does_not_wait,
     deleting_ends_the_job,
+    python_objects_are_freed,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
