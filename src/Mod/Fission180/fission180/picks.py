@@ -1914,6 +1914,9 @@ class _Stopped:
         """A recompute has ended (`pieces`: those of one, which a person can have stopped, or typed the next value in
         between). True: steps wait for what is noted."""
         name = doc.Name
+        if not (pieces or name in self.waiting or in_pieces.asked_to_stop(doc)):
+            return False
+        failed_steps.recomputed(doc)  # (which steps failed just now: timeline_ops' observer hears of it after this one)
         stopped = name not in self.waiting and in_pieces.stopped(doc)
         if not (stopped or pieces or name in self.waiting):
             return False
