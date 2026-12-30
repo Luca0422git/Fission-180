@@ -33,7 +33,7 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     Fission's Python again (`compile_bundle.py`); Shell asks the program beside it before a call OpenCASCADE may crash on (`tries_outside.vetted`);
     Finish Sketch leaves steps alone whose areas are the same (`sketch_same_areas.py`); a paste is no Revert (`doc_opened.on_copied`); Undo after a
     sketch, contact ready ahead (`contact_ahead.py`), drawings, STEP files. Checked through the Quest's OpenGL on Linux, not in a real headset.
-  - [ ] 0.1.0-beta.7.0.6: the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
+  - [x] **0.1.0-beta.7.0.6 is out** (2026-12-30 04:07 UTC, run 52663318335, tag and `Release` on f66c166e41, seven files, checksums right): the fifth round: what follows a step comes one thing per turn (`turns.py`), the first step after opening is read ahead (`ahead.py`),
     Properties and Center of Mass a body at a time, joints' origins as kept lists (`origin_marker.py`), a refused fillet leaves the part as it was
     (`kernel_blend.py`), no old centre marks in reopened drawings (`drawing_added.py`), no hole in exported meshes (`whole_mesh.py`).
   - [ ] 0.1.0-beta.7.1, a full release: core patches 38 to 58 (`core-patches.md`; triangles kept, copies, drawing sheets, the sketch solver, names right from
