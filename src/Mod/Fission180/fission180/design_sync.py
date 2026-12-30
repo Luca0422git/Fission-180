@@ -224,6 +224,12 @@ def settle_loose(pairs):
             made.Visibility = False
 
 
+def settle_over(other, doc, names):
+    """settle_loose for what was copied from the design `other` into `doc`. `names`: {name there: name here}."""
+    pairs = [(other.getObject(one), doc.getObject(made)) for one, made in names.items()]
+    settle_loose([pair for pair in pairs if None not in pair])
+
+
 def _aim_back(user, copied, original):
     """The links of `user` to `copied` go to `original`."""
 

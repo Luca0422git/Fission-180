@@ -1386,6 +1386,46 @@ def other_design():
         App.closeDocument(first.Name)
 
 
+def pasted_over():
+    """Lid alone copied into another design (Copy+Paste between two designs, Save Copy As of a component): its steps
+    keep what they had from the parts that did not come along, and those stood away from the middle."""
+    from fission180 import components, design_paste, save_copy_ui
+
+    def paste(lid):
+        there = App.newDocument("Other")
+        there.UndoMode = 1
+        components.keep_root_origin(there)
+        components.new_body_in(there, components.new_component(there, "Other"), "Body")  # (the names are taken)
+        made = design_paste.paste(there, [lid])[0]
+        return there, components.bodies_in(there, made)
+
+    def save(lid):
+        there = save_copy_ui.copy_to_design(lid)[0]
+        return there, [b for b in components.bodies_in(there, None) if b.Visibility]
+
+    some = ("a cut", "a Hole", "a Combine", "a split half", "a loft", "a Hole To")
+    for kind in kinds(*some, *IN_DESIGN):
+        for how in (paste, save):
+            for moved in (False, True):
+                w = World(kind, holder_at=App.Placement(V(50, 10, 5), App.Rotation(V(0, 0, 1), 30)))
+                wanted, at = w.look(), components.bodies_in(w.doc, w.lid).index(w.watched)
+                if moved:
+                    w.move(BY)
+                there, found = how(w.lid)
+                first, w.doc = (w.doc, w.watched), there
+                w.watched = found[at]
+                what = "%s, %s, %s" % (kind, "moved" if moved else "never moved", how.__name__)
+                w.compute()
+                check(w.look() == wanted, what, (wanted, w.look(), w.broken()))
+                w.compute(all_of_it=True)
+                check(w.look() == wanted, "... computed", (wanted, w.look(), w.broken()))
+                App.closeDocument(there.Name)
+                w.doc, w.watched = first
+                w.compute()
+                check(w.look() == wanted, "... the first one too", (wanted, w.look()))
+                w.close()
+
+
 def meanwhile():
     """While a step with a note is computed the window goes on (progress_window.pump): what is drawn or clicked then
     asks where the parts are now."""
@@ -1470,7 +1510,10 @@ def deleted():
         w.close()
 
 
-PARTS = "stays follows marker button undo saved copies edited again of_7_1_1 other_design deleted meanwhile went_off".split()
+PARTS = (
+    "stays follows marker button undo saved copies edited again of_7_1_1 other_design pasted_over deleted meanwhile"
+    " went_off"
+).split()
 
 
 def main(*only):

@@ -530,7 +530,7 @@ timeline and feature tree"; pasting a body is blocked while history is captured)
 
 | Fusion | Fission 180 |
 |---|---|
-| Paste New in another design: an independent component with its features | Same; the steps join the timeline, Move opens on it, one undo step, Esc takes the paste away |
+| Paste New in another design: an independent component with its features | Same; the steps join the timeline, Move opens on it, one undo step, Esc takes the paste away. What its steps took from parts that do not come along (a cut drawn on another part, a Combine's tool, a Loft's far sketch) stays where it stood for the part |
 | Paste in another design | The same independent copy, and it says so (guess: Autodesk's page names only Paste New for this) |
 | A body: blocked with history on | Comes in with its features (more than Fusion allows, on purpose); Move opens on it |
 | User parameters | Only the ones used come in, with their formulas. The same name with the same value is shared; with another value the copy's becomes "Width_1" (guess): the part keeps its size |

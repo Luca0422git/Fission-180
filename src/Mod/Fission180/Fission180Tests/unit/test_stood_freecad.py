@@ -44,6 +44,9 @@ class StoodChecks(unittest.TestCase):
     def test_saved_and_copied(self):
         self._run("saved copies of_7_1_1 other_design deleted", 475)
 
+    def test_copied_into_another_design(self):
+        self._run("pasted_over", 108)
+
 
 if __name__ == "__main__":
     unittest.main()
