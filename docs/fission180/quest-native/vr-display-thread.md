@@ -17,10 +17,18 @@ really is. The room then follows the head smoothly however long Fission's drawin
 | | |
 |-|-|
 | Fission's Python in one frame | 5 ms |
-| Coin's drawing in one frame | 64 ms |
-| the first drawing of the whole design | 238 ms |
+| Coin's drawing in one frame, as it was | 20.8 ms |
+| the same with each joint's origin kept as one list (`origin_marker.py`) | 6.0 ms |
 
-Filling only the gaps in Python wins 7 % of a slow frame. This design covers all of it, the first drawing too.
+Coin's times are without the graphics driver (the calls that draw are thrown away): the sandbox has no
+graphics card, so with the driver the same frame takes 64 ms, most of it work that a headset's graphics chip
+does beside the processor. An earlier version of this page gave those 64 ms as Coin's own; that was wrong.
+
+So the origins' lists take most of what this design was to hide, and what is left to win on an ordinary
+frame is about 11 ms on this PC (more on the headset: its processor is slower, by how much is not known).
+What stays is the case nothing else helps: the first drawing after a big change, when all lists are made
+anew (238 ms here, the driver included), and any design too big for the frame. **Try the headset with the
+origins' lists first**; if its picture is then steady on a big design, this need not be built.
 
 ## Who owns what
 
@@ -72,5 +80,6 @@ lock; nobody waits for the other.
 ## Order
 
 1. Fission's frames made faster (fewer drawing calls): it helps the laser, the controllers and the desktop too.
+   The joints' origins come first; then look at the headset again.
 2. Questions 1 and 2 with a small test program on the headset, before the module is changed.
 3. The module, behind the switch, off at first; `tests/keeper_check.cpp` made to run it all the time.

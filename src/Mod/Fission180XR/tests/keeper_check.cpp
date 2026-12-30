@@ -63,7 +63,7 @@ struct Watch
     XrSession session = XR_NULL_HANDLE;
     std::deque<XrSessionState> events;   // to be told instead of the runtime's
     bool ended = false;                  // xrEndSession was called for a pause we made up
-    std::atomic<int> failAcquire {0}, failWait {0};   // the keeper's next calls that fail
+    std::atomic<int> failAcquire {0}, failWait {0}, failBegin {0};   // the keeper's next calls that fail
     std::atomic<long long> keeperFrames {0}, guiFrames {0}, empty {0};  // submitted
     double worstMm = 0, worstDeg = 0;    // the submitted pose against the head's
     double headFrom[3] = {0}, headMoved = 0;
@@ -191,6 +191,10 @@ XrResult __wrap_xrBeginFrame(XrSession s, const XrFrameBeginInfo* info)
     Inside inside("xrBeginFrame");
     if (!watch.waited || watch.begun) {
         wrong("xrBeginFrame out of turn");
+    }
+    if (onKeeper() && watch.failBegin > 0) {
+        --watch.failBegin;
+        return XR_ERROR_RUNTIME_FAILURE;  // (waited stays: a next xrWaitFrame is against the rules, it may never return)
     }
     watch.waited = false;
     watch.begun = true;
@@ -699,6 +703,50 @@ int main(int argc, char** argv)
         const Frame f = wait(&why);
         check(!f.alive && vr.exitAsked() && why == "the headset ended the VR view", "Quit while Fission computes: said by the next call (" + why + ")");
         call([&] { vr.stop(); return true; });
+        notes.clear();
+    }
+
+    // ... and Quit while Fission computes inside a frame: its own render() is the next call.
+    {
+        ok = start(message, marker) && frames(3);
+        const Frame f = wait();
+        compute(200, false);
+        {
+            std::lock_guard<std::mutex> lock(watch.mutex);
+            watch.events = {XR_SESSION_STATE_EXITING};
+        }
+        compute(300, false);
+        const bool shown = render();
+        check(ok && f.begun && !shown && vr.exitAsked(), "Quit inside a frame: render() says it, and that it was Quit");
+        call([&] { vr.stop(); return true; });
+        check(vr.exitAsked(), "... also after VR is closed");
+        ok = start(message, marker) && frames(3);
+        check(ok && !vr.exitAsked(), "... and not at the next start");
+        compute(200, false);
+        {
+            std::lock_guard<std::mutex> lock(watch.mutex);
+            watch.events = {XR_SESSION_STATE_EXITING};
+        }
+        compute(300, false);
+        call([&] { vr.stop(); return true; });
+        check(vr.exitAsked(), "Quit, and VR closed before any other call: still known");
+        notes.clear();
+    }
+
+    // A frame the second thread waited for does not begin: nobody may wait for the next one (OpenXR).
+    {
+        ok = start(message, marker) && frames(3);
+        watch.failBegin = 1;
+        compute(300, false);
+        std::string why;
+        const auto from = Clock::now();
+        const Frame f = wait(&why);
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - from).count();
+        check(ok && !f.alive && why.find("xrBeginFrame failed") != std::string::npos && ms < 1000,
+              "a frame that does not begin on the second thread ends VR, said by the next call (" + why + ")");
+        check(!vr.exitAsked(), "... which is no Quit");
+        call([&] { vr.stop(); return true; });
+        watch.waited = false;
         notes.clear();
     }
 

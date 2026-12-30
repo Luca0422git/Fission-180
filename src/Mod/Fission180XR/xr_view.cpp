@@ -1617,6 +1617,10 @@ bool Session::beginFrame(std::string& message)
     r = xrBeginFrame(_session, nullptr);
     if (XR_FAILED(r)) {
         message = "xrBeginFrame failed: " + resultText(_instance, r);
+        // (whoever has the turn: OpenXR lets the next xrWaitFrame wait for the frame that did not
+        //  begin, perhaps for ever, so there must be none)
+        over = true;
+        _overMessage = message;
         return false;
     }
     _frameBegun = true;
@@ -2150,6 +2154,10 @@ bool Session::keepOneFrame(Turn::Ms& pause, std::string& why)
         _frameTaken = true;  // (Python's: this frame ends it)
     }
     else if (!beginFrame(why)) {
+        if (over) {
+            pause = Turn::Ms(-1);  // (the GUI thread's next call says it)
+            return true;
+        }
         return false;
     }
     const XrTime time = _frameState.predictedDisplayTime;
@@ -2744,6 +2752,9 @@ bool VrView::render(std::string& message)
     if (!ok) {
         _session->over = true;
     }
+    if (_session->exitAsked) {
+        _exitAsked = true;  // (the second thread heard it between wait() and render())
+    }
     return ok;
 }
 
@@ -2801,6 +2812,7 @@ void VrView::stop()
     if (_session != nullptr) {
         _session->turn.stop();  // (the keeper gives VR's context back first)
         _held = 0;
+        _exitAsked = _exitAsked || _session->exitAsked;
 #if defined(__ANDROID__)
         Android::GlScope gl;  // (swapchains and framebuffers are freed in VR's own context)
 #endif

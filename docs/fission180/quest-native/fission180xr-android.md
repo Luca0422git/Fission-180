@@ -486,6 +486,25 @@ for the first time after a start. Found at the next start, it stays off for that
 once. The switch is on the VR page (≡ > VR): on by default on the Quest, off on a PC (Virtual Desktop
 and SteamVR turn the picture themselves).
 
+**While the thread has the turn, what the code does when** (read again 2026-12-29; `xr_view.cpp`,
+`keepOneFrame`, `handleEvents`):
+
+| moment | what happens |
+|-|-|
+| the headset is taken off | the thread ends its frame, hears `STOPPING` before the next one, ends the session at once and pauses passthrough; then it only asks for events, 10 times a second, and draws nothing |
+| it is put on again | the thread hears `READY`, begins the session, tells the speed levels and thread kinds again and goes on with the kept picture; Fission's next call gets the turn as always |
+| the system menu is opened | the session stays running (`VISIBLE`): the kept picture goes on under the menu; where the runtime says "do not draw" (`shouldRender` false) frames without pictures are sent |
+| Fission is left and come back to | as taken off and put on; a paused Fission that calls nothing any more is looked after by the thread too, after half a second |
+| Quit from the menu (`EXITING`) | the thread stops; Fission's next call, `wait()` or `render()`, says that VR ended and `exit_asked()` that it was Quit, so Quest mode saves and ends. That call comes only when the computation is over: if the Quest ends the app before, the recovery copy is what is left |
+| VR is ended in Fission | `stop()` waits for the thread's frame (one at most), the thread puts OpenGL's state back and lets go of the context, then the session is destroyed |
+| the battery saver | nothing of its own: the thread sends a frame when `xrWaitFrame` says so, so a lower rate is kept to, and its patience (three frames) grows with the frame's length; the runtime's messages about speed levels are not read |
+| `xrWaitFrame`, `xrEndFrame` or a picture is refused | the thread stops for this session, a begun frame is ended with the last picture, one log line; VR goes on without it. If the fault stays, Fission's own next call meets it and ends VR with a message |
+| `xrBeginFrame` is refused | VR ends with a message at Fission's next call, whoever had the turn: after a frame that was waited for and not begun the next `xrWaitFrame` may never return |
+| the session or the runtime is lost | the event (`LOSS_PENDING`) stops the thread, and Fission's next call ends VR with a message; a call that answers `XR_ERROR_SESSION_LOST` first counts as refused, as above |
+
+Only the headset shows how long the Quest waits after Quit, and whether `xrWaitFrame` holds a thread
+back while the headset is off.
+
 **What it costs** (the Quest's pictures at 1680 x 1760, 72 a second; computed, not measured):
 
 | | |
