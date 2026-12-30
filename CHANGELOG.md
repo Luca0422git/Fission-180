@@ -54,6 +54,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Press Pull on a fillet** no longer accepts a size that breaks the part: it stops at the largest one that fits.
 - **Rounds next to the seam of a round wall** have the right volume, so later cuts through them work.
 - **A fillet exactly as big as the round boss it runs around** no longer closes Fission on Linux.
+- **STL, 3MF and OBJ files, and Tessellate,** no longer have a hole where some small rounds end in a sharp point.
 - **A drawing in a design that was closed and opened again** keeps no old centre marks, thread circles and hatching beside the new ones when the design
   changes, and a centre line made by hand follows its edges again. Centre marks, thread circles and hatching that earlier versions had already saved
   twice go at the next change; doubled axis lines have to be deleted by hand.
