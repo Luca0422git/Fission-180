@@ -16,6 +16,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 ### Fixed: slow in a big design
 
 - **Finish Sketch** no longer freezes the window until every later step is built: a small window says how far it is, with a Stop.
+- **Compute All and Change Parameters** no longer freeze the window in a big design: they show how far they are, and Stop keeps your change and leaves
+  the rest for later.
 - **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
 - **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
 - **Opening a big design** is about a second quicker.
