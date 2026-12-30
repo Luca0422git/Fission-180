@@ -785,18 +785,21 @@ def sample_two(get_animator):
     """Both joints' angles at every frame of a playing animation (one cycle)."""
     from Fission180Tests.gui.film import Film
 
-    film = Film()
     out = []
     one, two = bj.joint("Revolute 1"), bj.joint("Revolute 2")
+
+    def seen():
+        pair = (jm().value(one)[0], jm().value(two)[0])
+        if not out or out[-1] != pair:
+            out.append(pair)
+
+    film = Film(seen=seen)
 
     def look():
         animator = get_animator()
         if animator is None or not animator.running:
             return True
         film.follow(animator)
-        pair = (jm().value(one)[0], jm().value(two)[0])
-        if not out or out[-1] != pair:
-            out.append(pair)
         return film.over()
 
     h.wait_for(look, "the animation to play a cycle")

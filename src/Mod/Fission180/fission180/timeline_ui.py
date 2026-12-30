@@ -22,7 +22,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, busy, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
+from . import _remember, ahead, busy, components, deleted_need, display_detail, doc_epoch, hidden_helpers, opened_look
 from . import picks, plain_tip, plane_resize, plane_size
 from . import timeline_core as core, turns, undo_fast, undo_groups
 from . import timeline_ops as ops
@@ -872,6 +872,7 @@ class TimelineWidget(QtWidgets.QWidget):
         plane_resize.install()  # and a selected one can be resized by dragging its edges
         opened_look.install()  # a design saved without a window opens showing its parts
         display_detail.install()  # a finished form saved by an older version is drawn finely
+        ahead.install()  # what the first step in an opened design needs is read while nobody waits
         components.install_root_origin()  # a design of components only: its root Origin
         self.watch()
         self.refresh()

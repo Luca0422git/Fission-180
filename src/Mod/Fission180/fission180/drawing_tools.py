@@ -19,7 +19,7 @@ import math
 
 import FreeCAD as App
 
-from . import drawing, log, warn
+from . import drawing, drawing_added, log, warn
 from . import drawing_core as core
 
 V = App.Vector
@@ -413,7 +413,7 @@ def follow_mark_patterns(view):
             keep.append(pattern)
             continue
         if pattern["tags"]:
-            drawing._erase(view, pattern["tags"])
+            drawing_added.erase(view, pattern["tags"])
             changed = True
         tags, shape = _draw_pattern(view, now) if len(now) >= 2 else (None, None)
         if tags:

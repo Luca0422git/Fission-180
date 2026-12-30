@@ -323,13 +323,19 @@ def decode_text_string(value):
 class Op:
     """One operation of a content stream: its operator, operands and exact bytes."""
 
-    __slots__ = ("op", "args", "start", "stop")
+    __slots__ = ("op", "_args", "start", "stop")
 
     def __init__(self, op, args, start, stop):
         self.op = op
-        self.args = args
+        self._args = args  # (or their bytes, plain numbers: few operations are asked for them)
         self.start = start
         self.stop = stop
+
+    @property
+    def args(self):
+        if isinstance(self._args, bytes):
+            self._args = [float(n) if b"." in n else int(n) for n in self._args.split()]
+        return self._args
 
     def __repr__(self):
         return "Op(%r, %r)" % (self.op, self.args)
@@ -338,16 +344,42 @@ class Op:
 _INLINE_END = re.compile(rb"[\x00\t\n\x0c\r ]EI(?=[\x00\t\n\x0c\r ]|\Z)")
 
 
+# An operation with plain numbers only, as nearly all of a drawing are ("12.5 40 l"), read at once.
+_PLAIN = re.compile(
+    rb"[\x00\t\n\x0c\r ]*((?:[+-]?(?:\d+\.?\d*|\.\d+)[\x00\t\n\x0c\r ]+)*)([A-Za-z*]+)(?=[\x00\t\n\x0c\r ]|\Z)"
+)
+_NOT_PLAIN = (b"true", b"false", b"null", b"R", b"BI")
+
+
 def operations(content):
     """Every operation of a content stream, in order (inline images included whole)."""
-    reader = _Reader(content)
     ops = []
+    pos = 0
+    while True:
+        found = _PLAIN.match(content, pos)
+        while found is not None:
+            numbers, op = found.groups()
+            if op in _NOT_PLAIN:
+                break
+            pos = found.end()
+            ops.append(Op(op, numbers or [], found.start(1), pos))  # (without numbers group 1 is where the word begins)
+            found = _PLAIN.match(content, pos)
+        op = _operation(content, pos)
+        if op is None:
+            return ops
+        ops.append(op)
+        pos = op.stop
+
+
+def _operation(content, pos):
+    """The operation that begins at `pos`, whatever it holds; None at the end."""
+    reader = _Reader(content, pos)
     args = []
     start = None
     while True:
         tok = reader.next()
         if tok is None:
-            break
+            return None
         if start is None:
             start = tok[2]
         if tok[0] == "word" and tok[1] not in (b"true", b"false", b"null"):
@@ -364,16 +396,9 @@ def operations(content):
                 found = _INLINE_END.search(content, t[3] + 1)
                 if found is None:
                     raise PdfError("An inline image in this PDF has no end.")
-                stop = found.end()
-                reader = _Reader(content, stop)
-                ops.append(Op(b"BI", [], start, stop))
-            else:
-                ops.append(Op(op, args, start, stop))
-            args = []
-            start = None
-        else:
-            args.append(reader.value(tok))
-    return ops
+                return Op(b"BI", [], start, found.end())
+            return Op(op, args, start, stop)
+        args.append(reader.value(tok))
 
 
 # ------------------------------------------------------------------ files

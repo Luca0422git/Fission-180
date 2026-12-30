@@ -137,13 +137,15 @@ class Step:
         why = "it could not be told"
         try:
             why, moved, fresh, linked = self._look()
+            # (FreeCAD leaves its mark on what is computed by itself, also when it had none)
+            unmarked = [joint for joint in linked if "Touched" not in joint.State]
             for joint in linked if not why else ():
                 joint.recompute()  # (this object only)
                 if "Invalid" in joint.State:
                     why = "%s could not be worked out" % joint.Name
             if not why:
                 ledger = undo_fast.ledger(self.name)
-                for obj in fresh:
+                for obj in fresh + unmarked:
                     obj.purgeTouched()
                     ledger.component_computed(obj.Name)
                 stats["settled"] += 1
@@ -293,6 +295,35 @@ def _ties(obj):
             or getattr(obj, joints.TYPE_PROP, "") in ONLY_TIES
         )
     )
+
+
+def ties_alone(doc):
+    """What waits to be computed among the joints and what goes with them is worked out by itself, a few
+    thousandths of a second: an Undo or Redo of a joint left it marked until the next compute, and the
+    history marker then took the long way, for something no shape is built from (2026-12-29). What waits
+    for something else as well (a part, a parameter), is in error, or is read by a formula, goes on waiting."""
+    waits = {name: broken for name, _shape, broken in undo_fast.touched(doc)}
+    waits = {n: broken for n, broken in waits.items() if not undo_fast._only_shown(doc.getObject(n))}
+    mine = [obj for obj in map(doc.getObject, waits) if not waits[obj.Name] and _ties(obj)]
+    if not mine:
+        return
+    from . import joints
+
+    ledger = undo_fast.ledger(doc.Name)
+    # (a helper asks its joint; the assembly holds them all)
+    mine.sort(key=lambda obj: (obj.TypeId in HOLD_JOINTS, joints.is_helper(obj), obj.ID))
+    for obj in mine:
+        if any(used.Name in waits for used in obj.OutList):
+            continue
+        if any(user.ExpressionEngine and not undo_fast.derived(user) for user in obj.InList):
+            continue
+        if obj.TypeId not in HOLD_JOINTS:
+            obj.recompute()  # (this object only)
+            if "Invalid" in obj.State:
+                continue
+        obj.purgeTouched()
+        ledger.component_computed(obj.Name)
+        del waits[obj.Name]
 
 
 def _computes_nothing(obj):

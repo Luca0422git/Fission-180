@@ -7,6 +7,8 @@ the dimensions of a drawing.
     freecadcmd -c "from Fission180Tests.headless import hanging_check as h; h.main()"
     FISSION180_HANGING=pipe_flange        only these parts
     FISSION180_HANGING_EDITS=drag,arc     only these edits
+    FISSION180_HANGING_OLD=1              the contours as a design made before 0.1.0-beta.7.0.6 has them: nobody
+                                          noted where their edges are
 
 Each thing is put on a face or an edge picked by where it is (a selector). After the edit the same selector
 picks it on the same part built from the start: that is where the thing has to be, and what the dimension
@@ -121,7 +123,7 @@ class Hung:
     """The things hung on a built part."""
 
     def __init__(self, b, name):
-        from fission180 import appearance, decal, manufacture, section, selection_sets, simulation
+        from fission180 import appearance, decal, manufacture, picks, section, selection_sets, simulation
 
         self.b, self.doc, self.name = b, b.doc, name
         self.body = b.objects["s1"].getParentGeoFeatureGroup()
@@ -156,9 +158,17 @@ class Hung:
                 self.things["contour", k] = manufacture.add_operation(setup, "contour2d", [(body, sub)])
             except manufacture.CamError:
                 pass
+            else:
+                if picks.PICKS not in self.things["contour", k].PropertiesList:
+                    raise ValueError("where the edge of a new contour is was not noted")
         self._draw()
         self._pins()
         doc.recompute()
+        if os.environ.get("FISSION180_HANGING_OLD"):
+            for (what, _k), thing in self.things.items():
+                if what == "contour" and picks.PICKS in thing.PropertiesList:
+                    thing.removeProperty(picks.PICKS)
+                    thing.purgeTouched()
         self.names = {key: getattr(o, "Name", None) for key, o in self.things.items()}
 
     def _pins(self):
@@ -428,9 +438,10 @@ def _moved_to(part, p, spec):
 
 
 def main():
-    from fission180 import picks, undo_fast
+    from fission180 import doc_epoch, picks, undo_fast
 
     picks.install()
+    doc_epoch.install()  # (as in the program: it tells what a change reached)
     undo_fast.install()
     judge, since = Judge(), time.time()
     names, edits = hard._list("FISSION180_HANGING"), hard._list("FISSION180_HANGING_EDITS")

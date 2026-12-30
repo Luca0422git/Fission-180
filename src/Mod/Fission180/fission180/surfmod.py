@@ -20,7 +20,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import kernel_offset
+from . import kernel_blend, kernel_offset
 from . import bodies, warn
 from . import surfmod_core as core
 from .surfmod_core import NeedsPick, SurfaceModifyError  # noqa: F401 (re-exported)
@@ -186,6 +186,23 @@ def blend_edges(shape, names, tangent=True):
     return edges
 
 
+def _blended(shape, edges, kind, options):
+    if kind == "surface_fillet" and options.get("radius_type") == "variable":
+        # Fusion's Variable radius: Radius at each edge's start, End Radius at its end
+        return shape.makeFillet(float(options["radius"]), float(options["radius2"]), edges)
+    if kind == "surface_fillet" and options.get("radius_type") == "chord":
+        r1, r2 = chord_radii(shape, edges, float(options["radius"]))
+        if abs(r1 - r2) <= 1e-9 * max(1.0, r1):
+            return shape.makeFillet(r1, edges)
+        return shape.makeFillet(r1, r2, edges)
+    if kind == "surface_fillet":
+        return shape.makeFillet(float(options["radius"]), edges)
+    d1, d2 = core.chamfer_distances(options)
+    if abs(d1 - d2) < 1e-9:
+        return shape.makeChamfer(d1, edges)
+    return shape.makeChamfer(d1, d2, edges)
+
+
 def blend_shape(shape, names, kind, options):
     """The surface `shape` with its edges `names` rounded (kind "surface_fillet") or
     bevelled ("surface_chamfer")."""
@@ -193,23 +210,8 @@ def blend_shape(shape, names, kind, options):
     core.check_values(kind, options)
     edges = blend_edges(shape, names, bool(options.get("tangent_chain", True)))
     try:
-        if kind == "surface_fillet" and options.get("radius_type") == "variable":
-            # Fusion's Variable radius: Radius at each edge's start, End Radius at its end
-            made = shape.makeFillet(float(options["radius"]), float(options["radius2"]), edges)
-        elif kind == "surface_fillet" and options.get("radius_type") == "chord":
-            r1, r2 = chord_radii(shape, edges, float(options["radius"]))
-            if abs(r1 - r2) <= 1e-9 * max(1.0, r1):
-                made = shape.makeFillet(r1, edges)
-            else:
-                made = shape.makeFillet(r1, r2, edges)
-        elif kind == "surface_fillet":
-            made = shape.makeFillet(float(options["radius"]), edges)
-        else:
-            d1, d2 = core.chamfer_distances(options)
-            if abs(d1 - d2) < 1e-9:
-                made = shape.makeChamfer(d1, edges)
-            else:
-                made = shape.makeChamfer(d1, d2, edges)
+        with kernel_blend.whole(shape):
+            made = _blended(shape, edges, kind, options)
     except Exception as exc:
         size = "radius" if kind == "surface_fillet" else "distance"
         warn("%s: the kernel refused it: %s" % (kind, _text(exc)))

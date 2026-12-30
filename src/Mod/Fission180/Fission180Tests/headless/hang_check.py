@@ -90,6 +90,15 @@ class App:
         began = time.monotonic()
         return self.text(self.begin(tool, args)), time.monotonic() - began
 
+    def design(self, tries=10):
+        """What get_design says. Called again while it is "Not finished yet", as that answer asks for: on a
+        busy machine bringing the designs back into a new worker took longer than FISSION180_AI_EARLY."""
+        for _ in range(tries):
+            text = self.call("get_design")[0]
+            if "{" in text or "Not finished yet" not in text:
+                break
+        return told(text)
+
     def pretend(self, what, token=None):
         return self.begin("rename", {"target": "Plate", "name": what}, token)
 
@@ -255,8 +264,7 @@ def headless(check, program=None):
     app = App(command, env)
 
     def bodies():
-        text = app.call("get_design")[0]
-        return told(text)["bodies"]
+        return app.design()["bodies"]
 
     def volume():
         return round(bodies()[0]["volume_mm3"], 2)
@@ -422,8 +430,7 @@ def _window_calls(check, app, sessions, flag):
         return programs(sessions, is_window)
 
     def volume():
-        found = app.call("get_design")[0]
-        return round(told(found)["bodies"][0]["volume_mm3"], 2)
+        return round(app.design()["bodies"][0]["volume_mm3"], 2)
 
     def gone():
         were = set(windows())

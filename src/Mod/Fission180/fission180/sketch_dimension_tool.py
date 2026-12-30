@@ -105,6 +105,23 @@ class Spec:
         return "%s%s%s" % (prefix, _fmt(abs(self.value)), self.what)
 
 
+def add_driven(sketch, constraint):
+    """The dimension `constraint` comes in as a driven one and moves nothing. Its index. (In a
+    list, so that FreeCAD does not solve the whole sketch twice while it still drives; it does
+    once when it stops driving.)"""
+    from . import preview
+
+    geometry = sketch_geometry.snapshot(sketch)
+    with preview.quiet():
+        index = sketch_solved.add(sketch, constraint)
+        sketch.setDriving(index, False)
+        if sketch_geometry.moved(sketch, geometry):
+            sketch_geometry.restore(sketch, geometry)
+        if sketch_solved.solve(sketch) != 0:
+            raise ValueError("the sketch does not solve with it")
+    return index
+
+
 class Dimension(draw.DrawTool):
     title = TITLE
     command = "Fission180_SketchDimension"
@@ -654,24 +671,14 @@ class Dimension(draw.DrawTool):
         driven = None
         doc.openTransaction(self.title)
         try:
-            from . import preview
-
             if spec.prepare is not None:
                 spec.prepare()
-            outcome = ctools.add_forms(sketch, self.title, [[spec.build()]])
+            outcome = ctools.add_forms(sketch, self.title, [[spec.build()]], solve=False)
             index = len(sketch.Constraints) - 1
             if not outcome.ok:
                 # Fusion: "adding this dimension will over-constrain the sketch": a driven
                 # dimension (it shows the size, in brackets), in the same undo step
-                geometry = sketch_geometry.snapshot(sketch)
-                with preview.quiet():
-                    index = sketch.addConstraint(spec.build())
-                    sketch.setDriving(index, False)
-                    if sketch_geometry.moved(sketch, geometry):
-                        # (the moment it was driving moved a very tight sketch)
-                        sketch_geometry.restore(sketch, geometry)
-                    if sketch_solved.solve(sketch) != 0:
-                        raise ValueError("the sketch does not solve with it")
+                index = add_driven(sketch, spec.build())
                 driven = outcome.culprits
             if spec.label is not None:
                 try:

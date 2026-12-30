@@ -1515,3 +1515,5 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   third of our files (and about half of the standard library) counted as changed once installed, and were compiled at every start all the same
   (0.1.0-beta.7.0.5's trial run, 2026-12-29). `compile_bundle.py` gives every source an even second before it compiles it. Whatever compares times
   across a packer: try it with an odd second, and check the result where it ends up (`test_installer.ps1`), not where it was made.
+- **`dumpPropertyContent` gives a zip file with the time in it** (in steps of two seconds): two dumps of the same property are not the same bytes.
+  Compare what is inside (`sketch_solved._content`, 2026-12-29: a check that should spare solves of a big sketch spared none on a slow computer).

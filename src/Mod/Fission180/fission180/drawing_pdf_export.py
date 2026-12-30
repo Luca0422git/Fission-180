@@ -557,6 +557,8 @@ def _remove(path):
 def improve(path, pages, infos):
     """Rewrite the printed PDF with layers, searchable text, links and metadata; keep
     it as printed when that fails."""
+    from . import electronics_files  # (its wait window with a thread beside it)
+
     try:
         with open(path, "rb") as handle:
             data = handle.read()
@@ -567,7 +569,9 @@ def improve(path, pages, infos):
         if why:
             log("PDF text font: %s (Helvetica is used instead)" % why)
         meta = metadata(pages[0])
-        out, report = core.enhance(data, infos, meta, font)
+        out, report = electronics_files.beside(
+            "Writing the PDF...", lambda _tell: core.enhance(data, infos, meta, font)
+        )
         with open(path + ".part", "wb") as handle:
             handle.write(out)
         os_files.replace_file(path + ".part", path)
@@ -583,6 +587,8 @@ def improve(path, pages, infos):
                     " (%s)" % entry["note"] if entry["note"] else "",
                 )
             )
+    except electronics_files.Stopped as exc:
+        raise drawing.DrawingError("Stopped: no PDF was written.") from exc
     except Exception as exc:
         try:
             os.remove(path + ".part")
