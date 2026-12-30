@@ -19,6 +19,7 @@ releases published under the old name (their tags are `sciforge-v...`).
   that change a jointed body also compute its joints fewer times.
 - **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
 - **Changing a value of a Code part through the AI** takes half as long.
+- **When an AI app looks at a big design for the first time**, the window keeps responding and Stop works.
 
 ### Fixed
 
