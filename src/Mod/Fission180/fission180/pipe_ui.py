@@ -212,6 +212,8 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
+        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
+        self._to_propose = False  # the operation, for the change that waits
         self.handles = {}
         self.observer = None
         self.look = None
@@ -746,7 +748,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         if self.editing or not self.path:
             return
         try:
-            tool = pipe.tool_shape(self.path, self.options)
+            tool = self._tool()
         except Exception:
             return
         wanted, into, joinable = extrude_bodies.auto_into(self.doc, tool, self.target)
@@ -764,8 +766,9 @@ class PipePanel(Panel, value_limits.LimitedValues):
 
     def _changed(self, new_geometry=False):
         self._collect()
-        self._auto_operation()
-        self.dirty = True
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
+        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
+        self._to_propose = self.dirty = True
         if new_geometry:
             self._geometry_changed = True
         self.schedule()
@@ -791,6 +794,15 @@ class PipePanel(Panel, value_limits.LimitedValues):
             self.message.setText("⚠ %s" % exc)
 
     def _apply(self):
+        """The change worked in: the operation proposed for it (once: a value held at the largest that works
+        keeps it), then the step."""
+        with self._solid:
+            if self._to_propose:
+                self._to_propose = False
+                self._auto_operation()
+            self._apply_now()
+
+    def _apply_now(self):
         """Build the pipe; a value just typed or dragged past what fits is held at the one
         that still works and built again (value_limits). One value is held per refusal;
         while the build of it is refused too, the next value edited is held."""
@@ -850,7 +862,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         operation = self.options["operation"]
         work = primitives.work_body(self._source_body(), self.options, self.doc)
         built, refusal, self.hidden_note = bodies_row_ui.hidden_work_body(
-            self, work, operation, lambda: pipe.tool_shape(self.path, self.options)
+            self, work, operation, self._tool
         )
         if refusal:
             raise PrimitiveError(refusal)
@@ -859,10 +871,15 @@ class PipePanel(Panel, value_limits.LimitedValues):
             options = dict(options, **{primitive_bodies.KEY: found})
         return pipe.build(self.path, options, feature=self.target, body=self.body)
 
+    def _tool(self):
+        return self._solid.of(
+            list(self.path), self.options, lambda: pipe.tool_shape(self.path, self.options)
+        )
+
     def _test_bodies(self):
         """Which bodies the pipe's solid is in, as it is now (the row follows every change)."""
         if self.path and self.options.get("operation") in primitive_bodies.OPERATIONS:
-            self.bodies_row.update(lambda: pipe.tool_shape(self.path, self.options), self.target)
+            self.bodies_row.update(self._tool, self.target)
 
     def _start_bodies_row(self):
         """Editing: the row starts from the bodies the pipe was saved with (without a test

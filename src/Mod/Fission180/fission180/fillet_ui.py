@@ -2880,6 +2880,12 @@ class BlendPanel(Panel):
                 # checked first (blend.check_build): FreeCAD's Distance and Angle builder
                 # crashed (OpenCASCADE segfault) on some sizes that do not fit
                 return False
+        if self.kind == "fillet" and not self._uses_step():
+            row = self._native_row()
+            names = blend.blended_edges(self.info, self.groups[row])
+            items = blend.plain_items(self.kind, self.info, names, self.spec["sets"][row])
+            if fillet_sets.dead(self.info.shape, items):
+                return False  # (never given to FreeCAD's own step)
         return (
             bool(getattr(self, "_good_last", False))
             and good is not None

@@ -15,12 +15,11 @@ steps(doc) is the work (no window needed); the rest is when to do it: not while 
 a dialog or a sketch is open, components or the view move, the headset shows the design or anything else is at work.
 """
 
-import sys
 import time
 
 import FreeCAD as App
 
-from . import change_log, contact, doc_epoch, joints, warn
+from . import ahead, change_log, contact, joints, warn
 
 SLICE_S = 0.03  # so long at a time ...
 PAUSE_MS = 20  # ... and so long the window has for itself in between ...
@@ -110,23 +109,8 @@ def _on():
 
 
 def _in_the_way(doc):
-    import FreeCADGui as Gui
-
-    from . import busy, pointer
-    from .compat import QtCore
-
-    headset = sys.modules.get("%s.vr_view" % __package__)  # (loaded with the first look through one)
-
-    shown = Gui.getDocument(doc.Name)
-    return (
-        pointer.buttons() != QtCore.Qt.NoButton
-        or doc_epoch.moving()
-        or (headset is not None and headset.running())  # (a picture of 13 ms has no moment to spare)
-        or bool(Gui.Control.activeDialog())
-        or doc.Recomputing
-        or (shown is not None and shown.getInEdit() is not None)
-        or bool(busy.jobs())
-    )
+    # (a picture of 13 ms in the headset has no moment to spare for this)
+    return ahead.headset() is not None or ahead.in_the_way(doc)
 
 
 def _tick():

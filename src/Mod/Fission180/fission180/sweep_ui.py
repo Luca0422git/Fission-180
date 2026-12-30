@@ -139,6 +139,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
+        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
         self._geometry_changed = False
         self.active = "profiles"
         self.handles = {}
@@ -433,13 +434,17 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self._show_active()
         self._show_bodies_row()
 
+    def _tool(self):
+        guide = self._guide()
+        picks = list(self.profiles), list(self.path), guide
+        return self._solid.of(
+            picks, self.options, lambda: sweep.tool_shape(self.profiles, self.path, guide, self.options)
+        )
+
     def _test_bodies(self):
         """The Objects To Cut row: which bodies the sweep's solid is in."""
         if self.options.get("operation") in ("join", "cut", "intersect"):
-            self.bodies_row.update(
-                lambda: sweep.tool_shape(self.profiles, self.path, self._guide(), self.options),
-                self.target,
-            )
+            self.bodies_row.update(self._tool, self.target)
 
     def _show_bodies_row(self):
         if getattr(self, "bodies_row", None) is None:
@@ -497,7 +502,8 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self._refresh_picks()
         self._next_field()
         self._collect()
-        self._auto_operation()
+        if not self.profiles or not self.path:
+            self._auto_operation()  # (else the preview asks, right below)
         if self.profiles and self.path:
             self._picks_changed()
             self._timer.stop()
@@ -836,7 +842,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             return
         else:
             try:
-                tool = sweep.tool_shape(self.profiles, self.path, self._guide(), self.options)
+                tool = self._tool()
             except Exception:
                 return
             wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
@@ -850,7 +856,8 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self._update_visibility()
         self.show_formulas()  # a field hidden now (Distance Two) lists no formula
         self._collect()
-        self._auto_operation()
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
+        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
         self.dirty = True
         if new_geometry:
             self._geometry_changed = True
@@ -872,6 +879,12 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             self.message.setText("⚠ %s" % exc)
 
     def _apply(self):
+        """The change worked in: the operation proposed for it, then the step."""
+        with self._solid:
+            self._auto_operation()
+            self._apply_now()
+
+    def _apply_now(self):
         if self._waiting_for():
             return
         try:
@@ -927,7 +940,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             return "There is no part to %s yet." % operation
         try:
-            tool = sweep.tool_shape(self.profiles, self.path, self._guide(), self.options)
+            tool = self._tool()
             inside = curves.to_global(base.Shape, base).common(tool).Volume
         except Exception:
             return ""

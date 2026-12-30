@@ -258,13 +258,18 @@ class Pool:
     def _faces_of_edges(self):
         """{hash of an edge: the indices of its faces}"""
         if self._edge_faces is None:
-            faces = {}
-            edges, code = shape_read.of("Edges"), shape_read.of("hashCode")
-            for f, face in enumerate(self.items("Face"), start=1):
-                for edge in edges(face):
-                    faces.setdefault(code(edge), []).append(f)
-            self._edge_faces = faces
+            for _one in self._reading_faces_of_edges():
+                pass
         return self._edge_faces
+
+    def _reading_faces_of_edges(self):
+        faces = {}
+        edges, code = shape_read.of("Edges"), shape_read.of("hashCode")
+        for f, face in enumerate(self.items("Face"), start=1):
+            for edge in edges(face):
+                faces.setdefault(code(edge), []).append(f)
+            yield
+        self._edge_faces = faces
 
     def around(self, index):
         """The indices of the faces that meet in corner `index`."""
@@ -291,6 +296,27 @@ class Pool:
         found = sorted(self.origin(f) for f in faces)
         return found if any(found) else []
 
+    def reading(self, kind, rec):
+        """What made_by looks through for `rec`, found out one element at a time (a generator): the elements of its
+        kind and type by their origins."""
+        from . import lineage
+
+        if self.owner is None or not origins_of(rec) or (kind, rec.get("t")) in self._by_origins:
+            return
+        if kind == "Edge" and self._edge_faces is None:
+            yield from self._reading_faces_of_edges()
+        index = {}
+        for i in range(1, self.count(kind) + 1):
+            yield
+            if self.shape_rec(kind, i).get("t") != rec.get("t"):
+                continue
+            made = self.origins(kind, i)
+            for way in lineage.ways(made) if made else ():
+                index.setdefault(way, []).append(i)
+                bare = lineage.without_side(way)
+                index.setdefault(("either side",) + bare, []).append(i)
+        self._by_origins[(kind, rec.get("t"))] = index  # (once for the shape: a hundred rims each looked through all)
+
     def made_by(self, kind, rec):
         """The indices of the elements with `rec`'s origins (of its kind of curve or surface;
         beside a face without an origin: with the same kind of face there)."""
@@ -299,17 +325,9 @@ class Pool:
         wanted = origins_of(rec)
         if not wanted or self.owner is None:
             return []
-        index = self._by_origins.get((kind, rec.get("t")))
-        if index is None:  # (once for the shape: a hundred rims each looked through them all)
-            index = self._by_origins[(kind, rec.get("t"))] = {}
-            for i in range(1, self.count(kind) + 1):
-                if self.shape_rec(kind, i).get("t") != rec.get("t"):
-                    continue
-                made = self.origins(kind, i)
-                for way in lineage.ways(made) if made else ():
-                    index.setdefault(way, []).append(i)
-                    bare = lineage.without_side(way)
-                    index.setdefault(("either side",) + bare, []).append(i)
+        for _one in self.reading(kind, rec):
+            pass
+        index = self._by_origins[(kind, rec.get("t"))]
 
         def hits(ways):
             return [

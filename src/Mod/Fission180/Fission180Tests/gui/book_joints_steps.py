@@ -239,15 +239,10 @@ def sample(get_animator, joint_obj, parts, cycles=1.0):
     stands. Ends early when the animation stops."""
     from Fission180Tests.gui.film import Film
 
-    film = Film(cycles)
     out = []
     last = [None]
 
-    def look():
-        animator = get_animator()
-        if animator is None or not animator.running:
-            return True
-        film.follow(animator)
+    def seen():
         try:
             value = jm().value(joint_obj)
             places = [place(x) for x in parts]
@@ -257,6 +252,14 @@ def sample(get_animator, joint_obj, parts, cycles=1.0):
                 out.append({"angle": value[0], "slide": value[1], "places": places})
         except Exception:
             pass
+
+    film = Film(cycles, seen)
+
+    def look():
+        animator = get_animator()
+        if animator is None or not animator.running:
+            return True
+        film.follow(animator)
         return film.over()
 
     h.wait_for(look, "the joint animation to play %g cycle(s)" % cycles)

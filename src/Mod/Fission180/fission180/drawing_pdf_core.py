@@ -177,7 +177,7 @@ def _same_line(points, lines, tol=0.05):
     return False
 
 
-def layer_content(content, codes, hidden_widths=None, layers=True, cosmetic=None):
+def layer_content(content, codes, hidden_widths=None, layers=True, cosmetic=None, ops=None):
     """The page's content with every painted path put on its layer, the markers taken
     out (and stray closepaths Qt writes, which viewers complain about). Returns
     (content, the layer keys used, the marker codes found). `cosmetic` is {view key:
@@ -185,10 +185,10 @@ def layer_content(content, codes, hidden_widths=None, layers=True, cosmetic=None
     paths are written in: a dashed one is a centre line or mark, never a hidden edge
     (TechDraw's line group "FC 0.35mm" draws hidden edges at the same 0.18 mm and dash
     as Fission 180's centre marks). With layers=False (PDF/A, where Qt paints the markers
-    opaque) only the markers and Qt's stray operators go."""
+    opaque) only the markers and Qt's stray operators go. ops: the content's operations, read already."""
     hidden_widths = hidden_widths or {}
     cosmetic = cosmetic or {}
-    ops = po.operations(content)
+    ops = po.operations(content) if ops is None else ops
     if layers and any(op.op in (b"BMC", b"BDC", b"EMC") for op in ops):
         raise LayerError("the page already has marked content")
     n = len(ops)
@@ -439,7 +439,7 @@ class _FontInfo:
         return bytes([code]).decode("latin-1")
 
 
-def text_runs(doc, page_num, content=None):
+def text_runs(doc, page_num, content=None, ops=None):
     """The text Qt printed as text on a page: [{"text": str, "boxes": [box or None per
     character]}], one entry per line, boxes (x0, y0, x1, y1) in PDF points."""
     page = doc.objects[page_num]
@@ -491,7 +491,9 @@ def text_runs(doc, page_num, content=None):
             tx = (w0 * size + tc + (tw if (not font.two_byte and code == 32) else 0.0)) * th
             tm = _mul([1, 0, 0, 1, tx, 0], tm)
 
-    for op in po.operations(content):
+    for op in po.operations(content) if ops is None else ops:
+        if tm is None and op.op not in (b"q", b"Q", b"cm", b"BT"):
+            continue  # (nothing but these matters outside a text)
         o, a = op.op, op.args
         try:
             if o == b"q":
@@ -861,6 +863,10 @@ def enhance(data, sheets, meta, font=None):
             continue
         new = content
         used = set()
+        try:
+            ops = po.operations(content)  # (once: they are most of the work)
+        except po.PdfError:
+            ops = None  # (it is said where they are needed)
         codes = (info or {}).get("codes")
         if codes is not None:
             try:
@@ -870,6 +876,7 @@ def enhance(data, sheets, meta, font=None):
                     (info or {}).get("hidden"),
                     layers_allowed,
                     (info or {}).get("cosmetic"),
+                    ops,
                 )
                 entry["markers"] = len(found)
                 if not layers_allowed:
@@ -886,7 +893,7 @@ def enhance(data, sheets, meta, font=None):
         if pdfx:
             entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "no links (PDF/X)"
         try:
-            runs = text_runs(doc, num, content)
+            runs = text_runs(doc, num, content, ops)
         except (po.PdfError, LayerError, KeyError, TypeError, ValueError) as exc:
             entry["note"] = (entry["note"] + "; " if entry["note"] else "") + "text: %s" % exc
         printed = [(_norm(r["text"]), _union(r["boxes"])) for r in runs]

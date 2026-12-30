@@ -307,6 +307,23 @@ g_sketch.done = lambda: h.in_sketch() is not None
 g_sketch.done_what = "a sketch on the box's top"
 
 
+def g_help():
+    """FreeCAD builds its menus anew for the sketch's own workbench: ours was the only one with Check for Updates."""
+    found = {}
+
+    def read(menu):
+        for action in menu.actions():
+            if action.menu() is not None and h.entry_text(action) == "Help":
+                found["help"] = [h.entry_text(a) for a in action.menu().actions() if not a.isSeparator()]
+
+    button = w.quick_access("Menu")
+    h.pointer_to(button, button.rect().center())
+    h.choose_from(button.click, [], "the application menu", report=False, read=read)
+    entries = found.get("help") or []
+    h.check("G in a sketch Help has Check for Updates once", entries.count("Check for Updates...") == 1, entries)
+    h.check("G ... and Report a Problem once", entries.count("Report a Problem...") == 1, entries)
+
+
 def parameters_dialog():
     from fission180 import parameters_ui
 
@@ -621,6 +638,7 @@ h.run(
         e_app_menu,
         f_recovery,
         g_sketch,
+        g_help,
         g_menu,
         g_close,
         g_finish,

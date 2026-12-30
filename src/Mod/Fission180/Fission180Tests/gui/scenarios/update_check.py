@@ -173,18 +173,28 @@ def auto_check():
     return wait_for(checking_done)
 
 
-def manual_check():
-    """Help > Check for Updates: the menu entry itself, then the answer."""
-    bar = Gui.getMainWindow().menuBar()
-    for top in bar.actions():
+def help_entry():
+    """Help > Check for Updates: FreeCAD builds its menus anew at every change of the workbench."""
+    for top in Gui.getMainWindow().menuBar().actions():
         if top.text().replace("&", "") == "Help" and top.menu() is not None:
             for entry in top.menu().actions():
                 if entry.text() == "Check for Updates...":
-                    entry.trigger()
-                    wait_for(checking_done)
-                    wait_for(lambda: answer() is not None, 5)
-                    return True
-    return False
+                    return entry
+    return None
+
+
+def manual_check():
+    """Help > Check for Updates: the menu entry itself, then the answer."""
+    if help_entry() is None:  # (once in hundreds of runs, 2026-12-29: which workbench was it?)
+        print("[Fission 180] no Check for Updates in Help: the workbench is %s" % Gui.activeWorkbench().name())
+        wait_for(lambda: help_entry() is not None, what="Help > Check for Updates")
+    entry = help_entry()
+    if entry is None:
+        return False
+    entry.trigger()
+    wait_for(checking_done)
+    wait_for(lambda: answer() is not None, 5)
+    return True
 
 
 def updates_folder(version):
