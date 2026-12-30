@@ -1570,3 +1570,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
   `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
   scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
+- **`isValid()` says yes to a solid with a hole, when a tolerance is as large as the hole.** OpenCASCADE's draft gave such solids (edges with a
+  tolerance of 30 mm, or of 1e154): valid, a volume that looks likely, and every boolean with them wrong. Look at `shape.getTolerance(1)` beside
+  `isValid()` (`drafting.blown`, `fillet_robust.blown`); it takes no time. Two ways that agree are no proof either when they share the step that
+  goes wrong: judge by a part put together from cones and blocks (`draft_cells_check.py`, 2026-12-30).
+- **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
+  "different", compare again with `other.copy()`.

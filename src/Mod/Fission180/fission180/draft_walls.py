@@ -1108,26 +1108,86 @@ def misplaced(shape, out, walls):
     where it belongs: each of its faces lies on a drafted wall or on a face of the part that is not
     drafted (then 0.0). OpenCASCADE's split of a slab can do nothing without a word: the wall then
     stood upright as before and the draft was reported as done; or a slab's own end stays in the
-    part. (Not judged by the volume: GProp reads some of these sound shapes 1 % off.)"""
+    part. (Not judged by the volume: GProp reads some of these sound shapes 1 % off.) And a face that is
+    not drafted, in line with a drafted one across a groove, is still there: a wall carried on past the
+    groove took it along.
+    A face is looked at in several points: the slab's end at a round boss that a lying cylinder runs
+    into touches that cylinder all along one line, and its middle was on it."""
     from .drafting import _inner_point
 
     names = {wall.name for wall in walls}
-    others = []
+    drafted = {_which(wall.face.Surface) for wall in walls} - {None}
+    others, known, in_line = [], set(), []
     for i, face in enumerate(shape.Faces, start=1):
         if "Face%d" % i not in names:
-            others.append((face.Surface, face.Tolerance))
+            surface = face.Surface
+            others.append((surface, 1e-5 + face.Tolerance))
+            known.add(_which(surface))
+            if _which(surface) in drafted:
+                in_line.append(face)
+    known.discard(None)
     wrong = 0.0
-    for face in out.Faces:
+    for face in in_line:
         point = _inner_point(face)
-        if any(_on_surface(surface, point, 1e-5 + slack) for surface, slack in others):
+        same = [f for f in out.Faces if _which(f.Surface) == _which(face.Surface)]
+        if not any(f.isInside(point, 1e-5, True) for f in same):
+            wrong += face.Area
+    for face in out.Faces:
+        if _which(face.Surface) in known:
+            continue  # (most faces of a big part: not looked for among all the others)
+        points = _points(face)
+        at_first = [(s, reach) for s, reach in others if _on_surface(s, points[0], reach)]
+        if any(all(_on_surface(s, p, reach) for p in points) for s, reach in at_first):
             continue
-        off = float("inf")
-        for wall in walls:
-            t, h = wall.side_of(point)
-            off = min(off, abs(t - wall.shift(h)))
+        off = _off_walls(walls, points[0])
+        if at_first or off <= NEAR:  # (its middle looks right: then the worst of its points counts)
+            off = max(_off_walls(walls, point) for point in points)
         if off > NEAR:
             wrong += off * face.Area
     return wrong
+
+
+def _off_walls(walls, point):
+    """How far `point` lies from the nearest of the drafted `walls`."""
+    off = float("inf")
+    for wall in walls:
+        t, h = wall.side_of(point)
+        off = min(off, abs(t - wall.shift(h)))
+    return off
+
+
+def _points(face):
+    """A few points of `face`, spread over it, the first one well inside."""
+    from .drafting import _inner_point
+
+    points = [_inner_point(face)]
+    u0, u1, v0, v1 = face.ParameterRange
+    for fu in (0.1, 0.35, 0.65, 0.9):
+        for fv in (0.1, 0.5, 0.9):
+            u, v = u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv
+            try:
+                if face.isPartOfDomain(u, v):
+                    points.append(face.valueAt(u, v))
+            except Exception:
+                continue
+    return points
+
+
+def _which(surface):
+    """What tells a plane or a cylinder from every other one (None: another surface). Two that are
+    the same can differ in the last digit: then they are compared by points."""
+    kind = surface.TypeId
+    if kind not in ("Part::GeomPlane", "Part::GeomCylinder"):
+        return None
+    axis = _unit(surface.Axis)
+    first = next((c for c in (axis.x, axis.y, axis.z) if abs(c) > 1e-6), 1.0)
+    axis = axis if first > 0 else axis * -1.0
+    if kind == "Part::GeomPlane":
+        place = (surface.Position.dot(axis),)
+    else:
+        middle = surface.Center - axis * surface.Center.dot(axis)
+        place = (middle.x, middle.y, middle.z, surface.Radius)
+    return (kind,) + tuple(round(c, 6) + 0.0 for c in (axis.x, axis.y, axis.z) + place)
 
 
 def _measure(wall, go_in, go_out):
