@@ -2164,6 +2164,18 @@ class _only_active:
 
 
 _RENAMED = []  # (references_wait)
+_IN_TURN = {}  # {design's name: the joints whose references got other names while FreeCAD computes it (computed_late)}
+
+
+def computed_late(doc):
+    """A design was computed. When a body gets another shape, FreeCAD gives the faces picked on it their new names, in the
+    joints too: each joint was computed at that moment, and again in its turn (every joint of the body twice, in each
+    preview). Now it waits for its turn, and what had none (only a part of the design was computed, or something the
+    joint stands on failed) is computed here."""
+    for name in sorted(_IN_TURN.pop(doc.Name, ())):
+        joint = doc.getObject(name)
+        if joint is not None and "Touched" in joint.State:
+            joint.recompute()
 
 
 @contextlib.contextmanager
@@ -2216,6 +2228,9 @@ class JointProxy(_JointBase):
                 return
             if _RENAMED:
                 _RENAMED[-1].add(joint.Name)
+                return
+            if joint.Document.Recomputing and _DELETE_WATCH["observer"] is not None:
+                _IN_TURN.setdefault(joint.Document.Name, set()).add(joint.Name)
                 return
             try:
                 joint.recompute()
@@ -6246,8 +6261,15 @@ class _DeleteWatch:
         self.closing.discard(doc.Name)
         forget_marker(doc)
 
+    def slotRecomputedDocument(self, doc):
+        try:
+            computed_late(doc)
+        except Exception as exc:
+            warn("joints: %s" % exc)
+
     def slotDeletedDocument(self, doc):
         self.closing.add(doc.Name)
+        _IN_TURN.pop(doc.Name, None)
         forget_marker(doc)
         _GOING.difference_update([going for going in _GOING if going[0] == doc.Name])
 
