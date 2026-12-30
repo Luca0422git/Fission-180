@@ -125,7 +125,7 @@ def recompute(doc):
             settle(doc)
             from . import mesh_copies
 
-            if mesh_copies.sync(doc):
+            if mesh_copies.sync(doc) and not in_pieces.stopped(doc):
                 doc.recompute()
     finally:
         _settling.discard(doc.Name)
@@ -944,6 +944,8 @@ class RecomputeGuard:
     its own in a design with a red step still prints that step's reason to the Report
     view, as it always did.)"""
 
+    quietWhileRestoring = True  # (core patch 88: no value read from a file is a change; nothing of it failed here yet)
+
     def __init__(self, defer=None):
         self.defer = defer
         self._pending = set()
@@ -992,8 +994,8 @@ class RecomputeGuard:
             pass
         try:
             name = doc.Name
-            if self.defer is None or name in _settling or name in self._pending:
-                return
+            if self.defer is None or name in _settling or name in self._pending or in_pieces.unfinished(doc):
+                return  # (after a piece of a recompute: the last one asks for it)
             self._pending.add(name)
             self.defer(lambda: self._settle(name))
         except Exception:
@@ -1014,8 +1016,9 @@ class RecomputeGuard:
             return  # closed meanwhile
         try:
             # (a long recompute runs Qt timers (MEMORY), and so does the window of a long job, which may be
-            # computing the steps one by one: later)
-            if _recomputing(doc) or _long_job():
+            # computing the steps one by one; or a dialog computes its preview in pieces (rest_in_turns.py), and the
+            # design is half old between two of them: later)
+            if _recomputing(doc) or _long_job() or in_pieces.going():
                 self._pending.add(name)
                 self.defer(lambda: self._settle(name), 100)
                 return

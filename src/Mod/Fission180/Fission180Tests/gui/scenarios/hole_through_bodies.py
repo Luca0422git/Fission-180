@@ -20,7 +20,8 @@ R  Started from a face, and the hole's place typed at the second piece: as when 
 S  The same with a value that leaves nothing of the plate.
 T  The same with the face cleared: the hole goes, the plates are whole.
 U  The face cleared after the last piece, while the mouse still moves and the preview waits for it to rest.
-L  A value typed once all is there: the hole itself first, then each other plate, then all that hangs on them.
+L  A value typed once all is there: the hole itself first, then each other plate, then all that hangs on them, a few
+   steps at a time; OK then computes nothing and asks nothing again.
 M  Typed over between two of those: it begins anew, and all three follow the last value.
 N  A value that leaves nothing of the plate says the same, and leaves the same, as where all is done at once;
    the next one is well.
@@ -189,9 +190,13 @@ class Watched:
         self.meanwhile, self.at, self.came = meanwhile, at, None
         self.pieces, self.cuts, self.whole, self.holes, self.asked = 0, 0, 0, 0, []
         self.before = []  # (holes computed, plates cut) before each piece
+        self.steps = []  # (piece, name) of every other step computed
 
     def slotRecomputedObject(self, obj):
-        self.holes += obj.TypeId == "PartDesign::Hole"
+        if obj.TypeId == "PartDesign::Hole":
+            self.holes += 1
+        else:
+            self.steps.append((self.pieces, obj.Name))
 
     def __enter__(self):
         from fission180 import extrude_bodies, hole_ui, piecewise, proposed_operation
@@ -397,7 +402,23 @@ def l_typed_later():
         h.check("L each other plate is cut once", seen.cuts == 2, seen.cuts)
         h.check("L the hole itself is computed once", seen.holes == 1, seen.holes)
         h.check("L nothing worked out is kept", not extrude_bodies._AHEAD, len(extrude_bodies._AHEAD))
+        names = [name for _piece, name in seen.steps]
+        h.check("L what hangs on them is computed, each step once", len(names) >= 5 and len(names) == len(set(names)), names)
+        h.check("L a few steps at a time", len({piece for piece, _name in seen.steps}) >= 3, seen.steps)
         cut("L all three follow the value", 1, 1, 1, wide=8.0)
+    asked, way = [], extrude_bodies.bodies_in_way
+    extrude_bodies.bodies_in_way = lambda *args: asked.append(True) or way(*args)
+    try:
+        with Watched() as seen:
+            h.check("L OK closes it", b.panel().accept() is True)
+    finally:
+        extrude_bodies.bodies_in_way = way
+    h.check("L OK computes nothing again", not seen.holes and not seen.steps and not seen.cuts, (seen.holes, seen.steps))
+    h.check("L OK does not ask again which bodies the hole meets", not asked, len(asked))
+    cut("L all three are cut to it", 1, 1, 1, wide=8.0)
+    b.undo(1)
+    cut("L undone", 0, 0, 0)
+    on_the_top()
 
 
 def m_typed_over():

@@ -34,6 +34,7 @@ import time
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MODULE = os.path.join(ROOT, "src", "Mod", "Fission180")
 UNIT = os.path.join(MODULE, "Fission180Tests", "unit")
+ONE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unit_one.py")
 LIMIT = 7200  # seconds one file may take (for one that hangs: cooling took 41 minutes on Luca's server, 2026-12-30)
 _ALONE = re.compile(r"^ALONE = True\b", re.M)
 _PYTEST = re.compile(r"^(?:import pytest|from pytest import|(?:async )?def test_)", re.M)  # (unittest passes such functions over)
@@ -173,11 +174,12 @@ class Diary:
 def run(path, env=None):
     """(file, passed, output, tests, skipped, seconds)"""
     began = time.monotonic()
-    command = [sys.executable, "-m", "unittest", "discover", "-v", "-s", "Fission180Tests/unit"]
+    one = [sys.executable, ONE]  # (-m, with longer limits for the programs a test starts)
+    command = one + ["unittest", "discover", "-v", "-s", "Fission180Tests/unit"]
     command += ["-p", os.path.basename(path)]
     pytest = with_pytest(path)
     if pytest:
-        command = [sys.executable, "-m", "pytest", "-v", "-s", "-p", "no:cacheprovider", "--color=no", path]  # (-s: a crash keeps its last words)
+        command = one + ["pytest", "-v", "-s", "-p", "no:cacheprovider", "--color=no", path]  # (-s: a crash keeps its last words)
     try:
         done = subprocess.run(
             command, cwd=MODULE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMIT,

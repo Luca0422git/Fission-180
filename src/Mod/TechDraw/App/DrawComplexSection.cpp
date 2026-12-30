@@ -153,6 +153,26 @@ DrawComplexSection::DrawComplexSection() :
 //NOLINTEND
 }
 
+// FISSION180: nobody waited for the aligned pieces (core-patches.md #85)
+DrawComplexSection::~DrawComplexSection()
+{
+    DrawComplexSection::endJobs();  // NOLINT
+}
+
+void DrawComplexSection::endReaders()
+{
+    endCut();
+    QObject::disconnect(connectAlignWatcher);
+    endJob(m_alignFuture);
+    waitingForAlign(false);
+}
+
+void DrawComplexSection::endJobs()
+{
+    DrawComplexSection::endReaders();
+    DrawViewSection::endJobs();
+}
+
 TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
 {
     TopoDS_Wire profileWire = makeProfileWire();

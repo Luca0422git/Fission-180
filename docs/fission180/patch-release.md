@@ -57,7 +57,9 @@ as the test build, and its files are what is published:
 
 1. Claude starts **Fission 180 build** on `develop`'s release commit (Linux on Luca's home server:
    `linux_runner=home-server`; Windows on GitHub's machines, reusing the compiled results the last
-   build on `develop` saved). Everything runs: both platforms, their tests, all 9 GUI scenario parts.
+   build on `develop` saved). Everything runs: both platforms, their tests, all GUI scenario parts.
+   **Fission 180 tests** has to be green on the same commit too, and runs only by itself when that commit
+   was pushed without `[skip ci]`: Claude looks that such a run exists when the build starts, not when it is over.
 2. When it is green and Luca has said to release it, Claude starts **Fission 180 patch release**
    from `develop` with `build` = that build run's number. It makes the same checks as a patch
    (version, CHANGELOG.md, tests green, `Release` can move) plus the tested build's own

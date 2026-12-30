@@ -759,6 +759,8 @@ def _dirty(doc):
 class _Watch:
     """Document observer feeding the ledgers. Never raises."""
 
+    quietWhileRestoring = True  # (core patch 88: FreeCAD does not even call it for each value read from a file)
+
     def __init__(self):
         self.set_now = set()  # (design, object, property) FreeCAD said it is about to change (TOLD)
 

@@ -77,6 +77,21 @@ ObservedPropertyNames::ObservedPropertyNames(const Py::Object& observer, const c
     }
 }
 
+namespace
+{
+
+/// FISSION180: does the observer have an attribute with this name that is true? (GIL held)
+bool saysYes(const Py::Object& observer, const char* attr)
+{
+    PyObject* given = PyObject_GetAttrString(observer.ptr(), attr);
+    const bool yes = given && PyObject_IsTrue(given) == 1;
+    Py_XDECREF(given);
+    PyErr_Clear();  // (no such attribute, or one that cannot be read: it is told of everything)
+    return yes;
+}
+
+}  // namespace
+
 std::vector<DocumentObserverPython*> DocumentObserverPython::_instances;
 
 void DocumentObserverPython::addObserver(const Py::Object& obj)
@@ -104,6 +119,7 @@ DocumentObserverPython::DocumentObserverPython(const Py::Object& obj)
     : inst(obj)
     , beforeChangeObjectNames(obj, "slotBeforeChangeObjectProperties")
     , changedObjectNames(obj, "slotChangedObjectProperties")
+    , quietWhileRestoring(saysYes(obj, "quietWhileRestoring"))
 {
 #define FC_PY_ELEMENT_ARG0(_name1, _name2)                                                         \
     do {                                                                                           \
@@ -372,9 +388,23 @@ void DocumentObserverPython::slotDeletedObject(const App::DocumentObject& Obj)
     }
 }
 
+bool DocumentObserverPython::staysQuiet(const App::DocumentObject& Obj) const
+{
+    if (!quietWhileRestoring) {
+        return false;
+    }
+    const Document* doc = Obj.getDocument();
+    return doc && doc->testStatus(Document::Restoring) && !doc->testStatus(Document::Importing);
+}
+
 void DocumentObserverPython::slotBeforeChangeObject(const App::DocumentObject& Obj,
                                                     const App::Property& Prop)
 {
+    // FISSION180: docs/fission180/core-patches.md, 88
+    if (staysQuiet(Obj)) {
+        return;
+    }
+
     // If a property is touched but not part of a document object then its name is null.
     // In this case the slot function must not be called.
     // FISSION180: asked before Python is entered, as is whether the observer wants to hear of it
@@ -400,6 +430,11 @@ void DocumentObserverPython::slotBeforeChangeObject(const App::DocumentObject& O
 void DocumentObserverPython::slotChangedObject(const App::DocumentObject& Obj,
                                                const App::Property& Prop)
 {
+    // FISSION180: docs/fission180/core-patches.md, 88
+    if (staysQuiet(Obj)) {
+        return;
+    }
+
     // If a property is touched but not part of a document object then its name is null.
     // In this case the slot function must not be called.
     // FISSION180: asked before Python is entered, as is whether the observer wants to hear of it

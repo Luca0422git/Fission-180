@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #54, #58,
-#67 to #71, #77 to #79, #81 to #84, #86, #87), in real FreeCAD without a window
+#67 to #71, #77 to #79, #81 to #90), in real FreeCAD without a window
 (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -1176,6 +1176,107 @@ def observers_name_their_properties():
 
 
 # -- 67 ------------------------------------------------------------------------------------------
+def _reading(heard, name, **said):
+    """An observer that writes down (its name, what, design, object, property, is the file being read) in `heard`."""
+
+    def note(what):
+        def slot(self, obj, prop=None):
+            doc = obj.Document
+            reading = doc.Restoring and not getattr(doc, "Importing", False)
+            heard.append((name, what, doc.Name, obj.Name, prop, bool(reading)))
+
+        return slot
+
+    slots = {"slotBeforeChangeObject": note("before"), "slotChangedObject": note("after")}
+    return type("Observer", (), {**slots, "slotCreatedObject": note("made"), **said})()
+
+
+def observers_stay_quiet_while_a_file_is_read():
+    """#88: an observer with quietWhileRestoring is not told of each value an object gets from its file.
+    It is told of the objects, of what is changed later, of copies that are read in and of an Undo; the
+    others hear of everything."""
+    heard = []
+    quiet = _reading(heard, "quiet", quietWhileRestoring=True)
+    others = [
+        _reading(heard, "default"),
+        _reading(heard, "no", quietWhileRestoring=False),
+        _reading(heard, "unreadable", quietWhileRestoring=property(lambda self: 1 / 0)),
+    ]
+    order = [quiet] + others
+    names = ["quiet", "default", "no", "unreadable"]
+    knows = built("2026/12/30 17:05")
+
+    def of(name, *whats, reading=None):
+        """What it heard, in order."""
+        return [
+            one[1:5] for one in heard if one[0] == name and one[1] in whats and reading in (None, one[5])
+        ]
+
+    def alike(what):
+        said = [of(name, "made", "before", "after") for name in names]
+        _print(said[0] and all(one == said[0] for one in said), "observers: %s, all hear the same" % what)
+
+    folder = tempfile.mkdtemp()
+    docs = []
+    for name in ("Used", "User"):  # (the second has a link to a part of the first)
+        doc = App.newDocument(name)
+        part = doc.addObject("Part::Box", name + "Box")
+        doc.saveAs(os.path.join(folder, name + ".FCStd"))  # (FreeCAD links files only)
+        if docs:
+            link = doc.addObject("App::Link", "Link")
+            link.LinkedObject = docs[0].getObject("UsedBox")
+        doc.recompute()
+        part.Label2 = "from the file"
+        doc.save()
+        docs.append(doc)
+    for doc in reversed(docs):
+        App.closeDocument(doc.Name)
+    for one in order:
+        App.addDocumentObserver(one)
+    try:
+        quiet.quietWhileRestoring = False  # (read when it was added)
+        user = App.openDocument(os.path.join(folder, "User.FCStd"))
+        used = App.getDocument("Used")
+        for name in names[1:]:
+            _print(of(name, "before", "after") == of("default", "before", "after"), "observers: %s hears all" % name)
+        while_read = {one[1] for one in of("default", "after", reading=True)}
+        _print(while_read == {"User", "Used"}, "observers: both files are read (%s)" % sorted(while_read))
+        _print(("after", "Used", "UsedBox", "Label2") in of("default", "after"), "observers: a value is read")
+        told = of("quiet", "before", "after", reading=True)
+        _print(not told or not knows, "observers: the quiet one is not told of values (%d)" % len(told))
+        _print(of("quiet", "made") == of("default", "made"), "observers: it is told of the objects")
+        rest = ("before", "after")
+        _print(
+            of("quiet", *rest, reading=False) == of("default", *rest, reading=False),
+            "observers: it is told of what is changed once the file is read",
+        )
+
+        used.UndoMode = 1
+        box = used.getObject("UsedBox")
+        heard.clear()
+        box.Length = 12
+        alike("a change")
+        heard.clear()
+        used.openTransaction("Delete")
+        used.removeObject("UsedBox")
+        used.commitTransaction()
+        used.undo()
+        alike("the Undo of a Delete")
+        heard.clear()
+        user.copyObject([user.getObject("UserBox")])
+        _print(any(one[1] == "after" and one[4] == "Label2" for one in heard), "observers: a copy is read in")
+        alike("a copy")
+        heard.clear()
+        user.restore()
+        told = of("quiet", "before", "after", reading=True)
+        _print(not told or not knows, "observers: the file is read again (%d)" % len(told))
+    finally:
+        for one in order:
+            App.removeDocumentObserver(one)
+        for name in ("User", "Used"):
+            App.closeDocument(name)
+
+
 def _half_oval():
     """An extruded ellipse with a bevel around its foot, a part of it lower: corners that need more
     than 1e-7 mm. And the name of a short upright edge, too short for a round of 2 mm."""
@@ -2192,17 +2293,8 @@ def one_part_does_not_empty_a_view():
     App.closeDocument(doc.Name)
 
 
-def views_at_the_same_time():
-    """#84: OpenCASCADE keeps the face whose outline it looks for in variables of the whole program. With several
-    views at the same time some had lines missing, without a word, and some had none at all."""
-    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
-
-    if not in_this_program():
-        for number in range(3):
-            _print(True, "views at the same time: not tried, not in this program (%d)" % number)
-        return
-    asked = getattr(Part.HLRBRep, "SideBySide", False)
-    _print(asked is True, "views at the same time: a script can ask whether they may be: %s" % asked)
+def _threads():
+    """The program's object of Qt's, the threads that views are computed on, and what keeps one of them busy."""
     import threading
 
     from PySide6 import QtCore, QtWidgets
@@ -2210,7 +2302,20 @@ def views_at_the_same_time():
     os.environ["QT_QPA_PLATFORM"] = "offscreen"  # (the AppImage's start script says xcb)
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["check"])
     _checks["app"] = app  # (with it views are computed on threads; it must live until the end)
-    doc, page = _page("CoreViews")
+
+    class Held(QtCore.QRunnable):
+        """Keeps a thread busy, so that the views wait for each other and start in the same moment."""
+
+        go = threading.Event()
+
+        def run(self):
+            self.go.wait(300)
+
+    return app, QtCore.QThreadPool.globalInstance(), Held
+
+
+def _wavy_plates(doc):
+    """Four plates in one object. Seen from the side it takes long to say which of their lines are hidden."""
     wavy, count, step = [], 36, 11.0 / 35
     for number in range(4):
         rows = [
@@ -2226,15 +2331,23 @@ def views_at_the_same_time():
         wavy.append(plate)
     plates = doc.addObject("Part::Feature", "Plates")
     plates.Shape = Part.makeCompound(wavy)
-    pool = QtCore.QThreadPool.globalInstance()
+    return plates
 
-    class Held(QtCore.QRunnable):
-        """Keeps a thread busy, so that the views wait for each other and start in the same moment."""
 
-        go = threading.Event()
+def views_at_the_same_time():
+    """#84: OpenCASCADE keeps the face whose outline it looks for in variables of the whole program. With several
+    views at the same time some had lines missing, without a word, and some had none at all."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
 
-        def run(self):
-            self.go.wait(300)
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "views at the same time: not tried, not in this program (%d)" % number)
+        return
+    asked = getattr(Part.HLRBRep, "SideBySide", False)
+    _print(asked is True, "views at the same time: a script can ask whether they may be: %s" % asked)
+    app, pool, Held = _threads()
+    doc, page = _page("CoreViews")
+    plates = _wavy_plates(doc)
 
     def lines(number):
         """How many lines each of so many views has that are computed at the same time."""
@@ -2269,6 +2382,235 @@ def views_at_the_same_time():
     App.closeDocument(doc.Name)
 
 
+def closing_does_not_wait():
+    """#85: closing a design waited until every drawing view was computed, also those not begun."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "closing does not wait: not tried, not in this program (%d)" % number)
+        return
+    app, pool, Held = _threads()
+
+    def design():
+        doc, page = _page("CoreClosing")
+        plates = _wavy_plates(doc)
+        views = [_view(page, plates, V(1, 0, 0)) for _again in range(4)]
+        for view in views:
+            view.HardHidden = True
+        return doc, views
+
+    def wait():
+        for _again in range(3):  # (the lines, then the faces between the lines)
+            while pool.activeThreadCount():
+                time.sleep(0.01)
+            app.processEvents()
+
+    threads = pool.maxThreadCount()
+    pool.setMaxThreadCount(4)
+    try:
+        doc, views = design()
+        start = time.process_time()
+        doc.recompute()
+        wait()
+        all_four = time.process_time() - start
+        wanted = [(len(view.getVisibleEdges()), len(view.getHiddenEdges())) for view in views]
+        App.closeDocument(doc.Name)
+
+        def close(begun):
+            """Close a design with four views that wait for a free thread, or that are `begun`: seconds of computing
+            until it is closed, and after that."""
+            doc, _views = design()
+            Held.go.clear()
+            for _again in range(4):
+                pool.start(Held())
+            try:
+                doc.recompute()
+                if begun:
+                    Held.go.set()
+                    start = time.process_time()
+                    while pool.activeThreadCount() and time.process_time() - start < all_four / 50:
+                        time.sleep(0.001)
+                start = time.process_time()
+                App.closeDocument(doc.Name)
+                closed = time.process_time()
+            finally:
+                Held.go.set()
+            wait()
+            return closed - start, time.process_time() - closed
+
+        closing, _after = close(begun=False)
+        text = "closing does not wait: views not begun are not computed any more: %.2f s, all four take %.2f s"
+        _print(closing < all_four / 10, text % (closing, all_four))
+        _closing, after = close(begun=True)
+        text = "closing does not wait: those in the middle of it go on alone: %.2f s after closing"
+        _print(after > all_four / 50, text % after)  # (0.00 when they were waited for)
+
+        doc, views = design()
+        doc.recompute()
+        wait()
+        found = [(len(view.getVisibleEdges()), len(view.getHiddenEdges())) for view in views]
+        App.closeDocument(doc.Name)
+        right = found == wanted and min(wanted[0]) > 40
+        _print(right, "closing does not wait: the next design's views have the same lines: %s" % found)
+    finally:
+        pool.setMaxThreadCount(threads)
+
+
+def deleting_ends_the_job():
+    """#85: a section along a line is worked out on a thread from its base view. When that was deleted meanwhile, the
+    program crashed."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        _print(True, "deleting ends the job: not tried, not in this program")
+        return
+    app, pool, Held = _threads()
+
+    def wait():
+        for _again in range(4):  # (the cut, the lines, then the faces between the lines)
+            while pool.activeThreadCount():
+                time.sleep(0.01)
+            app.processEvents()
+
+    threads = pool.maxThreadCount()
+    pool.setMaxThreadCount(1)
+    try:
+        doc, page = _page("CoreDeleting")
+        block = doc.addObject("Part::Feature", "Block")
+        block.Shape = Part.makeBox(40, 20, 8).cut(Part.makeCylinder(4, 8, V(12, 10, 0)))
+        line = doc.addObject("Part::Feature", "Line")
+        line.Shape = Part.makePolygon([V(-5, 8, 4), V(12, 10, 4), V(45, 14, 4)])
+        base = _view(page, block, V(0, 0, 1))
+        section = doc.addObject("TechDraw::DrawComplexSection", "Section")
+        page.addView(section)
+        section.BaseView, section.Source, section.CuttingToolWireObject = base, [block], line
+        section.ProjectionStrategy, section.SectionOrigin = "Aligned", V(20, 10, 4)
+        section.SectionNormal = section.Direction = V(0, -1, 0)
+        section.XDirection = V(1, 0, 0)
+        section.ScaleType, section.Scale = "Custom", 1.0
+        doc.recompute()
+        wait()
+        wanted = len(section.getVisibleEdges())
+        doc.UndoMode = 1
+        section.touch()
+        Held.go.clear()
+        pool.start(Held())
+        try:
+            doc.recompute()  # (its views wait for a free thread)
+            doc.openTransaction("Delete")
+            doc.removeObject(base.Name)
+            doc.commitTransaction()
+        finally:
+            Held.go.set()
+        wait()
+        doc.undo()
+        section = doc.getObject("Section")
+        section.touch()
+        doc.recompute()
+        wait()
+        found = len(section.getVisibleEdges())
+        text = "deleting ends the job: deleted and brought back, the section has its lines: %d (%d)"
+        _print(found == wanted > 4 and section.BaseView is not None, text % (found, wanted))
+        App.closeDocument(doc.Name)
+    finally:
+        pool.setMaxThreadCount(threads)
+
+
+def booleans_check_what_is_new():
+    """#89: at the end of a boolean the tolerances of the whole result were checked, also of what came from the
+    inputs as it was, where nothing may be changed."""
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(3):
+            _print(True, "booleans check what is new: not tried, not in this program (%d)" % number)
+        return
+    degree, count = 24, 100  # (a surface that takes long to ask, with many edges: this check was the dearest part)
+    surface = Part.BezierSurface()
+    surface.increase(degree, degree)
+    for i in range(degree + 1):
+        for j in range(degree + 1):
+            pole = V(40.0 * i / degree, 40.0 * j / degree, math.sin(i * 1.3) + math.cos(j * 1.1))
+            surface.setPole(i + 1, j + 1, pole, 1 + 0.01 * ((i + j) % 3))
+    corners = []
+    for i in range(count):
+        radius, angle = 0.4 + 0.03 * (i % 2), 2 * math.pi * i / count
+        corners.append(App.Base.Vector2d(0.5 + radius * math.cos(angle), 0.5 + radius * math.sin(angle)))
+    edges = [
+        Part.Geom2d.Line2dSegment(corners[i], corners[(i + 1) % count]).toShape(surface) for i in range(count)
+    ]
+    face = Part.Face(surface, Part.Wire(Part.sortEdges(edges)[0]))
+    face.validate()
+    away = Part.makeBox(1, 1, 1, V(20, 20, -50))
+    left = face.cut(away)
+    _print(left.isValid() and len(left.Edges) == count, "booleans check what is new: nothing cut off a face")
+    # (the general fuse is OpenCASCADE's own and still checks everything)
+    cut = _least(lambda: face.cut(away), 8)
+    fuse = _least(lambda: face.generalFuse([away]), 8)
+    text = "booleans check what is new: a cut far away takes %.2f times as long as a general fuse"
+    _print(cut < 1.6 * fuse, text % (cut / fuse))  # (1.2 to 1.3 with the patch, 1.9 to 2.6 without)
+
+    ball = Part.makeSphere(10)
+    drill = Part.makeCylinder(3, 30, V(4, 1, -15), V(0.1, 0.2, 1))
+    pieces = ball.generalFuse([drill])[0].Solids
+    drilled = ball.cut(drill)
+    same = [one for one in pieces if near(one.Volume, drilled.Volume)]
+
+    def tolerances(shape):
+        return [sorted(one.Tolerance for one in part) for part in (shape.Faces, shape.Edges, shape.Vertexes)]
+
+    right = drilled.isValid() and len(same) == 1 and tolerances(same[0]) == tolerances(drilled)
+    _print(right, "booleans check what is new: new edges have the tolerances that a general fuse gives them")
+
+
+class Kept:
+    """A Python feature that is saved with its design (python_objects_are_freed)."""
+
+    def __init__(self, obj):
+        self.said = "by the program"
+        obj.Proxy = self
+
+    def execute(self, _obj):
+        pass
+
+    def dumps(self):
+        return {"said": self.said}
+
+    def loads(self, state):
+        self.said = state["said"] + ", from the file"
+
+
+def python_objects_are_freed():
+    """#90: a Python feature read from a file stayed in memory after its design was closed, with all it keeps."""
+    import gc
+    import weakref
+
+    import TechDraw
+    from Fission180Tests.headless.wrong_arguments_check import patched as in_this_program
+
+    if not in_this_program():
+        for number in range(2):
+            _print(True, "Python objects are freed: not tried, not in this program (%d)" % number)
+        return
+    path = os.path.join(tempfile.mkdtemp(), "Kept.FCStd")
+    doc = App.newDocument("CoreKept")
+    Kept(doc.addObject("App::FeaturePython", "Feature"))
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    said = doc.Feature.Proxy.said
+    left = weakref.ref(doc.Feature.Proxy)
+    App.closeDocument(doc.Name)
+    del doc
+    gc.collect()
+    text = "Python objects are freed: one read from a file (%s), when its design is closed"
+    _print(said == "by the program, from the file" and left() is None, text % said)
+    curves = TechDraw.build3dCurves(Part.makeLine(V(0, 0, 0), V(1, 0, 0)))
+    once = sys.getrefcount(curves) == sys.getrefcount(object()) + 1  # (the name "curves")
+    _print(once and curves.Edges, "Python objects are freed: a shape that TechDraw gives back")
+
+
 CASES = (
     identity,
     straight_splines,
@@ -2290,6 +2632,7 @@ CASES = (
     names_kept_apart,
     names_from_the_start,
     observers_name_their_properties,
+    observers_stay_quiet_while_a_file_is_read,
     blends_leave_the_part_whole,
     round_walls_that_meet,
     round_walls_of_a_turned_part,
@@ -2308,6 +2651,10 @@ CASES = (
     refine_asks_once,
     one_part_does_not_empty_a_view,
     views_at_the_same_time,
+    closing_does_not_wait,
+    deleting_ends_the_job,
+    booleans_check_what_is_new,
+    python_objects_are_freed,
     labels_painted_once,  # (last: it starts the window's half of FreeCAD)
 )
 
