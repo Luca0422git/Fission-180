@@ -1628,3 +1628,7 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
   bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
   not replaced; and the test now changes the title on purpose while the button is down.
+- **A release build's commit needs a run of Fission 180 tests of its own, started at the same time as the build.** 0.1.0-beta.7.1's fifth build was
+  green after three hours, and the publishing refused it at once: the commit had been pushed with `[skip ci]`, so the tests had never run on it, and
+  they took another hour and more (2026-12-30). When the build is started, look: `gh api "repos/Luca0422git/Fission-180/actions/workflows/fission180-tests.yml/runs?head_sha=<sha>"`.
+  None there: start one, `gh api -X POST .../fission180-tests.yml/dispatches -f ref=develop -f 'inputs[repeat]=1'` (with 1 it counts; a repeat run does not).
