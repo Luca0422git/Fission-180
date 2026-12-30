@@ -111,6 +111,86 @@ class QuietUpdate(unittest.TestCase):
         (stamp,) = os.listdir(backups)
         self.assertEqual(sorted(os.listdir(os.path.join(backups, stamp, "fission180"))), ["a_first.py", "old_only.py"])
 
+    def old_copy(self, name, version=None, init=True):
+        """A folder in Fission180-backups, as an earlier update left it."""
+        folder = os.path.join(self.fake, "Fission180-backups", name)
+        write(os.path.join(folder, "fission180", "a_first.py"), name)
+        os.chmod(os.path.join(folder, "fission180", "a_first.py"), 0o444)  # (a read-only one goes as well)
+        if version is not None:
+            write(os.path.join(folder, "VERSION"), version + "\n")
+        if init:
+            write(os.path.join(folder, "InitGui.py"), "")
+        return folder
+
+    def copies_after_an_update(self, *args):
+        """The names of the copies there before that are still there; with what the script said."""
+        folder = os.path.join(self.fake, "Fission180-backups")
+        before = set(os.listdir(folder))
+        code, out, _seconds = self.run_script("-Target", self.fake, "-NoDialog", *(args or ("-Quiet",)))
+        after = set(os.listdir(folder))
+        self.assertEqual(len(after - before), 0 if code else 1, out)
+        for name in after - before:
+            self.assertEqual(read(os.path.join(folder, name, "fission180", "a_first.py")), "OLD\n", out)
+        return code, sorted(after & before), out
+
+    def test_the_copies_of_the_last_two_versions_stay(self):
+        write(os.path.join(self.mod, "VERSION"), "7.0.4\n")
+        for day, version in enumerate(("7.0.1", "7.0.2", "7.0.3"), 1):
+            self.old_copy("2026010%d-120000" % day, version)
+        code, left, out = self.copies_after_an_update()
+        self.assertEqual((code, left), (0, ["20260103-120000"]), out)
+        self.assertIn("the old copy 20260101-120000 of version 7.0.1 is removed\n", out)
+
+    def test_two_copies_of_one_version_do_not_push_out_the_other(self):
+        write(os.path.join(self.mod, "VERSION"), "7.0.3\n")  # (tried twice: the first try stopped half way)
+        for day, version in enumerate(("7.0.1", "7.0.2", "7.0.2", "7.0.3"), 1):
+            self.old_copy("2026010%d-120000" % day, version)
+        code, left, out = self.copies_after_an_update()
+        self.assertEqual((code, left), (0, ["20260102-120000", "20260103-120000", "20260104-120000"]), out)
+
+    def test_only_its_own_copies_are_removed(self):
+        """Two versions are there already, all of these are older."""
+        write(os.path.join(self.mod, "VERSION"), "7.0.9\n")
+        self.old_copy("20260201-120000", "7.0.8")
+        kept = [
+            self.old_copy("20260101-120000 the good one", "7.0.1"),  # (somebody gave it a name)
+            self.old_copy("my copy", "7.0.1"),
+            self.old_copy("SciForge-20260101-120000", "0.1.0"),
+            self.old_copy("20260102-120000", None),
+            self.old_copy("20260103-120000", ""),
+            self.old_copy("20260104-120000", "7.0.1", init=False),
+        ]
+        outside = os.path.join(self.tmp, "outside")
+        shutil.copytree(kept[0], outside)
+        link = os.path.join(self.fake, "Fission180-backups", "20260105-120000")
+        os.symlink(outside, link)
+        gone = self.old_copy("20260106-120000", "7.0.1")
+        os.symlink(outside, os.path.join(gone, "fission180", "more"))  # (the link goes, not what it leads to)
+        code, left, out = self.copies_after_an_update()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(left, sorted(["20260201-120000", "20260105-120000"] + [os.path.basename(k) for k in kept]))
+        for folder in kept + [outside]:
+            self.assertTrue(os.path.isfile(os.path.join(folder, "fission180", "a_first.py")), folder)
+
+    def test_what_an_update_could_not_remove_goes_with_the_next(self):
+        write(os.path.join(self.mod, "VERSION"), "7.0.4\n")
+        self.old_copy("20260101-120000.removing", init=False)
+        self.old_copy("20260102-120000.removing.mine", init=False)
+        code, left, out = self.copies_after_an_update()
+        self.assertEqual((code, left), (0, ["20260102-120000.removing.mine"]), out)
+
+    def test_a_failed_update_removes_no_copy(self):
+        write(os.path.join(self.mod, "VERSION"), "7.0.4\n")
+        for day, version in enumerate(("7.0.1", "7.0.2", "7.0.3"), 1):
+            self.old_copy("2026010%d-120000" % day, version)
+        blocked = os.path.join(self.payload, "Fission180", "fission180", "zz_new.py")
+        os.remove(blocked)
+        os.symlink(os.path.join(self.tmp, "no", "such", "folder", "x.py"), blocked)
+        folder = os.path.join(self.fake, "Fission180-backups")
+        code, out, _seconds = self.run_script("-Target", self.fake, "-Quiet", "-NoDialog")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(os.listdir(folder)), 4, out)
+
     def test_the_old_sciforge_module_leaves_mod(self):
         # The module's name before the rename: left in Mod it would load as a second workbench.
         old = os.path.join(self.fake, "Mod", "SciForge")

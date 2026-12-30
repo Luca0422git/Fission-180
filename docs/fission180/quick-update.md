@@ -37,8 +37,10 @@ build in a normal folder (for example `C:\Fission180`) needs no permission.
 
 Your previous version is copied to `<your Fission 180>\Fission180-backups\<date>` (outside `Mod`,
 because FreeCAD loads every folder inside `Mod`). To go back: delete `Mod\Fission180` and copy the
-backup folder there under the name `Fission180`. Old backups can be deleted any time; the
-uninstaller removes them with the program.
+backup folder there under the name `Fission180`. The backups of the last two versions are kept (about
+125 MB each); older ones are removed at the end of an update that went well. A backup you give
+another name stays until you delete it. Backups can be deleted any time; the uninstaller, and an
+update with the full installer, remove all of them with the program.
 
 **"Fission 180's AI connector is running (python)"**: an AI app you set up (Claude Desktop, Gemini
 CLI, Claude Code) started Fission 180's AI connector, which runs while that app runs, even with

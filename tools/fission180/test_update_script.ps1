@@ -169,6 +169,63 @@ try {
         Check (Wait-ForFile (Join-Path $t.Fake "bin\restarted.txt")) "Fission180.exe was started again"
         Check (-not $open.HasExited) "the Fission 180 next door still runs"
     } finally { try { $open.Kill() } catch { } }
+
+    # 7. the copies of old versions: those of the last two versions stay, and all that is no copy of this script
+    Write-Host "== the copies of old versions"
+    $t = New-Fake "seven"
+    $copies = Join-Path $t.Fake "Fission180-backups"
+    function New-Copy($name, $version) {
+        Write-File (Join-Path $copies "$name\InitGui.py") "init"
+        Write-File (Join-Path $copies "$name\VERSION") "$version`r`n"
+        Write-File (Join-Path $copies "$name\fission180\a_first.py") $name
+    }
+    function Is-Whole($name) {
+        return ((Test-Path -LiteralPath (Join-Path $copies "$name\InitGui.py")) -and
+            (Test-Path -LiteralPath (Join-Path $copies "$name\VERSION")) -and
+            (Test-Path -LiteralPath (Join-Path $copies "$name\fission180\a_first.py")))
+    }
+    Write-File (Join-Path $t.Mod "VERSION") "7.0.5"
+    New-Copy "20260101-120000" "7.0.1"
+    New-Copy "20260102-120000" "7.0.2"
+    New-Copy "20260103-120000" "7.0.3"
+    New-Copy "20260104-120000" "7.0.4"
+    New-Copy "20260105-120000" "7.0.4"  # (an update tried twice)
+    New-Copy "20260106-120000 the good one" "7.0.1"  # (somebody gave it a name)
+    New-Copy "SciForge-20260101-120000" "0.1.0"
+    $readOnly = Get-Item -LiteralPath (Join-Path $copies "20260101-120000\fission180\a_first.py")
+    $readOnly.IsReadOnly = $true
+    $outside = Join-Path $t.Root "outside"  # (links: one in the place of a copy, one inside a copy that goes)
+    Write-File (Join-Path $outside "InitGui.py") "init"
+    Write-File (Join-Path $outside "VERSION") "7.0.1"
+    Write-File (Join-Path $outside "fission180\a_first.py") "outside"
+    & cmd.exe /c mklink /J (Join-Path $copies "20260107-120000") $outside | Out-Null
+    & cmd.exe /c mklink /J (Join-Path $copies "20260101-120000\more") $outside | Out-Null
+    Check (Test-Path -LiteralPath (Join-Path $copies "20260101-120000\more\InitGui.py")) "the links are there"
+    $locked = Join-Path $copies "20260102-120000\fission180\a_first.py"
+    $hold = [IO.File]::Open($locked, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $r = Run-Script $t.Payload @("-Target", $t.Fake, "-Quiet", "-NoDialog")
+        Check ($r.Code -eq 0) "a copy that cannot be removed stops no update"
+        Check ((Read-File (Join-Path $t.Mod "InitGui.py")) -eq "new init") "the new version is in"
+        $log = Get-Content (Join-Path $t.Payload "install_update.log") -Raw
+        Check ($log -match "20260102-120000 could not be removed") "the log says which copy stayed"
+    } finally { $hold.Close() }
+    Check (-not (Test-Path -LiteralPath (Join-Path $copies "20260101-120000"))) "the oldest copy is gone, a read-only file with it"
+    Check (Is-Whole "20260102-120000") "the copy with an open file is whole"
+    Check (-not (Test-Path -LiteralPath (Join-Path $copies "20260103-120000"))) "the third version is gone"
+    Check ((Is-Whole "20260104-120000") -and (Is-Whole "20260105-120000")) "both copies of the version before stay"
+    Check (Is-Whole "20260106-120000 the good one") "a renamed copy stays"
+    Check (Is-Whole "SciForge-20260101-120000") "the old SciForge module stays"
+    Check (Is-Whole "20260107-120000") "a link in the place of a copy stays"
+    Check (Test-Path -LiteralPath (Join-Path $outside "fission180\a_first.py")) "what the links lead to is untouched"
+    $new = @(Get-ChildItem -LiteralPath $copies -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}$' -and $_.Name -gt "20260107-120000" })
+    Check (($new.Count -eq 1) -and ((Read-File (Join-Path $new[0].FullName "fission180\a_first.py")) -eq "OLD")) "the version just replaced is kept"
+    Write-File (Join-Path $t.Mod "VERSION") "7.0.6"
+    Start-Sleep -Milliseconds 1100  # (the copies are named by the second)
+    $r = Run-Script $t.Payload @("-Target", $t.Fake, "-Quiet", "-NoDialog")
+    Check ($r.Code -eq 0) "the next update: exit code 0"
+    Check (-not (Test-Path -LiteralPath (Join-Path $copies "20260102-120000"))) "it removes the copy that had an open file"
+    Check (-not (Test-Path -LiteralPath (Join-Path $copies "20260104-120000"))) "and those of the version that is the third now"
 }
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

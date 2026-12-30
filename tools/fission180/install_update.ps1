@@ -7,7 +7,8 @@
 # or FreeCAD from before the branding pass (bin\FreeCAD.exe): the folder only needs
 # 'bin' and 'Mod' inside.
 # A copy of your old version is kept in <Fission 180>\Fission180-backups\<date> (outside Mod,
-# because FreeCAD loads every folder inside Mod).
+# because FreeCAD loads every folder inside Mod). The copies of the last two versions stay; older
+# ones are removed at the end of an update that went well (Remove-OldCopies).
 #
 # Easiest: double-click install_update.cmd (it starts this script and keeps the
 # window open). Everything that happens is also written to install_update.log.
@@ -263,6 +264,73 @@ function Compile-Python($root) {
     }
 }
 
+function Is-Link($item) {
+    return [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+}
+
+function Remove-Folder($folder) {
+    # The folder with all that is in it. A link in it goes, never what it leads to (Remove-Item -Recurse of
+    # Windows PowerShell 5.1 went through links). Returns the files and folders that stayed.
+    $stayed = 0
+    foreach ($item in @(([IO.DirectoryInfo]$folder).GetFileSystemInfos())) {
+        try {
+            if (($item -is [IO.DirectoryInfo]) -and -not (Is-Link $item)) {
+                $stayed += Remove-Folder $item.FullName
+            } else {
+                if (-not (Is-Link $item)) { $item.Attributes = [IO.FileAttributes]::Normal }  # (a read-only file)
+                $item.Delete()
+            }
+        } catch { $stayed += 1 }
+    }
+    if ($stayed -eq 0) { try { [IO.Directory]::Delete($folder) } catch { $stayed += 1 } }
+    return $stayed
+}
+
+function Remove-OldCopies($backups, $newest) {
+    # Each update copies the old version (110 MB), and nothing took the copies away again. The copies of the two
+    # last versions stay: of the one that was just replaced, and of the one before it, for when the update before
+    # this one had stopped half way. Two different ones: an update tried twice copies the same version twice (both
+    # stay, as nothing says which of them is whole). Only a folder that this script made is touched: named by date
+    # and time, with InitGui.py and VERSION in it, no link. $newest: the copy just made. Nothing in here stops an update.
+    $mark = ".removing"  # (a copy that is being removed is no copy to go back to: it gets another name first)
+    try {
+        $backups = (Get-Item -LiteralPath $backups -Force).FullName  # (.NET reads a path without a drive its own way)
+        $newest = (Get-Item -LiteralPath $newest -Force).FullName
+        $copies = @()
+        foreach ($dir in @(([IO.DirectoryInfo]$backups).GetDirectories())) {
+            if (Is-Link $dir) { continue }
+            if ($dir.Name -match ('^\d{8}-\d{6}' + [regex]::Escape($mark) + '$')) {
+                [void](Remove-Folder $dir.FullName)  # (what the last update could not remove)
+                continue
+            }
+            if ($dir.Name -notmatch '^\d{8}-\d{6}$') { continue }
+            $said = Join-Path $dir.FullName "VERSION"
+            if (-not ((Test-Path -LiteralPath (Join-Path $dir.FullName "InitGui.py") -PathType Leaf) -and
+                    (Test-Path -LiteralPath $said -PathType Leaf))) { continue }
+            $version = ([IO.File]::ReadAllText($said)).Trim()
+            if ($version -eq "") { continue }
+            $copies += New-Object PSObject -Property @{ Path = $dir.FullName; Name = $dir.Name; Version = $version
+                Last = ($dir.FullName -eq $newest) }
+        }
+        $keep = @()
+        foreach ($copy in @($copies | Sort-Object -Property Last, Name -Descending)) {
+            if ($keep -contains $copy.Version) { continue }
+            if ($keep.Count -lt 2) { $keep += $copy.Version; continue }
+            try {
+                [IO.Directory]::Move($copy.Path, $copy.Path + $mark)  # (all or nothing: refused while a file in it is open)
+                $stayed = Remove-Folder ($copy.Path + $mark)
+                $rest = ""
+                if ($stayed -gt 0) { $rest = " ($stayed files are in use: the next update removes them)" }
+                Write-Host "[Fission 180] the old copy $($copy.Name) of version $($copy.Version) is removed$rest"
+            } catch {
+                Write-Host "[Fission 180] the old copy $($copy.Name) could not be removed ($($_.Exception.Message)): harmless"
+            }
+        }
+    } catch {
+        Write-Host "[Fission 180] the old copies were not looked through ($($_.Exception.Message)): harmless"
+    }
+}
+
 $accessHelp = ("Windows did not allow Fission 180's files to be changed. Try this: (1) close Fission 180 " +
     "(also check Task Manager for 'Fission180' or 'FreeCAD'), (2) close every File Explorer window " +
     "showing the Fission 180 folder, (3) right-click install_update.cmd > 'Run as administrator'. " +
@@ -448,8 +516,10 @@ try {
             Start-Program $Target $program
             Write-Host "[Fission 180] Fission 180 started again"
         } catch { Write-Host "[Fission 180] could not start Fission 180 again: $($_.Exception.Message)" }
+        if ($script:backup -ne "") { Remove-OldCopies (Split-Path -Parent $script:backup) $script:backup }
         Finish $true "Update installed. Fission 180 is starting again."
     }
+    if ($script:backup -ne "") { Remove-OldCopies (Split-Path -Parent $script:backup) $script:backup }
     Finish $true "Update installed. Start Fission 180 again."
 } catch {
     $msg = $_.Exception.Message
