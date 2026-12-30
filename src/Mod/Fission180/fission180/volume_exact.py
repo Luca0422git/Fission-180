@@ -12,7 +12,9 @@ Every number is an integral over the faces (Gauss's theorem). Over a whole patch
 stretch between two knots, exact for polynomials. Over a part of a patch: the integral along u is done
 first (F), then F dv round the face's outline (Green), whose curves are followed closely. Which way round
 the outline runs is told by the flat area it encloses, which must be positive. The check on all of it: the
-faces' directions, each as long as its area, add up to nothing round a closed solid."""
+faces' directions, each as long as its area, add up to nothing round a closed solid; and the volume can be summed
+along x, along y or along z alone, and comes out the same three times (Measured.apart: a stretch of a tube that was
+counted twice, or not at all, has no direction left over, but is no solid along its axis)."""
 
 import itertools
 import math
@@ -22,13 +24,18 @@ import numpy as np
 from . import face_facts
 
 PLACES = 8  # Gauss points in a stretch
-SUMS = 14  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction
+SUMS = 17  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction, the volume along x, y and z
+WAY, ALONG = slice(11, 14), slice(14, 17)
+FAR = np.array([1, 0, 2, 2, 2, 3, 3, 3, 3, 3, 3, 0, 0, 0, 1, 1, 1])  # each grows with this power of the distance
+APART = 1e-3  # of the volume: what is summed along x, y and z may differ by (a thin hose whose edges are 1e-5 open)
 OPEN = 1e-5  # of the area: directions that add up to more than this are not those of a closed solid (a
 # piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
 WIDE = 1e-3  # of the area: at most so much more for edges the kernel left open
-FINER = 4  # pieces of a stretch of a rational surface
+SETTLED = 1e-9  # of all of it: a stretch is halved until its sums change by less (_Patch.settle) ...
+HALVED = 10  # ... or so many times (a hose whose section turns over within a hundredth of a mm)
 SANE = 0.03  # (FreeCAD's own area is up to 1 % off on a stretched face)
 STEPS = 16  # an outline's curve in so many stretches, at least
+EXACT_DEGREE = 5  # (PLACES points are exact to degree 15: the volume of a patch of degree d is of 3 d - 1)
 EASY_DEGREE = 3  # (in a plane a piece of such a curve sums up polynomials of degree 14: 8 places are exact)
 CHUNK = 1000  # places of an outline summed in one piece
 SMOOTH = 20  # places between two knots that tell a smooth sum, at least (_before_smooth) ...
@@ -59,6 +66,7 @@ class Measured:
     def __init__(self, sums, origin, sane=False):
         self.sane = sane  # (each face's area is that of FreeCAD's own number, nearly: _sane)
         volume, area = float(sums[0]), float(sums[1])
+        self.apart = float(np.abs(sums[ALONG] - volume).max()) / abs(volume)  # (0 for a solid: see APART)
         middle = sums[2:5] / volume
         square, mixed = sums[5:8], sums[8:11]  # (x2, y2, z2; xy, yz, zx)
         second = np.array([[square[0], mixed[0], mixed[2]], [mixed[0], square[1], mixed[1]],
@@ -68,7 +76,9 @@ class Measured:
         self.inertia = (np.eye(3) * np.trace(second) - second).tolist()
 
 
-def measure(solid):
+def measure(solid, either_way=False):
+    """Measured, or None: a face cannot be read, or they do not close. A solid that is inside out has a volume below 0:
+    None too, but for `either_way`."""
     try:
         faces = solid.Faces
         origin = _origin(solid, faces)
@@ -83,8 +93,10 @@ def measure(solid):
             sane = sane and face_facts.kept(face, "sane", lambda: _sane(face, share))
         # (counted from the solid's own middle: an outline drawn to a ten-thousandth of a mm does not quite close)
         middle = solid.BoundBox.Center
-        total[0] -= float((np.array([middle.x, middle.y, middle.z]) - origin) @ total[11:]) / 3.0
-        good = np.isfinite(total).all() and total[0] > 0 and np.linalg.norm(total[11:]) < _open(solid, total[1])
+        off = (np.array([middle.x, middle.y, middle.z]) - origin) * total[WAY]
+        total[0] -= float(off.sum()) / 3.0
+        total[ALONG] -= off
+        good = np.isfinite(total).all() and (total[0] > 0 or either_way and total[0] < 0) and np.linalg.norm(total[WAY]) < _open(solid, total[1])
         return Measured(total, origin, sane) if good else None
     except Exception:
         return None
@@ -413,11 +425,11 @@ def _far_sides(face, edges, patch):
 def _whole(face, patch):
     """The face is its whole patch: its edges run along the patch's own ends and cover each of them once (more
     than four where smaller patches lie beside it, as on a form)."""
-    if len(face.Wires) != 1 or len(face.Edges) < 4:
+    if len(face.Wires) != 1:
         return False
     u0, u1, v0, v1 = patch.ends
     covered = {"u0": 0.0, "u1": 0.0, "v0": 0.0, "v1": 0.0}
-    for edge in face.Wires[0].Edges:
+    for edge in face.Edges:
         found = face.curveOnSurface(edge)
         if not found or not type(found[0]).__name__.startswith("Line"):
             return False
@@ -428,7 +440,10 @@ def _whole(face, patch):
             ("v1", p.y, q.y, v1, v1 - v0)) if abs(x - end) < 1e-9 * span and abs(y - end) < 1e-9 * span]  # fmt: skip
         if len(on) != 1:
             return False
-        covered[on[0]] += abs(q.y - p.y) / (v1 - v0) if on[0][0] == "u" else abs(q.x - p.x) / (u1 - u0)
+        if edge.isSeam(face):  # (a tube, a ring: it runs along both ends)
+            on = [on[0][0] + "0", on[0][0] + "1"]
+        for name in on:
+            covered[name] += abs(q.y - p.y) / (v1 - v0) if name[0] == "u" else abs(q.x - p.x) / (u1 - u0)
     return all(abs(part - 1.0) < 1e-8 for part in covered.values())
 
 
@@ -501,12 +516,12 @@ class _Round:
 
 def _summands(at, n):
     """What is summed, at each place with this normal (as long as the patch is big there): volume, area, first and
-    second moments, direction."""
+    second moments, direction, and the volume along each axis."""
     x2 = at * at
     return np.concatenate([
         np.einsum("...c,...c->...", at, n)[..., None] / 3.0,
         np.sqrt(np.einsum("...c,...c->...", n, n))[..., None],
-        x2 * n / 2.0, x2 * at * n / 3.0, x2 * at[..., [1, 2, 0]] * n / 2.0, n], axis=-1)  # fmt: skip
+        x2 * n / 2.0, x2 * at * n / 3.0, x2 * at[..., [1, 2, 0]] * n / 2.0, n, at * n], axis=-1)  # fmt: skip
 
 
 class _Patch:
@@ -563,10 +578,42 @@ class _Patch:
         if surface.isURational() or surface.isVRational():
             # (a quotient of polynomials: PLACES points are not exact for it, and a coil's wall goes
             # right round in one stretch: 2e-5 of its volume was missing)
-            self.knots = [(every, degree, _finer(inside)) for every, degree, inside in self.knots]
             self.weights = np.array(surface.getWeights())
             self.poles = self.poles * self.weights[:, :, None]
+        if self.weights is not None or max(surface.UDegree, surface.VDegree) > EXACT_DEGREE:
+            self.settle()
         self.ends = tuple(surface.bounds())
+
+    def settle(self):
+        """The stretches of a rational patch, or of one of a high degree, cut in half until the sums over them stay the
+        same. (What the kernel sweeps is of degree 10 along the path, and where a hose's section turns over, within a
+        hundredth of its length, 1e-3 of the volume was missing: the hose was taken for one that is open.)"""
+        far = np.abs(self.poles).max() / (1.0 if self.weights is None else np.abs(self.weights).min())
+        for which in (0, 1, 0):  # (what is summed across may have been too coarse for the first)
+            every, degree, breaks = self.knots[which]
+            now = self._strips(which, breaks)
+            allowed = SETTLED * np.abs(now[:, 1]).sum() * far**FAR
+            found, ends = [breaks], np.stack([breaks[:-1], breaks[1:]], axis=1)
+            for _ in range(HALVED):
+                middle = ends.mean(axis=1)
+                halves = np.stack([ends[:, 0], middle, middle, ends[:, 1]], axis=1).reshape(-1, 2)
+                parts = self._strips(which, halves)
+                moved = (np.abs(parts[::2] + parts[1::2] - now) > allowed).any(axis=1)
+                if not moved.any():
+                    break
+                found.append(middle[moved])
+                ends, now = halves[np.repeat(moved, 2)], parts[np.repeat(moved, 2)]
+            self.knots[which] = (every, degree, np.unique(np.concatenate(found)))
+
+    def _strips(self, which, ends):
+        """The sums over each stretch along u (0) or v (1), right across the patch. ends: its breaks, or [[a, b], ...]."""
+        if ends.ndim == 1:
+            ends = np.stack([ends[:-1], ends[1:]], axis=1)
+        half = np.diff(ends, axis=1) / 2.0
+        at, weight = (ends[:, :1] + half + half * _X).ravel(), (half * _W).ravel()
+        across, by = self._spread(1 - which)
+        found = self._grid(at, across) if which == 0 else np.swapaxes(self._grid(across, at), 0, 1)
+        return np.einsum("xyk,x,y->xk", found, weight, by).reshape(len(ends), PLACES, SUMS).sum(axis=1)
 
     def _sums(self, at, along_u, along_v, *more, w=None):
         """What is summed, at each place: volume, area, first and second moments, direction. `more`: how
@@ -702,7 +749,7 @@ class _Patch:
         most = np.abs(row).max(axis=(0, 1, 2))
         # (a sum that is nothing but rounding has no small last terms: measured by what it could be)
         far = np.abs(self.poles).max() / (1.0 if self.weights is None else np.abs(self.weights).min())
-        most = np.maximum(most, 1e-6 * most[1] * far ** np.array([1, 0, 2, 2, 2, 3, 3, 3, 3, 3, 3, 0, 0, 0]))
+        most = np.maximum(most, 1e-6 * most[1] * far**FAR)
         if (np.abs(row[:, :, -2:]).max(axis=(0, 1, 2)) > TAIL * most).any():
             return None
         every = np.concatenate([np.zeros((1, *row.shape[1:])), np.cumsum(row, axis=0)])
@@ -712,12 +759,6 @@ class _Patch:
         if rounds.any():
             out += rounds[:, None] * np.einsum("pn,pnc->pc", there, every[-1, span])
         return out
-
-
-def _finer(breaks):
-    """The stretches of a rational direction cut into equal pieces, fewer where there are many."""
-    pieces = FINER if len(breaks) <= 9 else 2
-    return np.unique(np.concatenate([np.linspace(a, b, pieces + 1) for a, b in zip(breaks, breaks[1:])]))
 
 
 def _spans(knots, degree, x):

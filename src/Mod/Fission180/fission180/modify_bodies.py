@@ -262,13 +262,27 @@ def placement_of(obj):
         return App.Placement()
 
 
+def _as_it_stood(source, target):
+    """From the coordinates of the body of `source` to those of the body of `target`, a step that remembers how they
+    stood (bodies.stood: one of a pasted copy, whose lead stands in no body). None: as they stand now."""
+    if bodies.stood(target) is None or bodies.body_of(source) is not None:
+        return None
+    return bodies.stood(target)
+
+
 def point_between(point, source, target):
     """A point in `source`'s body coordinates as `target`'s body coordinates."""
+    way = _as_it_stood(source, target)
+    if way is not None:
+        return way.multVec(point)
     glob = placement_of(source).multVec(point)
     return placement_of(target).inverse().multVec(glob)
 
 
 def vector_between(vector, source, target):
+    way = _as_it_stood(source, target)
+    if way is not None:
+        return way.Rotation.multVec(vector)
     glob = placement_of(source).Rotation.multVec(vector)
     return placement_of(target).Rotation.inverted().multVec(glob)
 
@@ -276,7 +290,7 @@ def vector_between(vector, source, target):
 def shape_between(shape, source, target):
     """A copy of a shape in `source`'s body coordinates in `target`'s body coordinates."""
     out = bodies.baked(shape)
-    move = placement_of(target).inverse().multiply(placement_of(source))
+    move = _as_it_stood(source, target) or placement_of(target).inverse().multiply(placement_of(source))
     if not move.isIdentity():
         out.transformShape(move.toMatrix(), True)
     return out
@@ -285,6 +299,9 @@ def shape_between(shape, source, target):
 def placement_between(move, source, target):
     """A move (App.Placement acting on `source`'s body coordinates) as the same move acting
     on `target`'s body coordinates."""
+    way = _as_it_stood(source, target)
+    if way is not None:
+        return way.multiply(move).multiply(way.inverse())
     a, b = placement_of(source), placement_of(target)
     return b.inverse().multiply(a).multiply(move).multiply(a.inverse()).multiply(b)
 

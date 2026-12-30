@@ -369,6 +369,17 @@ def order(pieces, centers=None):
     return out + left
 
 
+def move_pieces(step, move):
+    """`step` is to split the same shape somewhere else: the pieces it holds and remembers (order) lie there too."""
+    if not step.OtherPieces.isNull():
+        step.OtherPieces = bodies.moved_by(step.OtherPieces, move)
+    for prop in [p for p in ("Fission180Split", "Fission180Pieces") if p in step.PropertiesList]:  # (extrude_pieces)
+        meta = bodies.load_meta(step, prop)
+        if meta.get("centers"):
+            meta["centers"] = [list(move.multVec(App.Vector(*center))) for center in meta["centers"]]
+            bodies.save_meta(step, prop, meta)
+
+
 # -- the features ---------------------------------------------------------------------------------
 class SplitFeature:
     """The Split Body step in the body that is split. Saved as "fission180.split.SplitFeature"."""
@@ -461,6 +472,9 @@ class SplitPiece:
         # body in a moved component would otherwise be moved twice: components-2).
         body = piece_body(obj)
         piece = others[obj.Index - 1]
+        since = bodies.moved_since(obj, body, split)
+        if since is not None:
+            piece = bodies.moved_by(piece, since.inverse())
         obj.Shape = bodies.to_local(piece, body) if body is not None else piece.copy()
         from . import sheetmetal
 

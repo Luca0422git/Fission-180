@@ -757,6 +757,44 @@ def remove_step(obj):
         show_tip(body)
 
 
+#: on a step that takes its shape from a step of another body: where that body stood for this one's
+STOOD = "Fission180OtherStood"
+
+
+def note_stood(step, place):
+    """`step` remembers where the body it takes its shape from stood, seen from its own body."""
+    if STOOD not in step.PropertiesList:  # 4 hidden, 16 setting it does not mark the step for recompute
+        step.addProperty("App::PropertyPlacement", STOOD, "Fission180", "Where the other body stood", 4 | 16)
+    setattr(step, STOOD, place)
+
+
+def stood(step):
+    """What note_stood kept, or None: that body is taken where it stands now."""
+    return getattr(step, STOOD) if step is not None and STOOD in step.PropertiesList else None
+
+
+def moved_since(step, body, other):
+    """The movement (in the design) from where the body of the step `other` stood for `step`, a step of `body`, to
+    where it stands now; None: it did not move, or `step` does not remember."""
+    place = stood(step)
+    if place is None:
+        return None
+    try:
+        home = other.getParentGeoFeatureGroup()
+    except Exception:
+        home = None
+    now = home.getGlobalPlacement() if home is not None else App.Placement()
+    then = (body.getGlobalPlacement() if body is not None else App.Placement()).multiply(place)
+    return None if now.isSame(then, 1e-9) else now.multiply(then.inverse())
+
+
+def moved_by(shape, move):
+    """A copy of `shape` (design coordinates), moved."""
+    out = baked(shape)
+    out.transformShape(move.toMatrix(), True)
+    return out
+
+
 def stood_on(step):
     """True while something is made from `step`. What only has it in its list (a component, a group) is not."""
     return any(step not in (getattr(user, "Group", None) or []) for user in step.InList)
