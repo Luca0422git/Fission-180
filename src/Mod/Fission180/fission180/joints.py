@@ -5724,8 +5724,7 @@ def rebuild_rigid_group(group, do_solve=True, but=None):
     `do_solve` nothing is solved (they are locked where they stand: a member's delete; `but`:
     what is being deleted, nothing is locked by it)."""
     doc = group.Document
-    for helper in helpers_of(group):
-        doc.removeObject(helper.Name)
+    helpers = helpers_of(group)
     members, refs = [], {}
     for member in _each_once(group.Members):
         try:
@@ -5733,6 +5732,12 @@ def rebuild_rigid_group(group, do_solve=True, but=None):
             members.append(member)
         except JointError as exc:  # its only body was deleted: nothing to hold it by
             log("%s: %s" % (group.Label, exc))
+    if members and _still_locked(group, helpers, members, refs):
+        if do_solve:
+            solve(doc)
+        return
+    for helper in helpers:
+        doc.removeObject(helper.Name)
     if len(members) < 2:
         return
     anchor = members[0]
@@ -5751,6 +5756,28 @@ def rebuild_rigid_group(group, do_solve=True, but=None):
         helper.Suppressed = bool(getattr(group, "Suppressed", False))
     if do_solve:
         solve(doc)
+
+
+def _still_locked(group, helpers, members, refs):
+    """The hidden joints of a rigid group are the ones that would be made again: the same members, held by the same
+    places, where they stand. (Its dialog made new ones as it opened, so a look at a group changed the design.)"""
+    if len(helpers) != len(members) - 1:
+        return False
+    frame = global_placement(members[0])
+    for member, helper in zip(members[1:], helpers):
+        if "Invalid" in helper.State or bool(helper.Suppressed) != bool(getattr(group, "Suppressed", False)):
+            return False
+        for prop, snap, ref in (
+            ("Reference1", "snap1", refs[member.Name]),
+            ("Reference2", "snap2", refs[members[0].Name]),
+        ):
+            there = getattr(helper, prop)
+            if not there or there[0] is not ref[0] or list(there[1]) != list(ref[1]):
+                return False
+            was, now = _json(helper, PROPS[snap]).get("local"), as_built_record(frame, ref)["local"]
+            if not was or max(abs(a - b) for a, b in zip(was, now)) > 1e-9:
+                return False
+    return True
 
 
 # -- as-built joints -------------------------------------------------------------------------------
