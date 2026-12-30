@@ -15,6 +15,8 @@ Part that is being edited.
      computed anew: it stays in Block
   G  a face of Stand extruded until it touches Block: joined to Stand, not a word of Block, which only stands there
   H  the other way round: Part active, a face of Stand picked: it belongs to the design itself
+  I  Extrude and Cylinder, a Join down into Block and one that only stands on it: the dialog knows that it touches Block
+     without laying faces on each other (the Cylinder that stands on it: once). An extrusion that starts 3 above touches nothing
   A again, shorter, with the other tools that follow the same rule: Box, Sphere, Torus and Gear on Block's top; Sweep, Loft
      and Pipe of sketches kept in Block; Code, whose part runs into Block and picks nothing of it"""
 
@@ -185,6 +187,38 @@ def words():
 
 
 SAID = "Block is in the component Part. Activate it to join to it."
+
+
+def start_above():
+    h.caught_up(panel())
+    ui.choose(panel().start, "Offset")
+
+
+def laid_on(count, said=True, most=0):
+    """How often the dialog lays faces on each other from here on, or (count) that it did so `most` times: it takes long
+    in a big body, and a picked face, or a point inside both, tells that the step touches Block."""
+
+    def step():
+        from fission180 import extrude_bodies as eb
+
+        if not count:
+            s["contact"], s["laid"] = eb._face_contact, 0
+
+            def laid(*args):
+                s["laid"] += 1
+                return s["contact"](*args)
+
+            eb._face_contact = laid
+            return
+        h.caught_up(panel())
+        eb._face_contact = s["contact"]
+        told = SAID in words(), "Touches no body" in words()
+        h.check("I: the dialog says why, if it touches Block", told == (said, not said), words())
+        h.check("I: faces are laid on each other %d times at most" % most, s["laid"] <= most, s["laid"])
+        panel().reject()
+
+    step.__name__ = "count" if not count else "not_laid"
+    return step
 
 
 def apart(letter, picked=True):
@@ -362,6 +396,12 @@ h.run(
         pick("Join"),
         h_words,
         active(None),
+        opened("Extrude", "Block", top), typed("-5"), pick("Cut"), laid_on(False), pick("Join"), laid_on(True),
+        opened("Extrude", "Block", top), typed("5"), laid_on(False), pick("Join"), laid_on(True),
+        opened("Extrude", "Block", top), typed("5"), start_above, typed("3", "start_offset"), laid_on(False), pick("Join"),
+        laid_on(True, said=False),
+        opened("Cylinder", "Block", top), typed("-4", "height"), pick("Cut"), laid_on(False), pick("Join"), laid_on(True),
+        opened("Cylinder", "Block", top), typed("4", "height"), laid_on(False), pick("Join"), laid_on(True, most=1),
         *short("Box", opened("Box", "Block", top, points=((10.0, 10.0), (20.0, 20.0))), typed("4", "height"),
                into=(typed("-4", "height"), typed("4", "height"))),
         *short("Sphere", opened("Sphere", "Block", top), typed("10", "diameter")),
