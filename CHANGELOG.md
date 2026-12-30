@@ -24,6 +24,9 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **Sketches with hundreds of lines** are solved up to five times as fast.
 - **Drawings:** a sheet with many edges is laid out and drawn sooner. Lines added by a command or a program are drawn alone, not the whole
   view again for each.
+- **A large drawing sheet** follows the mouse and is painted more than twice as fast. Printing it or saving it as a PDF or SVG file no longer computes
+  every view again: a PDF of four views with 1,300 holes took 13 seconds of work, now 2.
+- **Copies of a part** are no longer turned into triangles once more after each change.
 - Buttons and menus are no longer checked again and again while a design is being computed.
 
 ### Fixed: Fission 180 closed by itself
@@ -34,6 +37,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - A fillet or a sketch put on a brand-new edge or face no longer loses it when an earlier step is changed.
+- **The frames of a drawing's views** come back when a file could not be written. They were gone until the design was opened again.
+- **Toggle Frames** on a drawing sheet without a template no longer closes Fission.
 
 ### On the Quest
 
