@@ -134,7 +134,8 @@ class Trial:
         Job.before_end = lambda: there.append(len(self.seen.computed))
         now, computed, points = self.did(work, few, end_at, button="Cancel", cancelled="cancelled")
         Job.before_end = None
-        check("%s cancelled: it says so" % name, self.back == "cancelled" and there and len(points) <= 5, (self.back, points))
+        ended = self.back == "cancelled" and there and len(points) <= 5
+        check("%s cancelled: it says so" % name, ended, (self.back, points))
         check("... the design is as before", now == start, differ(start, now))
         again = [(i.name, i.status, i.state) for i in timeline_ops.timeline(doc, deps=False).items]
         check("... the timeline too", again == row, [p for p in zip(row, again) if p[0] != p[1]][:3])
@@ -182,7 +183,8 @@ def _slot_after(doc, name):
 
 
 def main():
-    from fission180 import in_pieces, in_pieces_ui, parameters, shell_rescue, timeline_core, timeline_ops, undo_fast
+    from fission180 import in_pieces, in_pieces_ui, parameters, picks, shell_rescue
+    from fission180 import timeline_core, timeline_ops, undo_fast
     from Fission180Tests.headless.look_cost_check import _stacked
 
     undo_fast.install()
@@ -288,6 +290,24 @@ def main():
         timeline_ops.toggle_suppress(doc, "Stud0")
         trial.as_in_one_go("Unsuppress", operations[-1][1], few, button="Cancel")
         trial.cancelled("Unsuppress", operations[-1][1], few)
+
+        # once all is computed, each later step is asked whether it still has the edges and faces it picked
+        undo, looked, put_back = list(doc.UndoNames), [], picks.put_back
+
+        def counted(design):
+            before = Job.looks
+            try:
+                return put_back(design)
+            finally:
+                looked.append(Job.looks - before)
+
+        picks.put_back = counted
+        try:
+            trial.did(operations[-1][1], few, button="Cancel")
+        finally:
+            picks.put_back = put_back
+        check("... looked at while the picks are compared", looked and min(looked) > 12, looked)
+        undo_to(doc, undo)
         timeline_ops.toggle_suppress(doc, "Stud0")
         same("... all there again", doc, start)
 

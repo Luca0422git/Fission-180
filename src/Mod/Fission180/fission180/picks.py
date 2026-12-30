@@ -1006,8 +1006,11 @@ def put_back(doc):
     deleted or suppressed again, a sketch on a side face the hole never touched lost the face
     and stayed red for good. Picks that are another element now go back too (_put_right). True
     when a pick changed (the caller recomputes)."""
+    from . import in_pieces_ui
+
     changed = False
     for obj in _steps_of_bodies(doc):
+        in_pieces_ui.look()  # (the window of a timeline operation: this takes up to half a second on a big design)
         changed = _put_back(obj) or changed
     return changed
 
