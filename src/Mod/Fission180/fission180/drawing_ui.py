@@ -12,15 +12,19 @@ D starts a dimension and Del deletes what is selected.
 
 import math
 import os
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import (
     commands,
+    doc_opened,
     drawing,
     drawing_cut,
+    drawing_drawn,
     drawing_exploded,
+    drawing_late,
     drawing_settings,
     drawing_tools,
     log,
@@ -54,14 +58,29 @@ OVERLAY_KEY = 0x5F0E  # QGraphicsItem data key (and value) marking Fission 180's
 OVERLAY_COLOR = "#ff8a1c"
 
 
+_LATER = []  # what _later has still to do: (when, the work)
+
+
 def _later(fn, *args, ms=0):
     def run():
+        if entry not in _LATER:
+            return  # (run_due was first)
+        _LATER.remove(entry)
         try:
             fn(*args)
         except Exception as exc:
             warn("drawing: %s" % exc)
 
+    entry = time.monotonic() + ms / 1000.0, run
+    _LATER.append(entry)
     QtCore.QTimer.singleShot(ms, run)
+
+
+def run_due():
+    """For who waits for a sheet in the middle of an AI call, which holds back all timers (ai/alive.py)."""
+    now = time.monotonic()
+    for entry in sorted((e for e in _LATER if e[0] <= now), key=lambda e: e[0]):
+        entry[1]()
 
 
 # ------------------------------------------------------------------ the page's tab
@@ -253,7 +272,8 @@ def open_drawing(page):
     except Exception:
         saved = False
     try:
-        page.ViewObject.show()
+        if not _bring_forward(page):
+            page.ViewObject.show()
         log("drawing %s shown (active: %s)" % (page.Label, getattr(active_page(), "Label", None)))
     except Exception as exc:
         warn("could not open %s: %s" % (page.Label, exc))
@@ -265,6 +285,23 @@ def open_drawing(page):
         _not_modified(gdoc)
         _later(_not_modified, gdoc, ms=0)
     _later(sync_mode, ms=50)
+
+
+def _bring_forward(page):
+    """The sheet's tab is there: it comes to the front as with a click on it. (ViewProviderPage.show builds the picture of
+    all its views once more: seconds with a big design.)"""
+    try:
+        views = Gui.getDocument(page.Document.Name).mdiViewsOfType(PAGE_VIEW)
+        if not any(drawing.same(view.getPage(), page) for view in views):
+            return False
+        tabs = drawing_late._tabs(page)  # (by its title: another design's sheet can have the same)
+        if len(tabs) != 1 or tabs[0][1] is None or not tabs[0][1].isVisible():
+            return False
+        _area().setActiveSubWindow(tabs[0][1])
+        return True
+    except Exception as exc:
+        log("tab of %s: %s" % (page.Label, exc))
+        return False
 
 
 def _not_modified(gdoc):
@@ -345,6 +382,11 @@ def enable():
     if STATE["observer"] is None:
         STATE["observer"] = _Observer()
         App.addDocumentObserver(STATE["observer"])
+        drawing_late.begin()
+        doc_opened.on_opened(drawing_late.opened)
+        drawing_drawn._watch()
+        STATE["late"] = drawing_late.Observer()
+        App.addDocumentObserver(STATE["late"])
     _DocWatch.ensure()  # (a design closing with a drawing tab open: _leave_sheets)
     if STATE["input"] is None:
         STATE["input"] = PageInput()
@@ -362,6 +404,7 @@ def disable():
     if STATE["observer"] is not None:
         try:
             App.removeDocumentObserver(STATE["observer"])
+            App.removeDocumentObserver(STATE["late"])
         except Exception:
             pass
         STATE["observer"] = None
@@ -399,6 +442,8 @@ def sync_mode():
             warn("sheet bar: %s" % exc)
     if gv is not None:
         _bring_in_sight(gv)
+    if page is not None:
+        drawing_late.needed(page)  # (it was behind the design while that changed)
     current = taskui.current()
     if isinstance(current, DrawingPanel) and (page is None or not drawing.same(current.page, page)):
         current.finish()  # another tab: the drawing command ends, like Fusion's
@@ -547,6 +592,7 @@ class _Observer:
             return
         holders = [doc.getObject(n) for n in names]
         views = drawing.views_inside(doc, [o for o in holders if o is not None])
+        views = [v for v in views if not drawing_late.put_off(drawing.page_of(v), [v.Name])]
         if not views:
             return
         from . import drawing_track  # the dimensions on them land on the moved edges
@@ -595,16 +641,32 @@ def refresh_drawings(doc_name, again=True, gen=None):
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None or getattr(doc, "Restoring", False):
         return
+    for page in drawing.all_pages(doc):
+        if drawing_late.waiting(page) and drawing_late.follows(page):
+            drawing_late.needed(page)  # (which looks after all sheets in its turn)
+            return
+    with drawing_late.mark_kept(doc):
+        _refresh_drawings(doc, again, gen)
+
+
+def _refresh_drawings(doc, again, gen):
+    doc_name = doc.Name
+    pages = [page for page in drawing.all_pages(doc) if not drawing_late.put_off(page, changed=again)]
+    if not pages:
+        return  # (nobody sees them)
     if again:
+        drawing_drawn.new_change(v for page in pages for v in drawing.all_views(page))
         # a big view's lines can come later than this first look: annotations, marks
         # and extensions that follow edges look once more (it changes only what moved):
         # as soon as TechDraw has drawn the views, and once more after a fixed time
         gen = _GENERATION[doc_name] = _GENERATION.get(doc_name, 0) + 1
         _later(_refresh_when_drawn, doc_name, 0, gen, ms=100)
-        _later(refresh_drawings, doc_name, False, gen, ms=LATE_REFRESH_MS)
+        _later(_look_late, doc_name, gen, ms=LATE_REFRESH_MS)
     else:
         _later(_watch_depth, doc_name, 0, gen, ms=DEPTH_WATCH_MS[0])
-    for page in drawing.all_pages(doc):
+    for page in pages:
+        if again and drawing_late.being_drawn(page) and hlr_busy():
+            continue  # (its lines are the old ones still: the look when they are there)
         if not again:  # (the looks once TechDraw has drawn the views, not the first one)
             try:
                 from . import drawing_track  # dimensions back on the edges they measure
@@ -628,8 +690,31 @@ def refresh_drawings(doc_name, again=True, gen=None):
         from . import drawing_track
 
         drawing_track.tell_hidden(doc_name)  # (dimensions whose edges are gone)
+        _all_drawn(doc_name, last=True)
     if any(d == doc_name for d, _n in drawing_exploded.STALE):
         recompute_stale(doc_name)
+    elif not again and _at_work(doc) and _more_looks(doc_name, gen):
+        _later(_refresh_when_drawn, doc_name, 0, gen, ms=100)  # (this look had some drawn again)
+
+
+MOST_LOOKS = 6
+_LOOKS = {}  # design -> [which first look, further looks since]
+
+
+def _more_looks(doc_name, gen):
+    """A look that has a view drawn again is followed by one at what came of it, a few times at most."""
+    if _LOOKS.get(doc_name, [None])[0] != gen:
+        _LOOKS[doc_name] = [gen, 0]
+    _LOOKS[doc_name][1] += 1
+    return _LOOKS[doc_name][1] <= MOST_LOOKS
+
+
+def _all_drawn(doc_name, last=False):
+    """The sheets are right, unless some of their views are drawn once more."""
+    doc = App.getDocument(doc_name)
+    busy = _at_work(doc) or any(d == doc_name for d, _n in drawing_exploded.STALE)
+    for page in drawing.all_pages(doc):
+        drawing_late.looked_after(page, busy, last)
 
 
 def hlr_busy():
@@ -639,6 +724,19 @@ def hlr_busy():
         return QtCore.QThreadPool.globalInstance().activeThreadCount() > 0
     except Exception:
         return False
+
+
+def _at_work(doc):
+    """The design computes, or lines of its drawings are still to come."""
+    if getattr(doc, "Recomputing", False):
+        return True
+    return drawing_drawn.arriving(v for page in drawing.all_pages(doc) for v in drawing.all_views(page))
+
+
+def _look_late(doc_name, gen):
+    """While TechDraw still draws, the look that comes when it has done so is enough: its lines are the old ones."""
+    if not hlr_busy():
+        refresh_drawings(doc_name, False, gen)
 
 
 def recompute_stale(doc_name, tries=0):
@@ -651,22 +749,26 @@ def recompute_stale(doc_name, tries=0):
     if doc is None:
         drawing_exploded.STALE.difference_update({(doc_name, n) for n in stale})
         return
-    if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
+    if _at_work(doc) and tries < 1200:
         STATE["stale_timer"] = True
         _later(recompute_stale, doc_name, tries + 1, ms=100)
         return
     STATE["stale_timer"] = False
     drawing_exploded.STALE.difference_update({(doc_name, n) for n in stale})
-    asked = STATE.setdefault("redrawn", {}).setdefault(doc_name, {})
+    asked = STATE.setdefault("redrawn", {}).setdefault(doc_name, set())
     for name in stale:
         view = doc.getObject(name)
         if not drawing.alive(view):
             continue
+        if view.TypeId == drawing.DETAIL and drawing._get(view.BaseView, "Name", "") in stale:
+            if drawing.is_section(view.BaseView):
+                drawing_drawn.not_yet(view)  # (TechDraw draws it itself when it has cut the section)
+                continue
         try:
-            before = asked.get(name)
-            asked[name] = (_lines_key(view), before[1] + 1 if before else 0)
+            asked.add(name)
             view.touch()
             view.recompute()
+            view.purgeTouched()  # (else the next change of the design draws it once more)
         except Exception as exc:
             warn("view %s not drawn again: %s" % (name, exc))
     for page in drawing.all_pages(doc):
@@ -683,11 +785,12 @@ def _follow_when_drawn(doc_name, tries=0):
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None:
         return
-    busy = hlr_busy() or getattr(doc, "Recomputing", False)
+    busy = _at_work(doc)
     _note_wait(doc_name, busy)
     if busy and tries < 1200:
         _later(_follow_when_drawn, doc_name, tries + 1, ms=100)
         return
+    drawn = [doc.getObject(name) for name in STATE.get("redrawn", {}).get(doc_name, ())]
     if _redraw_dropped(doc):
         recompute_stale(doc_name)  # (it follows again once those are drawn)
         return
@@ -697,42 +800,23 @@ def _follow_when_drawn(doc_name, tries=0):
             drawing.follow_balloons(page)
         except Exception as exc:
             warn("balloons of %s: %s" % (page.Label, exc))
-
-
-REDRAW_TRIES = 3
-
-
-def _lines_key(view):
-    """What a view's lines are now, to tell whether TechDraw drew it again."""
-    try:
-        edges = view.getVisibleEdges(True)
-    except Exception:
-        return None
-    key = []
-    for edge in edges:
-        box = edge.BoundBox
-        key.append((round(box.XMin, 4), round(box.YMin, 4), round(box.XMax, 4), round(box.YMax, 4)))
-    return tuple(sorted(key))
+    if any(drawing.alive(view) and (drawing.is_section(view) or view.TypeId == drawing.DETAIL) for view in drawn):
+        refresh_drawings(doc_name, False, _GENERATION.get(doc_name))  # (what stands on them)
+    else:
+        _all_drawn(doc_name)
 
 
 def _redraw_dropped(doc):
-    """True when a view recompute_stale asked to draw again still has the very lines it had,
-    and is noted as stale again. TechDraw draws a view in a thread and drops a recompute that
-    comes while it still counts itself drawing, a moment after its thread has ended (an
-    exploded view stayed with its old lines for good, now and then: units hunt, the real
-    click). Asked again at most REDRAW_TRIES times (a view whose lines do not change)."""
-    asked = STATE.get("redrawn", {}).pop(doc.Name, {})
-    again = {}
-    for name, (before, tries) in asked.items():
-        view = doc.getObject(name)
-        if not drawing.alive(view) or before is None or tries >= REDRAW_TRIES:
-            continue
-        if _lines_key(view) == before:
-            again[name] = (before, tries)
+    """True when TechDraw did not draw a view recompute_stale asked for, which is noted as stale
+    again. It draws a view in a thread and drops a recompute that comes while it still counts
+    itself drawing, a moment after its thread has ended (an exploded view stayed with its old
+    lines for good, now and then: units hunt, the real click)."""
+    asked = STATE.get("redrawn", {}).pop(doc.Name, ())
+    again = [view for view in map(doc.getObject, asked) if drawing.alive(view)]
+    again = drawing_drawn.ask_again(again)
     if not again:
         return False
-    STATE.setdefault("redrawn", {})[doc.Name] = again
-    drawing_exploded.STALE.update((doc.Name, n) for n in again)
+    drawing_exploded.STALE.update((doc.Name, view.Name) for view in again)
     log("drawing: %d view(s) drawn again (TechDraw had dropped it)" % len(again))
     return True
 
@@ -747,7 +831,7 @@ def _refresh_when_drawn(doc_name, tries=0, gen=None):
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None:
         return
-    busy = hlr_busy() or getattr(doc, "Recomputing", False)
+    busy = _at_work(doc)
     _note_wait(doc_name, busy)
     if busy and tries < 1200:
         _later(_refresh_when_drawn, doc_name, tries + 1, gen, ms=100)
@@ -775,9 +859,14 @@ def _watch_depth(doc_name, step=0, gen=None):
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None or getattr(doc, "Restoring", False):
         return
+    if _at_work(doc):  # (the lines are the old ones still)
+        _later(_watch_depth, doc_name, step, gen, ms=500)
+        return
     found = False
     try:
         for page in drawing.all_pages(doc):
+            if drawing_late.put_off(page, changed=False):
+                continue
             for view in drawing.all_views(page):
                 kind = view.TypeId
                 if kind == drawing.SECTION or kind in (drawing.COMPLEX, drawing.DETAIL):

@@ -261,12 +261,21 @@ def unturned(view, edge):
     return edge
 
 
+def _right_now(view):
+    """A view that waits, its sheet behind the design, is drawn before it is read."""
+    from . import drawing_late
+
+    drawing_late.read(view)
+
+
 def view_edge(view, name):
     """view.getEdgeBySelection(name) in the view's own directions (raises as it does)."""
+    _right_now(view)
     return unturned(view, view.getEdgeBySelection(name))
 
 
 def view_vertex(view, name):
+    _right_now(view)
     return unturned(view, view.getVertexBySelection(name))
 
 
@@ -332,6 +341,7 @@ def view_extent(view):
 
 
 def has_geometry(view):
+    _right_now(view)
     try:
         return bool(view.getVisibleEdges())
     except Exception:
@@ -1985,13 +1995,14 @@ def set_section_depth(section, mode, value=0.0):
 def refresh_depth(view):
     """A Slice / Distance section follows the design: the lines beyond its depth are
     worked out again when its lines or the parts changed. True when it changed."""
-    if view.TypeId == DETAIL:
-        from . import drawing_cut
+    from . import drawing_cut, drawing_depth, drawing_drawn
 
+    if view.TypeId == DETAIL:
+        if drawing_drawn.lost(view) or drawing_drawn.lost(view.BaseView):
+            return False  # (it is drawn first)
         return drawing_cut.refresh(view)
     if not is_section(view):
         return False
-    from . import drawing_cut, drawing_depth, drawing_drawn
 
     with drawing_drawn.looked_at([view]), drawing_depth.one_look():
         changed = drawing_depth.refresh(view)
@@ -2376,6 +2387,7 @@ def place_dimension(dim, position):
 def dimension_value(dim):
     if not dim.References2D and not list(_get(dim, "References3D", []) or []):
         return None  # (put aside, what it measured is gone: drawing_track)
+    _right_now(dim)
     try:
         return float(dim.getRawValue())
     except Exception:
@@ -4187,20 +4199,6 @@ def _placed_key(view):
     return json.dumps(sorted(parts)) if parts else ""
 
 
-def _lines_key(view):
-    """A short summary of the lines a view has drawn (they change when TechDraw draws the
-    view again with the parts elsewhere)."""
-    total, count = 0.0, 0
-    for edge in _visible_edges_local(view):
-        try:
-            box = edge.BoundBox
-        except Exception:
-            continue
-        count += 1
-        total += box.XMin + 2.0 * box.YMin + 3.0 * box.XMax + 5.0 * box.YMax
-    return "%d:%.6f" % (count, total)
-
-
 def _techdraw_busy():
     """With the window: TechDraw is still working out a view's lines in Qt's thread pool
     (what the views show is their old lines until it is done)."""
@@ -4224,10 +4222,12 @@ def just_drawn(views):
     follow_placements drew every new view a second time (a gearbox's four: 40 s more)."""
     if App.GuiUp:
         return
+    from . import drawing_drawn
+
     for view in views:
         try:
             if alive(view):
-                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), _lines_key(view))
+                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), drawing_drawn.mark(view))
         except Exception as exc:
             log("view just drawn: %s" % exc)
 
@@ -4241,6 +4241,8 @@ def follow_placements(page):
     drawing_exploded.STALE (drawn once TechDraw is idle), without it at once. While
     TechDraw is still drawing (with the window), nothing is decided: a later look does.
     Returns the names of the views to be drawn again."""
+    from . import drawing_drawn
+
     if _techdraw_busy():
         return []
     doc = page.Document
@@ -4253,7 +4255,7 @@ def follow_placements(page):
         old = _PLACED.get(memo)
         # (the lines are read at every look: a view drawn again meanwhile for any reason,
         # this module's own request included, is then known to show the parts as they stand)
-        lines = _lines_key(view)
+        lines = drawing_drawn.mark(view)
         _PLACED[memo] = (key, lines)
         if old is None and not App.GuiUp:
             again.append(view)  # (without the window nobody saw what moved before this look)
@@ -4270,7 +4272,7 @@ def follow_placements(page):
             view.recompute()
         except Exception as exc:
             warn("view %s: %s" % (view.Label, exc))
-        _PLACED[(doc.Name, view.Name)] = (_placed_key(view), _lines_key(view))
+        _PLACED[(doc.Name, view.Name)] = (_placed_key(view), drawing_drawn.mark(view))
     if again:
         log("drawing %s: %d view(s) drawn again (a component moved)" % (page.Label, len(again)))
     return [v.Name for v in again]
@@ -4399,6 +4401,11 @@ def _refresh(page):
         changed |= bool(redrawing)
     except Exception as exc:
         warn("moved components: %s" % exc)
+    if App.GuiUp and not _techdraw_busy():
+        from . import drawing_drawn, drawing_exploded
+
+        for view in drawing_drawn.ask_again(all_views(page)):
+            drawing_exploded.STALE.add((page.Document.Name, view.Name))
     if not App.GuiUp:
         # (with the window drawing_ui does it once TechDraw has drawn the views)
         from . import drawing_track
@@ -4672,9 +4679,9 @@ def delete_drawing(page):
 def export_pdf(page, path):
     """The sheet as a PDF with layers, searchable text, links and metadata
     (drawing_pdf_export.py; needs FreeCAD's GUI: TechDraw prints its own page view)."""
-    from . import drawing_pdf_export, turns
+    from . import drawing_late, drawing_pdf_export
 
-    turns.finish()  # (what follows the last change of the design)
+    drawing_late.must_be_ready([page])
     return drawing_pdf_export.export([page], path)
 
 
@@ -4694,9 +4701,9 @@ def print_pdf(page, path):
     """The sheet as TechDraw prints it (Qt's PDF writer), nothing added."""
     import TechDrawGui
 
-    from . import turns
+    from . import drawing_late
 
-    turns.finish()
+    drawing_late.must_be_ready([page])
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
@@ -4710,9 +4717,9 @@ def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
     centre lines on their own layers), dimensions, text, balloons and the parts list. Its
     numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
-    from . import turns
+    from . import drawing_late
 
-    turns.finish()
+    drawing_late.must_be_ready([page])
     dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)

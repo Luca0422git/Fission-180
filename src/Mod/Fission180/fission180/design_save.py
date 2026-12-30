@@ -101,6 +101,30 @@ def whole(path):
         return False
 
 
+def note(path):
+    """The words at the end of a design file, which no reader of designs looks at: FreeCAD writes "FreeCAD Document" there."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return archive.comment.decode("utf-8", "replace")
+    except Exception:
+        return ""
+
+
+def add_note(path, text):
+    """`text` after the words at the end of a design file that was just written. (They are gone with the next save.)"""
+    with open(path, "r+b") as file:
+        size = file.seek(0, 2)
+        start = file.seek(max(0, size - 66000))
+        tail = file.read()
+        end = tail.rfind(b"PK\x05\x06")
+        words_there = tail[end + 22 :] if end >= 0 else b""
+        if end < 0 or struct.unpack("<H", tail[end + 20 : end + 22])[0] != len(words_there):
+            raise ValueError("no list of its parts at the end")
+        words_there += text.encode("utf-8")
+        file.seek(start + end + 20)
+        file.write(struct.pack("<H", len(words_there)) + words_there)
+
+
 _PARTS = re.compile(r'\bfile="([^"/\\]+\.(?:brp|bin|bms))"')
 
 

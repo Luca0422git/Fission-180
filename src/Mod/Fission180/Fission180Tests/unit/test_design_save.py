@@ -91,6 +91,21 @@ class Packing(unittest.TestCase):
             self.assertEqual(archive.read("Box.SuppressedShape.bin"), ds.NO_SHAPE)
             self.assertEqual(archive.read("Empty.txt"), b"")
 
+    def test_a_note_at_the_end(self):
+        """Which sheets were not drawn yet when the file was written (drawing_late)."""
+        before = self.read()[0]
+        for text in ("; one, two", "; \u00e4"):
+            ds.add_note(self.path, text)
+        self.assertEqual(ds.note(self.path), "FreeCAD Document; one, two; \u00e4")
+        self.assertEqual(self.read()[0], before)
+        self.assertTrue(ds.whole(self.path))
+        ds.finish_copy(self.path)
+        self.assertEqual(ds.note(self.path), "FreeCAD Document; one, two; \u00e4")
+        with open(self.path, "ab") as file:
+            file.write(b"more")
+        self.assertRaises(ValueError, ds.add_note, self.path, "x")
+        self.assertEqual(ds.note(os.path.join(self.root, "none")), "")
+
     def test_finished_under_its_own_name(self):
         before, size = self.read(), os.path.getsize(self.path)
         ds.finish_copy(self.path)

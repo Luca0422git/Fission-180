@@ -1013,10 +1013,13 @@ def _write_design(doc, path=None, note=None):
     (Saved: its local copy is for the version's record). Raises design_save.SaveError. In VR
     the headset first shows `note` ("Saving a version of Bracket…"): its picture stands still
     while FreeCAD writes (vr_feedback.busy)."""
-    from . import locations_ui, save_progress, vr_feedback
+    from . import drawing_late, locations_ui, save_progress, vr_feedback
 
     turns.finish()  # (before it is asked whether the design is as it was saved)
     target = path or doc.FileName
+    drawing_late.ready(  # (after Save Without the file holds them as they were: opened, they are drawn)
+        doc, "Drawing the sheets, which follow the design, for the file...", cancel="Save Without"
+    )
     folder = os.path.dirname(os.path.abspath(target))
     note = note or "Saving %s…" % core.design_name(target)
     remote = locations_ui.is_remote(folder)
