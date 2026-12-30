@@ -2212,6 +2212,8 @@ class JointProxy(_JointBase):
             # wrong and stayed so: after Undo and Redo the pin no longer slid in its slot
             return
         if prop in ("Reference1", "Reference2"):
+            if (joint.Document.Name, joint.Name) in _GOING:
+                return
             if _RENAMED:
                 _RENAMED[-1].add(joint.Name)
                 return
@@ -6180,6 +6182,30 @@ def follow_once(doc):
                 warn("joints: %s" % exc)
 
 
+# (design, joint) being deleted: FreeCAD empties its references, and the joint was worked out for each of them once more
+_GOING = set()
+_BARE = set()  # (design, step) of a component being deleted, whose joints have gone (leaving)
+
+
+@contextlib.contextmanager
+def leaving(component):
+    """In this block `component` is deleted with its bodies; what hangs on it goes first, once. The watch below did it for
+    each step of a body, for the body and for the component: the locks of a rigid group were made anew at the body, and
+    all of them again at the component."""
+    from . import components
+
+    doc = component.Document
+    if assembly(doc) is not None:
+        remove_joints_of(component)
+    bare = {(doc.Name, step.Name) for body in components.bodies_in(doc, component) for step in body.Group}
+    _BARE.update(bare)
+    try:
+        with follow_once(doc):
+            yield
+    finally:
+        _BARE.difference_update(bare)
+
+
 class _DeleteWatch:
     """Removes a part's joints while the part itself is being deleted (same undo step as
     the delete, whoever deletes it: the browser, the timeline, a component's Delete, a
@@ -6196,12 +6222,14 @@ class _DeleteWatch:
     def slotDeletedDocument(self, doc):
         self.closing.add(doc.Name)
         forget_marker(doc)
+        _GOING.difference_update([going for going in _GOING if going[0] == doc.Name])
 
     # which joints the history marker stands before (rolled_back_names) is kept until the
     # marker moves (a body's Tip, the marker's note in the document's Meta) or the steps
     # change (made, deleted, moved between components, undo, redo, a file opened)
     def slotCreatedObject(self, obj):
         forget_marker(obj.Document)
+        _GOING.discard((obj.Document.Name, obj.Name))  # (an Undo brings it back under its name)
 
     def slotUndoDocument(self, doc):
         forget_marker(doc)
@@ -6241,8 +6269,10 @@ class _DeleteWatch:
             forget_marker(doc)
             if doc is None or App.isRestoring() or getattr(doc, "Transacting", False):
                 return
-            if doc.Name in self.closing or assembly(doc) is None:
+            if doc.Name in self.closing or assembly(doc) is None or (doc.Name, obj.Name) in _BARE:
                 return
+            if is_joint(obj) or is_helper(obj):
+                _GOING.add((doc.Name, obj.Name))
             if is_part(obj) or obj.TypeId in ("PartDesign::Body", "App::Part"):
                 name = obj.Name
                 remove_joints_of(obj)

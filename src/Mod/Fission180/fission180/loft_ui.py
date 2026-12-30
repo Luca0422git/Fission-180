@@ -27,6 +27,7 @@ import FreeCADGui as Gui
 from . import bodies_row_ui, commands, curve_pick, curves, extrude, extrude_finish, log
 from . import extrude_bodies, loft, loft_dots_ui, loft_ends_core
 from . import preview, profile_pick, taskui, ui_icon_path, warn
+from . import proposed_operation
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
 from .hole_common import SelectionField
@@ -116,7 +117,7 @@ def _picked_points():
     return points
 
 
-class LoftPanel(extrude_finish.SaysWhy, Panel):
+class LoftPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     title = "Loft"
     icon = "loft"
     last = None
@@ -148,7 +149,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
-        self._solid = bodies_row_ui.TestSolid()  # what the change is tested with
+        self._solid = proposed_operation.TestSolid()  # what the change is tested with
         self.active = "profiles"
         self.picker = None
         self.overlay = None
@@ -506,11 +507,12 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self._show_bodies_row()
         self._sync_dots()
 
+    def _picks(self):
+        return list(self.profiles), list(self.rails), self.centerline
+
     def _tool(self):
-        picks = list(self.profiles), list(self.rails), self.centerline
         return self._solid.of(
-            picks,
-            self.options,
+            self._made_of(),
             lambda: loft.tool_shape(self.profiles, self.rails, self.centerline, self.options),
         )
 
@@ -558,7 +560,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self._refresh_picks()
         self._collect()
         if len(self.profiles) < 2:
-            self._auto_operation()  # (else the preview asks, right below)
+            self._propose_anew()  # (else the preview asks, right below)
+            self._propose()
         if len(self.profiles) >= 2:
             self._picks_changed()
             self._timer.stop()
@@ -983,25 +986,27 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self.user_picked_operation = True
         self._changed()
 
-    def _auto_operation(self):
+    def _proposal(self):
         """Fusion: lofting into material becomes a cut, out of it a join, a new body when
         there is no solid yet. Every shown body counts, of any component
         (extrude_bodies.auto_into): a loft pushed into another body cuts it, which the
         Bodies to Cut row then lists (only the profile's own body counted before
-        2026-12-17). A hidden body never counts (wave 7, fix-9)."""
+        2026-12-17). A hidden body never counts (wave 7, fix-9).
+        Asked in steps (proposed_operation.py); None: nothing to propose."""
         if self.user_picked_operation:
-            return
+            return None
         if not extrude_bodies.any_solid(self.doc, self.target):
-            wanted = "new_body"  # Fusion shows it from the start when there is no solid yet
-        elif len(self.profiles) < 2:
-            return
-        else:
-            try:
-                tool = self._tool()
-            except Exception:
-                return
-            wanted = extrude_bodies.auto_into(self.doc, tool, self.target)[0]
-        if wanted != self.options["operation"]:
+            return "new_body"  # Fusion shows it from the start when there is no solid yet
+        if len(self.profiles) < 2:
+            return None
+        try:
+            tool = self._tool()
+        except Exception:
+            return None
+        return (yield from extrude_bodies.auto_into_in_steps(self.doc, tool, self.target))[0]
+
+    def _proposed(self, wanted):
+        if wanted is not None and wanted != self.options["operation"]:
             self.options["operation"] = wanted
             self._quiet = True
             curve_pick.set_combo(self.operation, wanted)
@@ -1010,8 +1015,9 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
     def _changed(self):
         self._update_visibility()
         self._collect()
-        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, _apply, so the
-        # digits of a typed value and the moves of a drag do not each wait for it; as in Extrude)
+        # (the operation proposed asks every body in the way: decided when the preview is rebuilt, so the digits of
+        # a typed value and the moves of a drag do not each wait for it)
+        self._propose_anew()
         self.dirty = True
         self.schedule()
 
@@ -1020,6 +1026,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             return
         try:
             if self.dirty:
+                if self._proposal_waits():
+                    return  # (it comes back in the next turn)
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
@@ -1031,7 +1039,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
     def _apply(self):
         """The change worked in: the operation proposed for it, then the step."""
         with self._solid:
-            self._auto_operation()
+            self._propose()
             self._apply_now()
 
     def _apply_now(self):

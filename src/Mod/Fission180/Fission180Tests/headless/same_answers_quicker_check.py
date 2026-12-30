@@ -21,6 +21,8 @@ timed. The parts are made up here.
 
 Prints "[Fission 180] same answers OK|BAD <what>" per check, and "... done <n>"."""
 
+import itertools
+
 import FreeCAD as App
 import Part
 
@@ -215,10 +217,40 @@ def _info():
     _say(blend.info_of(plate.reversed()) is not first, "info: not for the part inside out")
 
 
+def _inside_often(solid):
+    """Many points in parts of few faces, each a tenth of a second long by the check's own clock."""
+    beats, real = itertools.count(), inside_solid._clock
+    inside_solid._clock = lambda: next(beats) * 0.1
+    spots = [V(4 * i, 4 * i, 1) for i in range(6)]
+    want = [solid.isInside(p, 1e-6, True) for p in spots]
+    try:
+        inside_solid._SPENT[0] = 0.0
+        first, second = inside_solid.Inside(solid), inside_solid.Inside(solid)
+        got = [first.holds(spots[0], 1e-6, True), second.holds(spots[1], 1e-6, True), first.holds(spots[2], 1e-6, True)]
+        _say(first._asked is False and "found" not in inside_solid._OCC, "inside: nor for a few points in them")
+        got += [first.holds(p, 1e-6, True) for p in spots[3:]]
+        _say(bool(first._asked), "inside: the solid is read once isInside took as long as reading in the reader")
+        _say(got == want, "inside: the same answers before and after")
+        inside_solid._OCC["found"] = None  # (a FreeCAD without pythonocc)
+        made, real_made = [], inside_solid.Inside._made
+        inside_solid.Inside._made = lambda self: made.append(1) or real_made(self)
+        try:
+            third = inside_solid.Inside(solid)
+            got = [third.holds(p, 1e-6, True) for p in spots]
+        finally:
+            inside_solid.Inside._made = real_made
+        _say(got == want and len(made) == 1, "inside: without pythonocc isInside is asked, and it is not looked for again")
+    finally:
+        inside_solid._clock = real
+        inside_solid._SPENT[0] = 0.0
+        inside_solid._OCC.clear()
+
+
 def _inside():
     few = inside_solid.Inside(_plate(2).Solids[0])
     few.holds(V(1, 1, 1), 1e-6, True)
     _say(few._asked is False and "found" not in inside_solid._OCC, "inside: nothing read in for a part of few faces")
+    _inside_often(_plate(2).Solids[0])
     inside_solid.FEW[0] = 0
     ball = Part.makeSphere(7.0, V(5, 5, 5))
     for what, solid in (("a plate", _plate(3)), ("a ball less a box", ball.cut(Part.makeBox(9, 9, 9))), ("a torus", Part.makeTorus(9, 3))):
