@@ -302,6 +302,21 @@ def words(obj):
     return ""
 
 
+def on_purpose(step):
+    """`step`, made by an older Fission 180, is worked out anew now (upgrade.py) and is to come out other than it was
+    saved: nothing is said of it, nor of the hidden steps it has. Never raises."""
+    try:
+        doc = step.Document
+        for name in list(_saved.get(doc.Name, ())):
+            one = doc.getObject(name)
+            if one is None or one is step or _shown(one) is step:
+                gone(doc, name)
+    except Exception as exc:
+        from . import _remember
+
+        _remember("info", "a step of an older version, made anew: %s" % exc)
+
+
 def gone(doc, name=None):
     """A design is closed, a step of it deleted (Revert: all of them)."""
     for kept in (_saved, _said):

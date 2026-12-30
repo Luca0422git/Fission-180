@@ -110,7 +110,8 @@ def ok(end=None, at=3):
 
 
 def cut_and_ok(end=None, at=3):
-    blend_steps.choose(panel().operation, "Cut")
+    # (set, not chosen by hand: on a busy machine the preview had begun before the list was closed)
+    panel().operation.setCurrentIndex(panel().operation.findText("Cut"))
     h.check("the change waits when OK is pressed", panel().dirty)
     ok(end, at)
 
