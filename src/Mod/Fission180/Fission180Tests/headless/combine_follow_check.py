@@ -281,6 +281,7 @@ def case_wrong_answers():
     import Part
 
     from fission180 import boolean_guard, combine
+    from fission180.piecewise import in_pieces
 
     real = boolean_guard._do
     cube = Part.makeBox(10, 10, 10)
@@ -290,12 +291,16 @@ def case_wrong_answers():
         c.translate(App.Vector(*v))
         copies.append(c)
 
+    @in_pieces
     def drops_two(base, tools, operation, fuzzy=0.0, one_by_one=False):
+        yield
         if operation == "join" and not fuzzy and not one_by_one:
             return real(base, [t for i, t in enumerate(tools) if i not in (2, 5)], operation)
         return real(base, tools, operation, fuzzy, one_by_one)
 
+    @in_pieces
     def grows(base, tools, operation, fuzzy=0.0, one_by_one=False):
+        yield
         if operation == "cut":  # every way: more material, in 128 pieces
             extra = [Part.makeBox(0.5, 0.5, 0.5, App.Vector(30 + i, 0, 0)) for i in range(127)]
             return Part.makeCompound([base.copy()] + extra)
