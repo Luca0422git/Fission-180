@@ -49,7 +49,7 @@ import tempfile
 import threading
 import time
 
-from . import busy_core as core, busy_look, log, warn
+from . import busy_core as core, busy_look, in_pieces, log, warn
 
 GROUP = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
 KEY = "ShowWorking"
@@ -678,6 +678,8 @@ class _Watch:
         _end(_find("save", doc.Name))
 
     def slotBeforeRecomputeDocument(self, doc):
+        if in_pieces.unfinished(doc) and in_pieces.going():
+            return  # (a few steps of many: the words are "Finishing the sketch: 8 of 40 steps")
         try:
             _begin("Rebuilding the design", quiet_name=True, loose=("rebuild", doc.Name))
         except Exception as exc:

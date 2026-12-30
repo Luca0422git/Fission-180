@@ -329,39 +329,44 @@ def hush():
 def leave_edit():
     """Finish the edit in progress. A sketch is closed with FreeCAD's own Finish Sketch,
     which first stops the active drawing tool: a plain resetEdit() with a tool still
-    running crashes FreeCAD 1.1 (SketcherGui solver update on a closing view)."""
+    running crashes FreeCAD 1.1 (SketcherGui solver update on a closing view). False when
+    the person stopped the computing of what is made from the sketch."""
     gdoc = Gui.ActiveDocument
     if gdoc is None or gdoc.getInEdit() is None:
-        return
+        return True
     obj = gdoc.getInEdit().Object
     sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
     from .preview import keys_wait
 
     with keys_wait():  # (F6 pressed right after Finish Sketch was thrown away)
-        _leave(gdoc, sketch)
+        return _leave(gdoc, sketch)
 
 
 def _leave(gdoc, sketch):
-    if sketch is not None:
-        try:
-            from . import sketch_mode
-
-            session = sketch_mode.current()
-            if session is not None:
-                # A value typed in the dimension box is set before the sketch closes (and is
-                # recomputed with it), whatever closes the sketch: a ribbon command, Finish.
-                session.close_editor(commit=True)
-        except Exception as exc:
-            warn("dimension box: %s" % exc)
-        Gui.runCommand("Sketcher_LeaveSketch")
-    else:
+    if sketch is None:
         gdoc.resetEdit()
-    if App.ActiveDocument is not None:
-        App.ActiveDocument.recompute()
-    if sketch is not None:
-        from . import view_fit
+        if App.ActiveDocument is not None:
+            App.ActiveDocument.recompute()
+        return True
+    from . import sketch_put_back, view_fit
 
-        view_fit.after_sketch(sketch)
+    try:
+        from . import sketch_mode
+
+        session = sketch_mode.current()
+        if session is not None:
+            # A value typed in the dimension box is set before the sketch closes (and is
+            # recomputed with it), whatever closes the sketch: a ribbon command, Finish.
+            session.close_editor(commit=True)
+    except Exception as exc:
+        warn("dimension box: %s" % exc)
+    whole = sketch_put_back.finish(sketch)
+    with sketch_put_back.left_waiting(sketch.Document, stopped=not whole):
+        Gui.runCommand("Sketcher_LeaveSketch")
+        if App.ActiveDocument is not None:
+            App.ActiveDocument.recompute()
+    view_fit.after_sketch(sketch)
+    return whole
 
 
 def finish_open_dialog():

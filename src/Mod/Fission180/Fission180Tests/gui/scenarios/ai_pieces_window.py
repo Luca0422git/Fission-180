@@ -161,11 +161,11 @@ class Steps:
 
 def change(end=None):
     """The AI's change, each step a piece of its own, with all of BETWEEN; end(): what ends it after that."""
-    from fission180 import design_save
+    from fission180 import design_save, in_pieces
     from fission180.ai import alive, compute, progress
 
     doc, first, seen = design(), design().getObject("Base"), {"did": [], "fired": [], "dialogs": [], "copies": []}
-    kept, write = (compute.FIRST, compute.PIECE_S, progress.SHOW_AFTER, progress.step), design_save.write_copy
+    kept, write = (in_pieces.FIRST, in_pieces.PIECE_S, progress.SHOW_AFTER, progress.step), design_save.write_copy
     watch, rec, todo = Steps(), recovery(), list(BETWEEN)
 
     def fired(name, timer):
@@ -204,7 +204,7 @@ def change(end=None):
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.getObject(s["other"]))
     seen["picked"] = picked()
-    compute.FIRST, compute.PIECE_S, progress.SHOW_AFTER, progress.step = 1, 0.0, 0.0, step
+    in_pieces.FIRST, in_pieces.PIECE_S, progress.SHOW_AFTER, progress.step = 1, 0.0, 0.0, step
     alive.TEST_TICK, design_save.write_copy = between, written
     App.addDocumentObserver(watch)
     try:
@@ -214,7 +214,7 @@ def change(end=None):
     finally:
         App.removeDocumentObserver(watch)
         alive.TEST_TICK, design_save.write_copy = None, write
-        compute.FIRST, compute.PIECE_S, progress.SHOW_AFTER, progress.step = kept
+        in_pieces.FIRST, in_pieces.PIECE_S, progress.SHOW_AFTER, progress.step = kept
     seen.update(answer=answer, opened=watch.opened, computed=watch.computed, todo=todo, links=links,
                 camera_after=camera(), picked_after=picked())  # fmt: skip
     s["seen"] = seen
@@ -324,17 +324,17 @@ def _calm():
 
 
 def in_one_go():
-    from fission180.ai import compute
+    from fission180 import in_pieces
 
     h.check("without a call the click selects the step", picked() and s["step"] in picked()[0][0], picked())
     h.check("... and the view turns", camera() != s["camera"], camera())
     Gui.Selection.clearSelection()
     s.update(before=state(), undo=list(design().UndoNames))
-    few, compute.FEWEST = compute.FEWEST, 10**9
+    few, in_pieces.FEWEST = in_pieces.FEWEST, 10**9
     try:
         s["answer"] = call("edit_step", step="Base", set={"distance": 11.0})
     finally:
-        compute.FEWEST = few
+        in_pieces.FEWEST = few
 
 
 in_one_go.done = _calm
