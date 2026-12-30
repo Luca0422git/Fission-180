@@ -1641,3 +1641,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   green after three hours, and the publishing refused it at once: the commit had been pushed with `[skip ci]`, so the tests had never run on it, and
   they took another hour and more (2026-12-30). When the build is started, look: `gh api "repos/Luca0422git/Fission-180/actions/workflows/fission180-tests.yml/runs?head_sha=<sha>"`.
   None there: start one, `gh api -X POST .../fission180-tests.yml/dispatches -f ref=develop -f 'inputs[repeat]=1'` (with 1 it counts; a repeat run does not).
+- **"No race found" needs a race that is found.** Helgrind said 0 errors about reading shapes with several threads, and 0 about reading them as text,
+  where one was known to be: the numbers in the test were too short to reach the bad place. Only with a control that turns red (OpenCASCADE's `Strtod`
+  from 20 digits on, a quarter of the numbers wrong) does the 0 of the binary form say anything (core patch 69).
+- **Ideas for later (speed of the engine), none of them begun:** the archive's text shapes could at least be unpacked by other threads (reading them must
+  stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
+  preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
+  memory after their design is closed, with nothing pointing at them (a lost Coin reference).
