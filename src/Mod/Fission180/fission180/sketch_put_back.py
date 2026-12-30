@@ -60,6 +60,13 @@ WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained") + NOTES
 RECOMPUTE_STEP = "Sketch recompute"  # FreeCAD's undo step as a sketch closes (sketch_mode takes it back with the change)
 
 
+def up_to_date(doc):
+    """Names of the design's objects that have nothing to compute."""
+    if doc.isTouched():
+        return {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+    return {o.Name for o in doc.Objects if o.isValid()}  # (the words of every object's State took as long as the rest)
+
+
 class _Watch:
     """A sketch as it opened."""
 
@@ -67,7 +74,7 @@ class _Watch:
         self.name = sketch.Name
         self.made_of = _made_of(sketch)
         doc = sketch.Document
-        self.current = {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+        self.current = up_to_date(doc)
         self.areas = sketch_same_areas.Areas(sketch)
         self.taken = set()  # names of the copies of other components' edges made since
         self.body = sketch.getParentGeoFeatureGroup()
