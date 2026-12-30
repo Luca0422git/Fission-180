@@ -3030,15 +3030,15 @@ def _sketch_shots(doc):
     return shots
 
 
-def keep_circles(doc, shots):
+def keep_circles(doc, shots, compute=True):
     """The circles about one centre that changed places with the parameter, put back in order
-    (sketch_rings) in every sketch of `shots`; the design recomputed when one was."""
+    (sketch_rings) in every sketch of `shots`; the design recomputed when one was (`compute`: else they wait)."""
     from . import sketch_rings
 
     names = [n for n, shot in shots.items() if sketch_rings.keep_order(doc.getObject(n), shot)]
     for name in names:
         doc.getObject(name).touch()
-    if names:
+    if names and compute:
         doc.recompute()
 
 
@@ -3215,8 +3215,10 @@ def change_checked(doc, obj, path, apply, what):
     that was fine before. `obj`/`path`: the property `apply` changes (a user parameter: the
     Parameters container and its name; a model parameter: the object and its path); `what`
     names the change in the message ("width = 5 mm"). Returns "" when the change stands, else
-    the message (and the design is as it was)."""
-    from . import design_units, log
+    the message (and the design is as it was). A person who stops it (in_pieces_ui.operate) keeps the value: the
+    steps that were not computed wait, and whether one of them breaks is seen when they are."""
+    from . import design_units, in_pieces, log
+    from .ai import compute
     from . import sketch_explain_core as explain_core
 
     # the empty-solid test is done once, after the change, and only where it can matter
@@ -3245,7 +3247,10 @@ def change_checked(doc, obj, path, apply, what):
         problem = (labels.get(obj.Name) or obj.Label, reason)
         log("parameters: refused %s: %s: %s" % (what, problem[0], reason))
         return explain_core.parameter_refusal(what, [problem])
-    doc.recompute()
+    compute.recompute(doc)
+    if in_pieces.stopped(doc):
+        keep_circles(doc, shots, compute=False)
+        return ""
     keep_circles(doc, shots)
     new = []
     after = broken_problems(doc, signs, _held_back(obj, path, what), empties.new_empty)
@@ -3267,7 +3272,7 @@ def change_checked(doc, obj, path, apply, what):
     log("parameters: refused %s: %s" % (what, "; ".join("%s: %s" % p for p in problems)))
     _put_back(obj, path, snapshot)
     _put_back_sketches(doc, shots)  # (the recompute then solves them from where they were)
-    doc.recompute()
+    compute.recompute(doc)
     return message
 
 

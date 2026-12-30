@@ -125,7 +125,7 @@ def recompute(doc):
             settle(doc)
             from . import mesh_copies
 
-            if mesh_copies.sync(doc):
+            if mesh_copies.sync(doc) and not in_pieces.stopped(doc):
                 doc.recompute()
     finally:
         _settling.discard(doc.Name)
