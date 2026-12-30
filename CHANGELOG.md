@@ -37,6 +37,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 ### Fixed
 
 - A fillet or a sketch put on a brand-new edge or face no longer loses it when an earlier step is changed.
+- **A fillet or chamfer that does not fit** no longer damages the step before it, wherever it is tried: also in a design made with FreeCAD's own steps.
 - **The frames of a drawing's views** come back when a file could not be written. They were gone until the design was opened again.
 - **Toggle Frames** on a drawing sheet without a template no longer closes Fission.
 
@@ -48,6 +49,7 @@ releases published under the old name (their tags are `sciforge-v...`).
 - **A sketch with many dimensions** gives the graphics chip less to do in every picture.
 - **The headset is asked for more processor speed**, and for its fastest while Fission computes. Until now Fission left it to the
   headset. The battery may empty somewhat sooner. This could not be measured without a Quest: please say whether it feels smoother.
+
 ## 0.1.0-beta.7.0.6
 
 **Big designs, fifth round.** Only Fission 180's own files changed.
