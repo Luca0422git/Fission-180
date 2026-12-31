@@ -55,17 +55,17 @@ starts: **Start VR** starts it (the box does not come again), **Cancel** starts 
   glows softly (the controllers' touch sensors). They follow the look: the real white
   ones in Light, dark plastic in Dark, neon letters and edges in Neon Lights. The right one has a
   laser. (The model is Meta's, from the WebXR Input Profiles project, under the MIT licence.)
-  ≡ > VR > **Controller size** (115 % unless you change it): Virtual Desktop reports the Quest 3
+  ≡ > VR settings > **Controller size** (115 % unless you change it): Virtual Desktop reports the Quest 3
   controllers' grip a little off, so at 100 % the drawn ones look a bit small over the real ones.
   Virtual Desktop also reports them about 2 cm down the handle from where they are, so Fission
   moves them 2 cm up the handle when it runs through Virtual Desktop (the laser and the panels on
-  the left controller move with them). If they still sit off your real ones: ≡ > VR > **Controller
+  the left controller move with them). If they still sit off your real ones: ≡ > VR settings > **Controller
   position**: **Lower** / **Higher** and **Back** / **Forward** move them half a centimetre a press
   (the middle buttons show how far, and a press on one puts it back).
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
   The workspace has **weight**: it lags a little behind your hand and settles exactly where you
-  put it, also after you let go (how heavy: **Smoothing** in the ≡ menu, Strong by default). The
+  put it, also after you let go (how heavy: **Smoothing** in ≡ > VR settings, Strong by default). The
   controllers themselves are never smoothed: they are always exactly where your hands are.
   With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the
   palette and every click need the controllers.
@@ -162,12 +162,14 @@ With no panel open, the left trigger held is Shift (above).
   inner arc and the desktop's toolbar change at once (the open list stays open). A again, the
   left trigger, a trigger or stick click beside the menu, or pointing the laser away closes it.
 - **X**: the browser and the timeline beside the controller (click them with the laser; two
-  quick trigger pulls are a double-click: on a sketch, it opens the sketch).
-- **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
+  quick trigger pulls are a double-click: on a sketch, it opens the sketch). The timeline shows its
+  row of steps only, however tall the desktop's bar is.
+- **≡, a short press** (holding it stays Virtual Desktop's own menu): a wide, low menu with a row for
+  each kind of thing (about 42 cm wide and 25 cm tall; it was one column 59 cm tall): documents side by side (switch, close,
   Home: closing a design with changes first saves its automatic version, then VR shows what is
   in front now), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
-  tabs (they change what Y shows), **Navigation bar: display, grid, snaps** (the desktop's bar
+  tabs (they change what Y shows), **Display & grid** (VR's **draw styles**: **As is**, **Shaded**, **Wireframe** ...; and the desktop's bar
   at the bottom of the 3D view, which the headset does not show, from the same list: Orbit,
   Zoom, **Grid and Snaps** with **Snap to Grid**, **Incremental Move**, **Set Increments** and
   **Grid Settings**, Viewports, and **Display Settings**: **Visual Style** (Shaded with Hidden
@@ -177,9 +179,9 @@ With no panel open, the left trigger held is Shift (above).
   Increments and Grid Settings open the desktop's dialog on the left of the controller. Display
   Settings and its lists open as pages of their own; Back or the left trigger go one page up.
   Orbit, Look At, Pan, Zoom, Fit and Viewports move the desktop's camera only: VR's world stays
-  where you put it), the **AI panel** (below), and VR's own settings: **Reset to true size**,
-  **Hologram**, the draw styles (**Wireframe** ...), **Close VR**, **Messages** (what VR's message
-  line said, below), and **Green screen · Skybox · Smoothing**: the colour Virtual
+  where you put it), the **AI panel** (below), **Reset to true size**,
+  **Hologram**, **Close VR** (on the Quest: **Quit Fission 180**), **Messages** (what VR's message
+  line said, below), and **VR settings**: the colour Virtual
   Desktop keys out as **R, G, B** sliders 0-255 (drag with the laser and trigger; the left
   stick left / right moves the slider you pointed at by 1; set the same numbers in Virtual
   Desktop), presets (green, blue, magenta, black), **Keying** (off by default: a plain dark void;
@@ -190,22 +192,21 @@ With no panel open, the left trigger held is Shift (above).
   level chosen in 0.1.0-beta.4.3.2.vr.2.2 (when Smoothing smoothed the controllers) is not kept:
   Strong until you choose again. Back or the left trigger return.
 - **Passthrough** (Fission running on the Quest itself, the APK): your **real room around the
-  design**, through the headset's cameras. It is on by default; switch it with **≡ > Passthrough:
-  see your room** (the first row of VR's section) or on the VR page (**YOUR ROOM > Passthrough**,
-  above the green screen). While it is on, the skybox and the floor grid are not drawn (your real
+  design**, through the headset's cameras. It is on by default; switch it with **≡ > Passthrough**
+  or in **VR settings** (**YOUR ROOM > Passthrough: see your room**, above the green screen). While it is on, the skybox and the floor grid are not drawn (your real
   room and floor are there); the design, the panels, the controllers, the laser and the keyboard
   are drawn as always. Passthrough and **Keying** exclude each other: turning one on turns the
   other off. It is remembered for next time. It is offered only where the headset can do it: on the
   PC through Virtual Desktop it is not (use Virtual Desktop's own passthrough with the green
   screen); if the headset stops showing the room, VR's message line says "Passthrough stopped ..."
   and the void is dark again. Test steps for the headset: `quest-native/work-test.md` (Quest 3).
-- **AI panel**: ≡ > **AI panel: Chat · Activity** (or UTILITIES > AI from Y) opens the desktop's
+- **AI panel**: ≡ > **AI panel** (or UTILITIES > AI from Y) opens the desktop's
   AI panel, and VR shows it on the **left side of your left controller**, where the dialogs go
   (beyond any dialog open now): its title bar with the X, AI control, Your AIs, and the **Chat**
   and **Activity** tabs, live, so you see the AI working (a new Activity line or chat message
   shows within a second). Click it with the laser and trigger, scroll a list with the right
   stick. Click the chat's message box (or the key or address box) and the keyboard comes to type
-  it (Typing words, below). Its **X**, the same ≡ row or
+  it (Typing words, below). Its **X**, the same ≡ button or
   UTILITIES > AI again close it, in VR and on the desktop. An AI call while it is closed opens it
   on Activity, as on the desktop.
 - The palette and the menus stay put on the left controller: they turn with it, never towards
@@ -287,8 +288,8 @@ hand tracking) and, now and then, the frames per second and the scale.
   (not done).
 - Undo while drawing lines: the Line tool goes on from the last line's end only when the
   desktop window shows that end; otherwise click where the next line starts.
-- ≡ > VR's draw styles (**As is**, **Shaded**, **Wireframe** ...) and the navigation bar page's
-  **Visual Style** both set how the 3D view is drawn: the last one you pick wins, but each
+- ≡ > Display & grid's draw styles (**As is**, **Shaded**, **Wireframe** ...) and the same page's
+  **Display Settings > Visual Style** both set how the 3D view is drawn: the last one you pick wins, but each
   keeps its own tick, so they can disagree (VR's are FreeCAD's draw styles; Visual Style is
   Fission's, the desktop bar's, with hidden edges).
 - A drop-down list opened on the AI panel (the chat's AI choice) sits with the dialogs beside
@@ -352,7 +353,7 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   capture throttling; a minimized window every `POLL_S`). Its text boxes (the chat's message box,
   the key and address boxes) get VR's keyboard (`vr_keyboard.text_field`) and no note; the note
   "Type it on the keyboard" is left for a text box neither the keyboard nor the pad serves. The
-  ≡ menu's AI row (`vr_menus_core.Menu(ai=...)`) runs `ai_panel_ui.toggle`, as UTILITIES > AI
+  ≡ menu's AI button (`vr_menus_core.Menu(ai=...)`) runs `ai_panel_ui.toggle`, as UTILITIES > AI
   does.
 - `vr_keypad.py` (`vr_keypad_core.py`): the number pad, for value fields (`value_field`: spin
   boxes, Fission's value boxes, Sketch Dimension's box, number-only fields, formula boxes such as

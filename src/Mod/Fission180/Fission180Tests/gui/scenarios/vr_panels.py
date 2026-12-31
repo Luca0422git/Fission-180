@@ -658,6 +658,37 @@ def changed_dialog():
     dialog.close()
 
 
+def timeline_without_padding(x):
+    """Luca, 2026-12-31 (on the Quest): "the timeline is unnecessarily big. Like there's a ton of padding around it":
+    there the bar was stretched, and the panel showed all of it."""
+    from fission180 import timeline_ui
+
+    line = timeline_ui.widget()
+    was = line.minimumHeight()
+    try:
+        line.setMinimumHeight(190)
+        h.wait_for(lambda: tick() or (line.height() >= 190 and x.timeline.region_size()[1] < 190),
+                   "the stretched timeline's picture is made")
+        width, height = x.timeline.region_size()
+        row = line._scroll.height()
+        h.check("a stretched timeline bar: the panel shows its row of steps, not the empty rest",
+                row <= height <= row + 12, (height, row, line.height()))
+        h.check("... about 2 cm tall in VR", x.timeline.height_m <= 0.03, x.timeline.height_m)
+        for name in ("Fission180Timeline_start", "Fission180Timeline_settings"):
+            button = line.findChild(QtWidgets.QToolButton, name)
+            middle = button.mapTo(line, button.rect().center())
+            seen = x.timeline.global_rect()
+            if name.endswith("start"):  # (the settings button is left out beside a short history)
+                h.check("... with its buttons whole", seen.contains(button.mapToGlobal(button.rect().topLeft()))
+                        and seen.contains(button.mapToGlobal(button.rect().bottomRight())), seen)
+            back = x.timeline.widget_point(*x.timeline.panel_pixel(middle))
+            h.check("... and the laser still lands where it points", (back - middle).manhattanLength() <= 1,
+                    (back, middle))
+    finally:
+        line.setMinimumHeight(was)
+    h.wait_for(lambda: tick() or line.height() < 190, "the timeline as tall as before")
+
+
 def x_panel_opens():
     from fission180 import browser_ui
 
@@ -680,6 +711,7 @@ def x_panel_opens():
         h.check("the timeline across the top of the L, the browser under it",
                 in_plane(x.timeline)[1] > in_plane(x.browser)[1],  # (up the palette's plane)
                 (in_plane(x.timeline), in_plane(x.browser)))
+        timeline_without_padding(x)
     else:
         h.note("vr", "no timeline shown in this design (hidden): the X panel holds the browser only")
     from fission180 import vr_panels

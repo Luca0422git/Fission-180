@@ -61,6 +61,11 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     Its first final build (52941494719) was red in one scenario, `open_in_pieces`: Home's `singleShot(0)` came after the opening on the quick machine and inside
     it here ("In the next turn" in `lessons.md`). The rest of that build was green.
     The final tests (52961146530) needed one job twice: `ahead_check` compared two `dumpContent()`, a zip with the clock in it (cured after the release; `lessons.md`).
+  - **After 7.2, waiting for the next update** (its CHANGELOG section is 0.1.0-beta.7.2.1; VERSION still 7.2; only Fission's own files, so a patch release can take it):
+    Luca on the Quest, 2026-12-31: "the timeline is unnecessarily big. Like there's a ton of padding around it", and of the ≡ menu "I feel like I'm looking at a
+    scroll every time I open the menu". The ≡ menu is 42 x 25 cm instead of 26 x 59 (`vr_menus_core.Menu`: designs side by side, one row for each kind of thing, the draw
+    styles on the Display & grid page, `lower` lays a page's groups out in rows or columns, whichever is less tall), and `vr_windows.timeline_region` leaves out the
+    empty rest above and below the steps too (the Quest's window stretches the bar). `test_short_and_wide` holds the sizes. Luca has seen pictures, not the headset yet.
   - **Next (Luca, 2026-12-30, "when all of this is over"):** iterate on the random design generator. So far it varies a block with pocket, boss, pattern, holes, chamfers and
     fillets, and a few brackets and tubes; not sheet metal at large, assemblies, drawings, shells, drafts, surfaces. Wait until Luca comes back to it.
   - **Known, for later:** a rounded Thicken computed without its dialog still blocks (up to 27 s in rare parts); a drawing sheet after an edit blocks 2 to 3 s at a time

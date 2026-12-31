@@ -151,13 +151,23 @@ def browser_region(tree):
     return QtCore.QRect(0, 0, full.width(), max(min(full.height(), bottom), min(full.height(), 160)))
 
 
+TIMELINE_EDGE = 4  # pixels of the bar left above and below its row of steps
+
+
 def timeline_region(timeline):
-    """The timeline up to its last step (the empty rest of the bar is left out)."""
+    """The timeline up to its last step, and only as tall as its row of steps: the empty rest of the bar is left out,
+    beside the steps and above and below them (a bar stretched by the window round it, as on the Quest, showed a
+    thin row in the middle of a big empty block: Luca, 2026-12-31)."""
     full = timeline.rect()
     inner = getattr(timeline, "_inner", None)
     scroll = getattr(timeline, "_scroll", None)
     if inner is None or scroll is None:
         return full
+    row = scroll.geometry()
+    top = max(row.top() - TIMELINE_EDGE, 0)
+    height = min(row.bottom() + 1 + TIMELINE_EDGE, full.height()) - top
+    if height < row.height():  # (not laid out yet)
+        top, height = 0, full.height()
     kids = inner.childrenRect()
     viewport = scroll.viewport()
     end = viewport.mapTo(timeline, QtCore.QPoint(viewport.width(), 0)).x()
@@ -165,9 +175,8 @@ def timeline_region(timeline):
         right = viewport.mapTo(timeline, QtCore.QPoint(0, 0)).x()
     else:
         right = inner.mapTo(timeline, QtCore.QPoint(kids.right(), 0)).x()
-    if right >= end - 4:
-        return full
-    return QtCore.QRect(0, 0, min(full.width(), max(right + 18, 260)), full.height())
+    width = full.width() if right >= end - 4 else min(full.width(), max(right + 18, 260))
+    return QtCore.QRect(0, top, width, height)
 
 
 class XPanel:

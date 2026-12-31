@@ -134,9 +134,9 @@ def pt_offered():
     h.check("PT2 passthrough on by default: the real room shows", c.passthrough and not c.keying,
             (c.passthrough, c.keying))
     h.check("PT2 ... the void see-through (the module's background alpha 0)", _alpha() == 0.0, _fake().background)
-    h.check("PT2 the ≡ menu's VR section starts with Passthrough, ticked", _row() is True, _row())
+    h.check("PT2 the ≡ menu has Passthrough, ticked", _row() is True, _row())
     labels = [label for action, label, _c in a._palette().get("menu", []) if action == ("passthrough",)]
-    h.check("PT2 ... in plain words", labels == ["Passthrough: see your room"], labels)
+    h.check("PT2 ... in plain words", labels == ["Passthrough"], labels)
     vr_settings.set_skybox("matrix")
     c.apply_settings()
     h.check("PT2 no skybox over the real room, although one is chosen",

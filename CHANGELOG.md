@@ -8,6 +8,21 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.2.1
+
+### Improved: VR on the Quest and on the PC
+
+- **The ≡ menu is short and wide.** It was one narrow column 59 cm tall; now it is 42 cm wide and 25 cm tall, with a row for each kind of thing: the open
+  designs side by side, Recent, File, New, Open, Save, Undo and Redo, the workspaces, the toolbar tabs, then the switches and the pages behind it. All is still there:
+  the draw styles (As is, Shaded, Wireframe ...) are under **Display & grid**, with the navigation bar's entries; the green screen, the skybox, smoothing and the
+  controllers under **VR settings**.
+- **The pages behind it are shorter too:** File, Display & grid and VR settings show their lists side by side.
+
+### Fixed
+
+- **The timeline in VR** (X) is as tall as its row of steps. On the Quest it came with a large empty block above and below.
+- **The grey line on the Quest's ≡ menu** that says what is on the PC is no longer cut off.
+
 ## 0.1.0-beta.7.2
 
 **Everything at once.** The fixes and the speed that were meant for several small updates, in one full version. Big designs stay usable while they are
