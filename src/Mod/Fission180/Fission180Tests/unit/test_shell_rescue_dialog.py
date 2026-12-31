@@ -92,6 +92,18 @@ class RescueAndDialog(unittest.TestCase):
         self.rescue.repair(Doc())
         self.assertEqual(self.switched, ["Thickness", "Thickness001"])
 
+    def test_between_two_steps_of_a_recompute_nothing_is_switched(self):
+        """The look Qt queued runs there too: a switch computes the design itself."""
+        doc = Doc()
+        sys.modules["FreeCAD"].getDocument = lambda name: doc
+        doc.openTransaction = doc.commitTransaction = doc.abortTransaction = lambda *a: None
+        for busy in ("Recomputing", "piece", "operation", None):
+            doc.Recomputing, doc.RedoCount, doc.HasPendingTransaction = busy == "Recomputing", 0, False
+            self.rescue.in_pieces = types.SimpleNamespace(unfinished=lambda d, now=busy: now == "piece")
+            self.rescue.picks = types.SimpleNamespace(operating=lambda d, now=busy: now == "operation")
+            self.rescue._later("Design")
+            self.assertEqual(self.switched, [] if busy else ["Thickness", "Thickness001"], busy)
+
 
 if __name__ == "__main__":
     unittest.main()

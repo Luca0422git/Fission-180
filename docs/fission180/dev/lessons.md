@@ -1773,6 +1773,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A check that never reaches its case is green.** Before it is believed, put the old fault back: only then may it turn red, and for the reason meant. The
   fault put back must be the real one, not something near it. Twice a first version of a check did not reach the case at all.
 - **What Qt has queued with `singleShot(0)` is no timer event.** FreeCAD's progress bar lets it through between two steps of a recompute, and an event
-  filter for timers does not hold it. What reads and keeps something of the design asks `doc.Recomputing` first, or goes through `turns.soon`.
+  filter for timers does not hold it. What reads and keeps something of the design asks `doc.Recomputing` first, or goes through `turns.soon`. What
+  computes there is refused ("Recursive calling of recompute") and is lost if nobody asks again: return, the end of the recompute looks once more.
+- **Known: the rim of a hole stays red when nothing tells its two ends apart.** The step that named the face beside the rim was deleted while the hole
+  touched the side of its part (the rim was two arcs). Back inside, both ends of the hole have the same origins (the cylinder, and a face without
+  one), so the pick is not guessed: pick it again. Random designs with `see22.py`, seed 42, case 43; a red step, no silent change.
 - **With a sketch open, the keys wait for the end of a short recompute** (`recompute_keys.py`): a test of Esc in a recompute has to close the sketch.
 - **`pgrep -f NAME` inside `bash -c "... NAME ..."` finds itself.** Wait for a line in the output file.
