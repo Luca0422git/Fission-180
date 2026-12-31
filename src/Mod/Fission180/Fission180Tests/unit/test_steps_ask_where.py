@@ -33,6 +33,11 @@ NOW = {
     "sketch3d_constrain._model_ref": "the same",
     "split.in_order": "pieces of the step's own body, put in order",
 }
+# Functions whose answer is the same wherever the parts stand: not looked into.
+ALL_THE_SAME = {
+    "fillet_robust._drilled": "a hole's centres, into the design's coordinates and back into those of the same body",
+    "fillet_robust._repeated": "a pattern read from its step keeps where its references stood (pattern._frames_kept)",
+}
 # Steps that take something from where it is now, or keep themselves where it stood.
 LIVE = {
     "analysis": "measures the design as it is",
@@ -99,6 +104,8 @@ class _Source:
         return self.read[key]
 
     def _called(self, module, name):
+        if "%s.%s" % (module, name) in ALL_THE_SAME:
+            return set(), set()
         modules, names = self._imports(module)
         found, read = set(), set()
         for node in ast.walk(self.functions[(module, name)]):

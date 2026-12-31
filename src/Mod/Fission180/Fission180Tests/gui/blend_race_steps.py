@@ -95,7 +95,7 @@ def drive(panel, gap):
     until = time.monotonic() + 60  # (against a hang of the other program)
     while panel._beside is not None and time.monotonic() < until:
         panel._beside._look()  # (no turn of the event loop: the search it starts is not to run on)
-        time.sleep(0.002)
+        time.sleep(0.002)  # wait primitive: until the program beside this one has answered
     if not h.check(
         "gap %d: the preview refused the first size and its search started" % gap,
         panel._limit_searching(),
