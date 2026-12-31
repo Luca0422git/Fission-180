@@ -39,6 +39,7 @@ Bodies are named by a step that made them (its body): "e1" is the body of extrud
 
 import Part
 
+from ... import failed_steps
 from . import selectors
 from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, no_body, sketch_edge, step_words, unknown_step
 
@@ -96,7 +97,7 @@ def _check_state(step, objects):
     for obj in objects:
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
-            raise BuildError("%s failed: %s" % (step_words(step), obj.getStatusString()))
+            raise BuildError("%s failed: %s" % (step_words(step), failed_steps.why(obj)))
 
 
 def _measure(builder, found):

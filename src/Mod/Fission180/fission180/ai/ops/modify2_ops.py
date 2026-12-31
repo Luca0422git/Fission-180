@@ -5,6 +5,7 @@ core.Builder when the package is imported. The step formats are checked by
 Fission180Tests/golden/modify2_schema.py.
 """
 
+from ... import failed_steps
 from . import selectors
 from .core import _PLANE_ROLE, Builder, BuildError, no_body, sketch_edge, unknown_step
 
@@ -32,7 +33,7 @@ def _failed(objs, what):
     for obj in objs:
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
-            raise BuildError("%s failed: %s" % (what, obj.getStatusString()))
+            raise BuildError("%s failed: %s" % (what, failed_steps.why(obj)))
 
 
 def _ref(builder, spec, tip, what, element="faces"):

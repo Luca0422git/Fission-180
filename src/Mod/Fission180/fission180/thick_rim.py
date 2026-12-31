@@ -55,8 +55,6 @@ def by_freecad(piece, depth):
 
     if not risky(piece):
         return work()
-    if not tries_outside.there_is():
-        raise tries_outside.Fatal("no program to try it in")
     question = ["fission180.thick_rim", "freecad_made", [piece], [depth]]
     key = "thicken " + kernel_offset.named(piece, depth)
     return tries_outside.vetted(key, question, work, kernel_offset.SOON_S[0])

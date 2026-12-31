@@ -2224,8 +2224,9 @@ def install():
     """Watch every document (once)."""
     params_recompute.install()  # (only the steps a changed parameter reaches are computed)
     if _keeper["observer"] is None:
-        from . import doc_opened
+        from . import blend_beside, doc_opened
 
         _keeper["observer"] = Keeper()
         App.addDocumentObserver(_keeper["observer"])
         doc_opened.on_opened(_keeper["observer"]._stopped.opened)
+        blend_beside.install()  # (after the Keeper: it looks at picks that are put right)

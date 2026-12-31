@@ -22,7 +22,7 @@ Press Pull moves the faces as before.
 """
 
 import math
-from . import merge_faces, shape_id
+from . import blend_beside, merge_faces, shape_id
 
 TOL = 1e-6
 ANGLE = math.radians(2.0)  # two faces this close in direction meet smoothly
@@ -560,7 +560,7 @@ def _rounded(shape, records, moved, distance, refine):
         if not edges:
             return None
         try:
-            shape = shape.makeFillet(groups[key][0][0], edges)
+            shape = blend_beside.round_edges(shape, edges, groups[key][0][0])
         except Exception:
             return None
         if shape.isNull():
@@ -696,7 +696,7 @@ def change_radius(base, faces, distance, refine=True):
         if not edges:
             return None
         try:
-            shape = shape.makeFillet(groups[key][0][0], edges)
+            shape = blend_beside.round_edges(shape, edges, groups[key][0][0])
         except Exception:
             raise core.PressPullError(
                 "A round of %g mm does not fit here. Use a smaller distance." % groups[key][0][0]

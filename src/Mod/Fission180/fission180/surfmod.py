@@ -20,7 +20,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import kernel_blend, kernel_offset
+from . import blend_beside, edge_faces, kernel_blend, kernel_offset
 from . import bodies, warn
 from . import surfmod_core as core
 from .surfmod_core import NeedsPick, SurfaceModifyError  # noqa: F401 (re-exported)
@@ -187,20 +187,25 @@ def blend_edges(shape, names, tangent=True):
 
 
 def _blended(shape, edges, kind, options):
+    sizes = _sizes(shape, edges, kind, options)
+    items = [(edge_faces.edge_number(shape, edge), sizes[0], sizes[-1]) for edge in edges]
+    if kind == "surface_fillet":
+        return blend_beside.made("fillet", shape, items, lambda: shape.makeFillet(*sizes, edges))
+    return blend_beside.made("chamfer", shape, items, lambda: shape.makeChamfer(*sizes, edges))
+
+
+def _sizes(shape, edges, kind, options):
+    """One radius or distance, or two."""
     if kind == "surface_fillet" and options.get("radius_type") == "variable":
         # Fusion's Variable radius: Radius at each edge's start, End Radius at its end
-        return shape.makeFillet(float(options["radius"]), float(options["radius2"]), edges)
+        return float(options["radius"]), float(options["radius2"])
     if kind == "surface_fillet" and options.get("radius_type") == "chord":
         r1, r2 = chord_radii(shape, edges, float(options["radius"]))
-        if abs(r1 - r2) <= 1e-9 * max(1.0, r1):
-            return shape.makeFillet(r1, edges)
-        return shape.makeFillet(r1, r2, edges)
+        return (r1,) if abs(r1 - r2) <= 1e-9 * max(1.0, r1) else (r1, r2)
     if kind == "surface_fillet":
-        return shape.makeFillet(float(options["radius"]), edges)
+        return (float(options["radius"]),)
     d1, d2 = core.chamfer_distances(options)
-    if abs(d1 - d2) < 1e-9:
-        return shape.makeChamfer(d1, edges)
-    return shape.makeChamfer(d1, d2, edges)
+    return (d1,) if abs(d1 - d2) < 1e-9 else (d1, d2)
 
 
 def blend_shape(shape, names, kind, options):

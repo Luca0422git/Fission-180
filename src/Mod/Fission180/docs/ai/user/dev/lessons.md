@@ -1659,6 +1659,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
   bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
   not replaced; and the test now changes the title on purpose while the button is down.
+- **What a person starts and many steps wait for goes through `in_pieces_ui.operate(doc, words, work)`** (Compute All, Change Parameters, the timeline):
+  `timeline_ops.recompute` inside `work` then computes a few steps at a time with the small window up. "Stop" keeps the change and leaves the rest
+  waiting (`in_pieces.stopped(doc)`: whoever mends the design by the way asks it first); "Cancel" takes the operation's undo step back, for what
+  has to look at the finished design to know whether it can stay. `Cancelled` is a `BaseException`: a `finally` may tidy up, but must not compute.
+- **How long the window stands still is the time between two looks at it** (`ProgressWindow.pump`), not the length of a job or of a turn of the event
+  loop. Work after the last step counts too: Change Parameters measured every later step's volume for 3 s once all were built (`in_pieces_ui.look()`).
+- **Still in one go on a big design**, measured after the last look at the window (seconds of this thread's work), for whoever goes on: the end of
+  Unsuppress 0.8, of Delete 0.6, of Suppress 0.5 (half of it `picks.put_back`: one step alone can take a third of a second to say which of its edges is
+  which; the rest reads the timeline, most of that `idle_steps._same`); the end of Compute All, twice 0.5 to 0.8 (`compute_ui.problems`, the drawing after
+  it); the table of Change Parameters filled again after a value, 0.7 to 0.9; Undo of a deleted step many others stand on, 0.7 (`undo_fast`).
 - **A step that uses another part asks `stood.place_of(obj)`, never `obj.getGlobalPlacement()`**, or a part that is moved later takes the step along
   (`unit/test_steps_ask_where.py` names the step). Try a new step in `stood_check.py`: add it to the kinds there, all parts of the check then run on it.
 - **The same volume may still be a wrong shape**: a hole that went to another place leaves it as it was. Compare the corners as well
@@ -1715,13 +1725,26 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.
 - **Do not use `makeOffsetShape(..., fill=True)` for several faces.** Its walls are a loft (`BRepOffsetAPI_ThruSections`), and that matches the edges
   of the two rims by their direction from the middle as soon as it counts them unlike, which it does when some faces are reversed and some not:
-  three sides of a plain box, 2 mm inwards, never came back (2026-12-30). `thick_rim.py` matches them by the offset's own element names. One face is safe.
+  three sides of a plain box, 2 mm inwards, never came back (2026-12-30). `thick_rim.py` matches them by the offset's own element names. One face is safe. Shell
+  still uses that loft with rounded corners for the skin of a part with free-form faces (`shelling._skin_made`): of 3,000 such skins, 1,799 of them with
+  those rims, none took longer than 0.4 s (2026-12-31), so it stays.
 - **`isValid()` says nothing about corners.** OpenCASCADE's sharp offset puts one corner half way between two ends that do not meet and widens its
   tolerance over the gap (half a millimetre and more on a hexagon's side and bottom). The edges are right, only the corner is not: look at
   `Vertex.Tolerance`, and at `shape.check(True)` for faces that run through each other.
 - **A dialog that asks the program beside this one first** builds inside `tries_outside.no_wait()`: `vetted()` then gives the question back, the dialog
   waits with `value_limits.Heard` and builds again (`surface_ui._HeldNumber._built`). While it waits nothing may look at the step's error text:
   the status line would begin its own search for the largest value.
+- **Some fillets and chamfers never come back from OpenCASCADE** (2026-12-30; 14 of 23,125 tried sizes on 900 made-up parts, and as many more took over
+  4 s). There is no one place in the kernel, so there is nothing to patch. Nearly all lie within half a percent above the radius of the arc or ball they
+  run along, and only just above it: 4.0001 mm on a rod of 4 never ends, 4 and 4.001 come back. The rest are bevels far past the faces. The same rod
+  drawn the other way round refuses at once, so one part proves nothing. `blend_beside.harmless` says which are surely none of these (2 ms for an
+  edge); the others are made in the program beside this one first. Whatever makes a round or a bevel goes through `blend_beside.made` or
+  `round_edges`; not through it yet: ribs, snaps, bosses, lips, sheet metal corners, boards, code parts (`grep makeFillet`).
+- **`tries_outside.Later` is a `BaseException`.** As an `Exception` it was taken for "this size does not fit" by whoever tries several ways, and kept
+  as such. FreeCAD still catches it when a step is computed: that step is in error and says nothing of the size, so ask
+  `tries_outside.end_if_later()` before you judge a step.
+- **A text that names the same shape in two programs** must round what is nothing but noise: a middle at 1e-17 differs from one at -3e-17.
+- **`slotBeforeRecomputeDocument` comes only with a window**, and `obj.recompute()` tells nobody beforehand.
 - **A program forked from one that has made a cut hangs in its first cut** (OpenCASCADE's threads are not there): in a hunt over made-up parts, make the
   part in the child, or it finds "endless" calls that are none.
 - **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without

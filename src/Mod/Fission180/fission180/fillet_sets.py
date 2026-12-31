@@ -37,13 +37,14 @@ How it is built (OpenCASCADE through FreeCAD's Python API):
 """
 
 import contextlib
+import copy
 import json
 import math
 import re
 
 import FreeCAD as App
 
-from . import blend, bodies, fillet_core as core
+from . import blend, blend_beside, bodies, fillet_core as core
 from . import kernel_blend, merge_faces
 
 TYPE = "PartDesign::FeaturePython"
@@ -289,9 +290,13 @@ def kernel_once(kind, shape, items, tag=None):
     message = _failed_before(kind, shape, key)
     if message is not None:
         raise KernelError(message)
-    try:
+
+    def work():
         with kernel_blend.whole(shape):
             return _kernel_once(kind, shape, items, tag)
+
+    try:
+        return blend_beside.made(kind, shape, items, work)
     except KernelError as exc:
         _FAILED.insert(0, (shape, kind, key, str(exc) or "command not done"))
         del _FAILED[_KEEP_FAILED:]
@@ -1439,6 +1444,48 @@ def compute(shape, spec, refs, refs2=(), features=(), features2=()):
         _RESULTS.insert(0, (key, shape, result))
         del _RESULTS[_KEEP:]
     return result
+
+
+def check_blend(kind, info, base, spec, groups, refs2, features, features2, route_only):
+    """Build the blend a dialog's step will hold, without touching the document; BlendError
+    says why it does not work. Returns True when only Fission 180's own step (fillet_sets) can
+    hold it, False when FreeCAD's own Fillet / Chamfer can (`route_only`: the step is
+    FreeCAD's unless only another route than the kernel's one run builds the size).
+
+    The search for the largest size that fits, the preview's trial and OK all ask this, so
+    the size found is a size the step builds (Luca's screenshot, 2026-12-15: 4.03 mm shown,
+    OK refused). The trial of FreeCAD's step (blend.check_build) rounds the picked edges;
+    the kernel's one run rounds their tangent chain with them, but another route
+    (fillet_robust: the round swept along an edge...) builds what it is given: the picked
+    edge alone. Fission 180's step, which then holds the size, gives the kernel the picked
+    edges with their tangent chain (fillet_sets._claims): that is checked too."""
+    from . import fillet_robust
+
+    why = blend_beside.told(kind, info.shape, spec, groups, refs2, features, features2, route_only)
+    if why:  # (the program beside this one tried it: never made here)
+        raise blend.BlendError(why)
+    spec = copy.deepcopy(spec)
+    flat, counts = core.join_refs(groups)
+    for row, count in zip(spec.get("sets", []), counts):
+        row["count"] = count
+    with fillet_robust.source(base):
+        if not route_only:
+            compute(info.shape, spec, flat, refs2, features, features2)
+            return True
+        native = next((i for i, group in enumerate(groups) if group), 0)
+        # a Distance and Angle chamfer is built in a throw-away document (trial() cannot
+        # build it); FreeCAD's own step kept the last good shape when it failed
+        blend.check_build(kind, info, groups[native], spec["sets"][native])
+        if not fillet_robust.used():
+            return False
+        # only another route built it: Fission 180's step holds it, with the picked edges'
+        # tangent chain (a size the sweep along one edge built failed there). The same edges
+        # (no chain beyond them: a thread's end, a closed circle) are the same build: not
+        # built twice (a trial on a threaded part takes a second or two)
+        names = blend.blended_edges(info, groups[native])
+        if any(m not in names for n in names for m in info.chain(n)):
+            compute(info.shape, spec, flat, refs2, features, features2)
+        return True
 
 
 def _compute(shape, spec, refs, refs2, features, features2):

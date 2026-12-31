@@ -49,14 +49,24 @@ _NUMBERS = itertools.count(1)
 _last = {}  # design -> {object: when it changed last} (while a step is in error)
 _tried_at = {}  # design -> {step: when it was tried last}
 FROM_FILE = -1  # (in _since) it failed before the design was saved
+_not_tried = {}  # design -> {step: why FreeCAD was not let try it}, where it says something else (blend_beside)
 
 
 def _failed(obj):
     return "Invalid" in obj.State
 
 
+def not_tried(obj, why):
+    """FreeCAD is not let compute `obj` now (blend_beside), and says something of its own about that. "": it is."""
+    kept = _not_tried.setdefault(obj.Document.Name, {})
+    if why:
+        kept[obj.Name] = why
+    else:
+        kept.pop(obj.Name, None)
+
+
 def _said(obj):
-    text = (obj.getStatusString() or "").strip()
+    text = _not_tried.get(obj.Document.Name, {}).get(obj.Name) or (obj.getStatusString() or "").strip()
     return "" if text in NO_REASON else text
 
 
@@ -256,7 +266,7 @@ def at_rest(obj):
 def why(obj):
     """obj.getStatusString(), and the reason a step in error failed for when FreeCAD did not try it
     this time (or tried it with a change that was undone since: stood)."""
-    text = obj.getStatusString() or ""
+    text = _failed(obj) and _not_tried.get(obj.Document.Name, {}).get(obj.Name) or obj.getStatusString() or ""
     if at_rest(obj):
         return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
     if text.strip() in NO_REASON and _failed(obj):
@@ -447,5 +457,5 @@ def opened(doc):
 
 def forget(doc_name):
     """The design `doc_name` closed."""
-    for kept in (_tried, _reasons, _resting, _woken, _done, _since, _moved, _places, _last, _tried_at):
+    for kept in (_tried, _reasons, _resting, _woken, _done, _since, _moved, _places, _last, _tried_at, _not_tried):
         kept.pop(doc_name, None)
