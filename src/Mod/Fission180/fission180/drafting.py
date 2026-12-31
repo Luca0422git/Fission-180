@@ -65,6 +65,7 @@ OWN_TYPE = "PartDesign::FeaturePython"
 KIND = "Draft"  # Fission180Type of Fission 180's own draft (DraftFeature)
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane")
 META = "Fission180Draft"
+NO_LONGER = "The face %s no longer exists. Edit the draft and pick it again."
 PARALLEL = 1.0 - 1e-6
 TURN = 20.0  # degrees: a face lying further off the pull, turned further, is named (refusal())
 LEAST = 0.006  # degrees: OpenCASCADE's draft leaves a face alone below 1e-4 rad
@@ -676,6 +677,8 @@ def is_own(obj):
 
 def apply(feature, base, plane_ref, names, options, formula="", formula2=""):
     """Write the picks and options onto the Draft feature (FreeCAD's or Fission 180's)."""
+    from . import some_picks
+
     names = list(names or [])
     if is_own(feature):
         _apply_own(feature, base, plane_ref, names, options, formula, formula2)
@@ -685,6 +688,7 @@ def apply(feature, base, plane_ref, names, options, formula="", formula2=""):
     old = feature.Base
     if not (old and old[0] is base and [s for s in old[1] if s] == names):
         feature.Base = (base, names)
+        some_picks.forget(feature)
     obj, sub = plane_ref
     old_plane = feature.NeutralPlane
     if not (old_plane and old_plane[0] is obj and [s for s in old_plane[1] if s] == [sub]):
@@ -1726,9 +1730,7 @@ def _draft_shape(shape, names, spec):
         try:
             faces.append(shape.getElement(name))
         except Exception:
-            raise DraftError(
-                "The face %s no longer exists. Edit the draft and pick it again." % name
-            )
+            raise DraftError(NO_LONGER % name)
     if not faces:
         raise DraftError("Pick the faces to draft.")
     pull = _unit(spec["pull"])
@@ -2710,13 +2712,16 @@ class DraftFeature:
 
     @stood.step
     def execute(self, obj):
-        from . import bodies
+        from . import bodies, some_picks
 
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise DraftError("Draft needs a solid before it in the timeline.")
         try:
             link = obj.Faces
+            gone = some_picks.lost_pick(obj, "Faces")
+            if gone:
+                raise DraftError(NO_LONGER % gone)
             names = [s.lstrip("?") for s in (link[1] if link else []) if s]
             _base, plane_ref, _names, options, _f = _read_own(obj, load_meta(obj))
             if plane_ref is None:
@@ -2772,11 +2777,12 @@ def _link_ref(link):
 
 
 def _apply_own(feature, base, plane_ref, names, options, formula, formula2):
-    from . import shelling
+    from . import shelling, some_picks
 
     old = feature.Faces
     if not (old and old[0] is base and [s for s in old[1] if s] == names):
         feature.Faces = (base, names)
+        some_picks.forget(feature)
     if feature.BaseFeature is not base:
         feature.BaseFeature = base
     obj, sub = plane_ref

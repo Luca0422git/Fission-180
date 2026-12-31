@@ -369,7 +369,7 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
         memory = json.loads(getattr(feature, memory, "") or "{}")
     except Exception:
         return {}
-    from . import pattern_copies, picks
+    from . import pattern_copies, picks, some_picks
     from . import refind as finder
 
     changed = {}
@@ -434,6 +434,12 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     if rec:
                         pool = finder.pool_of(linked.Shape, linked)
                         result = pattern_copies.find_again(linked, pool, rec, taken)
+                        result = finder.on_its_plane(result, prop, pool, rec)
+                        if result.name is None and some_picks.by_number(feature, prop) and short not in taken:
+                            if finder.drawn_anew(pool, short, rec):
+                                result = finder.Found(short, finder.ANEW)
+                            elif not exact:
+                                some_picks.LOOKED.add((feature.Document.Name, feature.Name))
                         if exact and result.why not in finder.SURE:
                             result.name = None
                         elif not exact or result.name:

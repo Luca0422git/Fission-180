@@ -25,6 +25,7 @@ from . import log, stood, warn
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Scale"
+NO_LONGER = "The scale point %s no longer exists (an earlier step changed the part). Pick the point again."
 MIN_FACTOR = 1e-3
 MAX_FACTOR = 1e4
 
@@ -155,10 +156,7 @@ def point_of(ref):
         try:
             vertex = obj.Shape.getElement(sub)
         except Exception:
-            raise ScaleError(
-                "The scale point %s no longer exists (an earlier step changed the part). "
-                "Pick the point again." % sub
-            )
+            raise ScaleError(NO_LONGER % sub)
         if not sub.startswith("Vertex"):
             raise ScaleError("The scale point must be a corner (vertex) or a point.")
         return App.Vector(vertex.Point)
@@ -172,10 +170,19 @@ def point_of(ref):
     raise ScaleError("The scale point must be a corner (vertex) or a point.")
 
 
+def _still_there(obj):
+    """Raises when the corner a Scale is about is gone from the part."""
+    from . import some_picks
+
+    gone = some_picks.lost_pick(obj, "Point")
+    if gone:
+        raise ScaleError(NO_LONGER % gone)
+
+
 def plain_name(sub):
     """FreeCAD marks a reference it lost track of with "?" ("?Vertex6"): its naming loses
     the corners of a Pad when the Pad's length changes. The corner with the same number is
-    then used (the same corner as long as the part's topology did not change)."""
+    then used, when it is surely that one (_still_there)."""
     return sub.lstrip("?") if sub else sub
 
 
@@ -253,6 +260,7 @@ class ScaleFeature:
         options = read_options(obj)
         factors = factors_of(options)
         check_factors(factors, options["uniform"])
+        _still_there(obj)
         link = obj.Point
         ref = None
         if link and link[0] is not None:
@@ -481,6 +489,7 @@ def spec_of(lead, target=None):
     another body (modify_bodies.ScaleFollower) scales about the same point of the design."""
     from . import modify_bodies
 
+    _still_there(lead)
     base, point_ref, options, _formulas = read(lead)
     if point_ref is not None and point_ref[1] and base is not None and point_ref[0] is not base:
         point_ref = (base, point_ref[1])  # the vertex of the step before (it may have moved)

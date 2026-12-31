@@ -424,6 +424,30 @@ def menu(**kw):
     return core.Menu(**args)
 
 
+QUEST_WORKSPACES = [("design", "Design"), ("render", "Render"), ("animation", "Animation"), ("view", "View")]
+
+
+def quest_menu(**kw):
+    """The ≡ menu as the headset shows it: its own quick row, note, Passthrough and Quit."""
+    from fission180 import quest_shell_core as qs
+
+    args = dict(docs=["Untitled*"], current_doc=0, workspaces=QUEST_WORKSPACES, quick=qs.QUICK, note=qs.ON_THE_PC,
+                passthrough=True)
+    args.update(kw)
+    before = core.QUIT_LABEL
+    try:
+        core.QUIT_LABEL = "Quit Fission 180"
+        return menu(**args)
+    finally:
+        core.QUIT_LABEL = before
+
+
+def letters_that_fit(button, beside=0.0):
+    """How many letters a button has room for; beside: metres taken by an icon. A letter of the menus' names is 0.46 of
+    the text's height on average (Roboto, the headset's font, measured on "Project and Recovery Settings")."""
+    return ((button.rect[2] - beside) * core.PX_PER_M - 22) / (0.48 * core.TEXT_PX)
+
+
 def centre(button):
     x, y, w, h = button.rect
     return x + w / 2, y + h / 2
@@ -565,86 +589,131 @@ class MenuModel(unittest.TestCase):
             self.assertIn(("tab", tid), actions)
         for action in [("reset",), ("hologram",), ("close_vr",)]:
             self.assertIn(action, actions)
-        for name, _label, _index in core.DRAW_STYLES:
-            self.assertIn(("style", name), actions)
+        self.assertFalse([a for a in actions if a[0] == "style"])  # (on the page behind Display & grid)
+        self.assertIn(("view_page",), actions)
         self.assertIn(("vr_page",), actions)
         self.assertIn(("messages_page",), actions)
         self.assertFalse([a for a in actions if a[0] == "background"])
 
     def test_rows_in_order(self):
+        for mm in (menu(), quest_menu(docs=DOCS)):
+            y = lambda action: mm.find(action).rect[1]  # noqa: E731
+            first = [b for b in mm.buttons if b.kind == "quick"][0]
+            self.assertLess(y(("doc", 2)), first.rect[1])
+            self.assertLess(first.rect[1], y(("workspace", "design")))
+            self.assertLess(y(("workspace", "view")), y(("tab", "solid")))
+            self.assertLess(y(("tab", "utilities")), y(("reset",)))
+            self.assertEqual({y(a) for a in (("reset",), ("hologram",), ("ai_panel",))}, {y(("reset",))})
+            self.assertLess(y(("reset",)), y(("vr_page",)))
+            last = [("view_page",), ("vr_page",), ("messages_page",), ("close_vr",)]
+            self.assertEqual({y(a) for a in last}, {max(b.rect[1] for b in mm.buttons)})  # the last row
+            xs = [mm.find(a).rect[0] for a in last]
+            self.assertEqual(xs, sorted(xs))
+
+    def test_short_and_wide(self):
+        """Luca, 2026-12-31, of the menu one narrow column 26 cm wide and 59 cm tall: "the menu button is getting a
+        little too big [...] I feel like I'm looking at a scroll every time I open the menu"."""
+        for mm in (quest_menu(), quest_menu(docs=DOCS), menu()):
+            self.assertLess(mm.height, 0.28)
+            self.assertLess(mm.height, 0.7 * mm.width)
+            self.assertLessEqual(mm.width, 0.45)
+        self.assertLess(quest_menu().height, 0.25)
+        # a page behind it is never a scroll either
+        self.assertLess(vr_page(passthrough=True, keep_moving=True).height, 0.35)
+
+    def test_the_designs_side_by_side(self):
+        """Luca's sketch 3: the open designs across the top."""
         mm = menu()
-        y = lambda action: mm.find(action).rect[1]  # noqa: E731
-        self.assertLess(y(("doc", 2)), y(("quick", "Home")))
-        self.assertLess(y(("quick", "Home")), y(("workspace", "design")))
-        self.assertLess(y(("workspace", "view")), y(("tab", "solid")))
-        self.assertLess(y(("tab", "utilities")), y(("reset",)))
-        self.assertLessEqual(y(("reset",)), y(("style", "wireframe")))
-        self.assertLess(y(("style", "wireframe")), y(("vr_page",)))
-        self.assertLess(y(("vr_page",)), y(("messages_page",)))  # (Messages last)
+        rects = [mm.find(("doc", i)).rect for i in range(3)]
+        self.assertEqual(len({r[1] for r in rects}), 1)  # one row
+        self.assertEqual([r[0] for r in rects], sorted(r[0] for r in rects))
+        for i, rect in enumerate(rects):  # each with its own x right beside it
+            close = mm.find(("doc_close", i)).rect
+            self.assertAlmostEqual(close[0], rect[0] + rect[2])
+            self.assertEqual(close[1], rect[1])
+        one = quest_menu()
+        self.assertGreater(one.find(("doc", 0)).rect[2], rects[0][2])  # (a design alone: room for a longer name)
+        quick = min(b.rect[1] for b in one.buttons if b.kind == "quick")
+        self.assertLess(quick, core.PAD + core.ROW_M + 2 * core.PAD)  # no empty row under it
+
+    def test_the_toolbar_tabs_on_one_row(self):
+        for tabs in (TABS, TABS + [("sketch", "SKETCH")]):
+            mm = menu(tabs=tabs)
+            rects = [mm.find(("tab", t)).rect for t, _title in tabs]
+            self.assertEqual(len({r[1] for r in rects}), 1, tabs[-1])
+            self.assertAlmostEqual(rects[-1][0] + rects[-1][2], mm.width - core.PAD)  # the whole width used
+            for (_t, title), rect in zip(tabs, rects):  # (capitals, bold where chosen: about 0.73 of the height)
+                self.assertGreater(rect[2] * core.PX_PER_M, len(title) * 0.73 * core.TEXT_PX, title)
+        many = TABS + [("mesh_edit", "DIRECT MESH EDITING"), ("sketch", "SKETCH")]  # more than fit: a second row
+        mm = menu(tabs=many)
+        rects = [mm.find(("tab", t)).rect for t, _title in many]
+        self.assertEqual(len({r[1] for r in rects}), 2)
+        self.assertAlmostEqual(mm.height, menu().height + core.ROW_M + core.GAP)
+
+    def test_strip_rows(self):
+        self.assertEqual(core.strip_rows([], 1.0), [[]])
+        (first, second), = core.strip_rows([0.2, 0.4], 1.0)
+        self.assertAlmostEqual(first[0], 0.0)
+        self.assertAlmostEqual(first[1] + core.GAP + second[1], 1.0)
+        self.assertAlmostEqual(second[1] - first[1], 0.2)  # (what is left is shared)
+        rows = core.strip_rows([0.6, 0.6, 5.0], 1.0)
+        self.assertEqual([len(row) for row in rows], [1, 1, 1])
+        self.assertTrue(all(near(row[0], (0.0, 1.0)) for row in rows))  # (none wider than the room)
+
+    def test_the_note_beside_workspace(self):
+        """The Quest's line on what the PC has: beside the heading, whole (it was cut off at "Elec")."""
+        self.assertEqual(menu().notes, [])
+        mm = quest_menu()
+        ((rect, text),) = mm.notes
+        heading = [r for r, words in mm.headers if words == "WORKSPACE"][0]
+        self.assertEqual(rect[1], heading[1])
+        self.assertAlmostEqual(rect[0], heading[0] + heading[2])
+        self.assertLessEqual(rect[0] + rect[2], mm.width)
+        # (its bold capitals as wide as in the PC's font, which cut it to WORKSPAC)
+        self.assertLessEqual(len("WORKSPACE") * 0.75 * core.SMALL_TEXT_PX, heading[2] * core.PX_PER_M - 4)
+        self.assertGreater([r for r, words in menu().headers if words == "WORKSPACE"][0][2], 0.4)  # (no note: no limit)
+        self.assertLessEqual(len(text) * 0.48 * core.SMALL_TEXT_PX, rect[2] * core.PX_PER_M)
+        self.assertAlmostEqual(mm.height, quest_menu(note="").height)  # (no row of its own)
 
     def test_close_vr_is_quit_on_the_quest(self):
-        # (QUEST HOOK: quest_mode sets QUIT_LABEL; None on a PC: the menu as it always was)
+        # (QUEST HOOK: quest_mode sets QUIT_LABEL; None on a PC)
         self.assertIsNone(core.QUIT_LABEL)
-        pc = menu()
-        close = pc.find(("close_vr",))
+        close = menu().find(("close_vr",))
         self.assertEqual(close.label, "Close VR")
-        before = core.QUIT_LABEL
-        try:
-            core.QUIT_LABEL = "Quit Fission 180"
-            quest = menu()
-        finally:
-            core.QUIT_LABEL = before
-        quit_ = quest.find(("close_vr",))
-        self.assertEqual(quit_.label, "Quit Fission 180")
-        self.assertEqual(quit_.kind, "action")
-        inner = core.MENU_W - 2 * core.PAD
-        self.assertAlmostEqual(quit_.rect[2], inner)  # (the whole width: its label fits)
-        self.assertAlmostEqual(quest.find(("reset",)).rect[2], inner)
-        self.assertEqual(max(b.rect[1] for b in quest.buttons), quit_.rect[1])  # the last row
-        self.assertGreater(quit_.rect[1], quest.find(("vr_page",)).rect[1])
-        self.assertAlmostEqual(quest.height, pc.height + core.ROW_M + core.GAP)
-        self.assertEqual(len(quest.buttons), len(pc.buttons))
-        for b in quest.buttons:  # (inside the menu, none on another)
-            x, y, w, h = b.rect
-            self.assertLessEqual(x + w, quest.width + 1e-9)
-            self.assertLessEqual(y + h, quest.height + 1e-9)
-            for o in quest.buttons:
-                if o is not b:
-                    ox, oy, ow, oh = o.rect
-                    self.assertTrue(x + w <= ox + 1e-9 or ox + ow <= x + 1e-9 or y + h <= oy + 1e-9
-                                    or oy + oh <= y + 1e-9, (b.action, o.action))
-        self.assertEqual(menu().find(("close_vr",)).rect, close.rect)  # (a PC again: unchanged)
+        mm = quest_menu()
+        quit_ = mm.find(("close_vr",))
+        self.assertEqual((quit_.label, quit_.kind), ("Quit Fission 180", "action"))
+        self.assertGreater(letters_that_fit(quit_), len(quit_.label))
+        self.assertIs(mm.buttons[-1], quit_)  # (the last one)
 
     def test_passthrough_only_where_the_headset_can_show_the_room(self):
         """Luca, 2026-12-15 (Fission on the Quest itself): "the keying option is there, but there
-        is no pass-through option". None: the headset cannot show the real room (no row)."""
+        is no pass-through option". None: the headset cannot show the real room (no button)."""
         pc = menu()
         self.assertIsNone(pc.find(("passthrough",)))
         for shown in (False, True):
             quest = menu(passthrough=shown)
-            row = quest.find(("passthrough",))
-            self.assertIsNotNone(row)
-            self.assertEqual((row.kind, row.label, row.checked), ("toggle", core.PASSTHROUGH_LABEL, shown))
-            inner = core.MENU_W - 2 * core.PAD
-            self.assertAlmostEqual(row.rect[2], inner)  # (the whole width: its label fits)
-            # VR's section's first row: under the AI panel's, above Reset to true size
-            self.assertLess(quest.find(("ai_panel",)).rect[1], row.rect[1])
-            self.assertLess(row.rect[1], quest.find(("reset",)).rect[1])
-            self.assertAlmostEqual(quest.height, pc.height + core.ROW_M + core.GAP)
+            button = quest.find(("passthrough",))
+            self.assertIsNotNone(button)
+            self.assertEqual((button.kind, button.label, button.checked), ("toggle", core.PASSTHROUGH_SHORT, shown))
+            self.assertGreater(letters_that_fit(button), len(button.label) + 2)  # (its tick too)
+            self.assertEqual(button.rect[1], quest.find(("reset",)).rect[1])
+            self.assertAlmostEqual(quest.height, pc.height)
             self.assertEqual(len(quest.buttons), len(pc.buttons) + 1)
-            for b in quest.buttons:  # (none on another)
-                x, y, w, h = b.rect
-                self.assertLessEqual(y + h, quest.height + 1e-9)
-                for o in quest.buttons:
-                    if o is not b:
-                        ox, oy, ow, oh = o.rect
-                        self.assertTrue(x + w <= ox + 1e-9 or ox + ow <= x + 1e-9 or y + h <= oy + 1e-9
-                                        or oy + oh <= y + 1e-9, (b.action, o.action))
+
+    def test_every_name_fits(self):
+        for mm in (menu(docs=[]), quest_menu(docs=[])):
+            for b in mm.buttons:
+                if b.kind in ("choice", "quick") or b.label == "×":
+                    continue  # (the tabs: test_the_toolbar_tabs_on_one_row; quick: an icon over a short word)
+                extra = {"toggle": 2, "sub": 1, "page": 1}.get(b.kind, 0)  # (its tick or its arrow)
+                self.assertGreaterEqual(letters_that_fit(b, 0.016 if b.action == ("view_page",) else 0.0),
+                                        len(b.label) + extra, b.label)
 
     def test_the_ai_panel(self):
         """Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI working in
-        real time in VR": a row of its own (AI) between the toolbar tabs and VR's section, ticked
-        while the AI panel shows; the same entry closes it."""
+        real time in VR": a button of its own under the toolbar tabs, ticked while the AI panel
+        shows; the same button closes it."""
         mm = menu()
         button = mm.find(("ai_panel",))
         self.assertIsNotNone(button)
@@ -652,12 +721,7 @@ class MenuModel(unittest.TestCase):
         self.assertEqual(button.label, core.AI_LABEL)
         self.assertFalse(button.checked)
         self.assertTrue(menu(ai=True).find(("ai_panel",)).checked)
-        y = lambda action: mm.find(action).rect[1]  # noqa: E731
-        self.assertLess(y(("tab", "utilities")), y(("ai_panel",)))
-        self.assertLess(y(("ai_panel",)), y(("reset",)))
-        self.assertIn("AI", [text for _rect, text in mm.headers])
-        x, _y, w, _h = button.rect
-        self.assertTrue(near((x, w), (core.PAD, core.MENU_W - 2 * core.PAD)))  # the whole row
+        self.assertLess(mm.find(("tab", "utilities")).rect[1], button.rect[1])
 
     def test_hit_gives_the_button(self):
         mm = menu()
@@ -667,30 +731,28 @@ class MenuModel(unittest.TestCase):
         self.assertIsNone(mm.hit(mm.width / 2, mm.height + 0.01))
 
     def test_buttons_inside_and_apart(self):
-        mm = menu()
-        for b in mm.buttons:
-            x, y, w, h = b.rect
-            self.assertGreaterEqual(x, 0.0)
-            self.assertGreaterEqual(y, 0.0)
-            self.assertLessEqual(x + w, mm.width + 1e-9)
-            self.assertLessEqual(y + h, mm.height + 1e-9)
-        for a in mm.buttons:
+        many = ["D%d" % i for i in range(9)]
+        for mm in (menu(), quest_menu(), menu(docs=many), quest_menu(docs=many, tabs=TABS + [("sketch", "SKETCH")])):
             for b in mm.buttons:
-                if a is b:
-                    continue
-                ax, ay, aw, ah = a.rect
-                bx, by, bw, bh = b.rect
-                apart = ax + aw <= bx + 1e-9 or bx + bw <= ax + 1e-9 or ay + ah <= by + 1e-9 or by + bh <= ay + 1e-9
-                self.assertTrue(apart, (a.action, b.action))
+                x, y, w, h = b.rect
+                self.assertGreaterEqual(x, 0.0)
+                self.assertGreaterEqual(y, 0.0)
+                self.assertLessEqual(x + w, mm.width + 1e-9)
+                self.assertLessEqual(y + h, mm.height + 1e-9)
+            for a in mm.buttons:
+                for other in [b.rect for b in mm.buttons if b is not a] + [r for r, _t in mm.headers + mm.notes]:
+                    ax, ay, aw, ah = a.rect
+                    bx, by, bw, bh = other
+                    apart = (ax + aw <= bx + 1e-9 or bx + bw <= ax + 1e-9 or ay + ah <= by + 1e-9
+                             or by + bh <= ay + 1e-9)
+                    self.assertTrue(apart, (a.action, other))
 
     def test_what_is_ticked(self):
-        mm = menu(current_workspace="simulation", current_tab="mesh", hologram=True, style="wireframe",
-                  key=(0, 255, 0))
+        mm = menu(current_workspace="simulation", current_tab="mesh", hologram=True, key=(0, 255, 0))
         ticked = sorted(b.action for b in mm.buttons if b.checked)
         self.assertEqual(
             ticked,
-            sorted([("doc", 1), ("workspace", "simulation"), ("tab", "mesh"), ("hologram",),
-                    ("style", "wireframe")]),
+            sorted([("doc", 1), ("workspace", "simulation"), ("tab", "mesh"), ("hologram",)]),
         )
         self.assertEqual(mm.find(("vr_page",)).value, (0, 255, 0))  # (its swatch: the key)
         self.assertIsNone(menu(key=None).find(("vr_page",)).value)  # keying off
@@ -699,25 +761,34 @@ class MenuModel(unittest.TestCase):
         self.assertGreaterEqual(core.TEXT_PX, 14)
         self.assertGreaterEqual(core.SMALL_TEXT_PX, 14)
         self.assertGreaterEqual(core.ROW_M * core.PX_PER_M, core.TEXT_PX * 1.5)
-        mm = menu()
-        self.assertLess(mm.height, 0.6)  # fits in front of you at arm's length
 
     def test_document_rows_and_scrolling(self):
-        docs = ["D%d" % i for i in range(9)]
-        mm = menu(docs=docs, current_doc=0, doc_rows=4)
-        shown = sorted(b.action[1] for b in mm.buttons if b.action[0] == "doc")
-        self.assertEqual(shown, [0, 1, 2, 3])
-        self.assertEqual(mm.scroll_limit, 5)
-        later = menu(docs=docs, current_doc=0, doc_rows=4, scroll=3)
-        self.assertEqual(sorted(b.action[1] for b in later.buttons if b.action[0] == "doc"), [3, 4, 5, 6])
+        docs = ["D%d" % i for i in range(11)]  # four rows of three
+        shown = lambda mm: sorted(b.action[1] for b in mm.buttons if b.action[0] == "doc")  # noqa: E731
+        mm = menu(docs=docs, current_doc=0, doc_rows=2)
+        self.assertEqual(shown(mm), list(range(6)))
+        self.assertEqual(mm.scroll_limit, 2)
+        later = menu(docs=docs, current_doc=0, doc_rows=2, scroll=1)
+        self.assertEqual(shown(later), list(range(3, 9)))  # (a row at a time)
         self.assertEqual(later.height, mm.height)  # scrolling never changes the panel's size
-        clamped = menu(docs=docs, current_doc=0, doc_rows=4, scroll=99)
-        self.assertEqual(clamped.scroll, 5)
-        self.assertGreater(menu(docs=docs, doc_rows=5).height, mm.height)
+        clamped = menu(docs=docs, current_doc=0, doc_rows=2, scroll=99)
+        self.assertEqual((clamped.scroll, shown(clamped)), (2, list(range(6, 11))))
+        self.assertGreater(mm.height, menu(docs=docs, doc_rows=1).height)
+
+    def test_the_design_in_front_is_among_those_shown(self):
+        docs = ["D%d" % i for i in range(11)]
+        for start in range(3):
+            for current in range(len(docs)):
+                scroll = core.doc_scroll(current, start, 2)
+                mm = menu(docs=docs, current_doc=current, doc_rows=2, scroll=scroll)
+                self.assertEqual(mm.scroll, scroll)
+                self.assertTrue(mm.find(("doc", current)).checked, (start, current))
+        self.assertEqual(core.doc_scroll(4, 1, 2), 1)  # (shown already: stays where it is)
+        self.assertEqual(core.doc_scroll(-1, 1, 2), 1)  # (no design in front)
 
     def test_default_room_for_documents(self):
-        self.assertEqual(core.doc_rows_for(1), core.MIN_DOC_ROWS)
-        self.assertEqual(core.doc_rows_for(3), 3)
+        self.assertEqual([core.doc_rows_for(n) for n in (0, 1, 3)], [core.MIN_DOC_ROWS] * 3)
+        self.assertEqual(core.doc_rows_for(4), 2)
         self.assertEqual(core.doc_rows_for(40), core.MAX_DOC_ROWS)
 
     def test_styles(self):
@@ -771,15 +842,18 @@ class FileMenuModel(unittest.TestCase):
         self.assertTrue(all(back.rect[1] + back.rect[3] <= b.rect[1] + 1e-9 for b in file_entries(fm)))
         self.assertTrue(any(text == "FILE" for _rect, text in fm.headers))
 
-    def test_a_separator_starts_a_new_row(self):
+    def test_a_part_of_the_menu_stays_together(self):
+        """Each part between the desktop menu's separators is a list of its own, read downwards, never cut in two."""
         fm = core.FileMenu(FILE)
         rect = dict((b.label, b.rect) for b in file_entries(fm))
-        self.assertLess(rect["Home"][1], rect["New Design"][1])  # Home alone on its row
-        self.assertEqual(rect["New Design"][1], rect["New Drawing"][1])  # side by side
-        self.assertLess(rect["New Drawing"][1], rect["Open"][1])
-        self.assertEqual(rect["Open"][0], rect["Home"][0])
-        self.assertLess(rect["Open"][1], rect["Save"][1])  # (the next part below a half row)
-        self.assertEqual(rect["Save"][0], rect["Home"][0])
+        for part in (["New Design", "New Drawing", "Open"], ["Save", "Save As", "Version History"]):
+            self.assertEqual(len({rect[name][0] for name in part}), 1, part)  # one under the other
+            for above, under in zip(part, part[1:]):
+                self.assertAlmostEqual(rect[under][1] - rect[above][1], core.ROW_M + core.GAP)
+        # the parts beside one another, in the menu's order
+        places = [(rect[name][0], rect[name][1]) for name in ("Home", "New Design", "Save")]
+        self.assertEqual(places, sorted(places))
+        self.assertGreater(len({x for x, _y in places}), 1)
 
     def test_buttons_inside_apart_and_hit(self):
         fm = core.FileMenu(FILE)
@@ -806,11 +880,9 @@ class FileMenuModel(unittest.TestCase):
         fm = core.FileMenu([None if e is cfg.SEP else (e["label"], True) for e in cfg.FILE_MENU])
         entries = file_entries(fm)
         self.assertEqual([b.label for b in entries], [e["label"] for e in cfg.FILE_MENU if e is not cfg.SEP])
-        self.assertLess(fm.height, 0.6)  # fits in front of you at arm's length
-        # room for the longest name beside its icon (about 0.55 of the text's height a letter)
-        longest = max(len(b.label) for b in entries)
-        room = entries[0].rect[2] * core.PX_PER_M - 0.016 * core.PX_PER_M - 22
-        self.assertGreaterEqual(room, 0.55 * core.TEXT_PX * longest)
+        self.assertLess(fm.height, 0.46)
+        self.assertLess(fm.height, fm.width)  # (never a scroll)
+        self.assertGreaterEqual(letters_that_fit(entries[0], 0.016), max(len(b.label) for b in entries))
 
     def test_its_pose_keeps_the_menus_corner(self):
         fm, mm = core.FileMenu(FILE), menu()
@@ -835,7 +907,7 @@ class MessagesPage(unittest.TestCase):
     def test_the_menus_button(self):
         button = menu().find(("messages_page",))
         self.assertEqual(button.label, core.MESSAGES_LABEL)
-        self.assertEqual(button.kind, "link")
+        self.assertEqual(button.kind, "sub")  # (an arrow: it opens a page)
 
     def test_newest_first_time_beside_the_first_line(self):
         page = core.MessagesMenu(MESSAGES)
@@ -966,11 +1038,39 @@ class ViewPageModel(unittest.TestCase):
         self.assertIsNotNone(row)
         self.assertEqual(row.kind, "sub")
         self.assertEqual(row.label, core.VIEW_LABEL)
-        self.assertTrue(near(row.rect[2], mm.width - 2 * core.PAD))  # a whole row
-        y = lambda action: mm.find(action).rect[1]  # noqa: E731
-        self.assertLess(y(("tab", "utilities")), y(("view_page",)))
-        self.assertLess(y(("view_page",)), y(("reset",)))
-        self.assertLess(mm.height, 0.6)
+        self.assertLess(mm.find(("tab", "utilities")).rect[1], row.rect[1])
+
+    def test_the_draw_styles(self):
+        """VR's own draw style: chosen on the first of these pages, the one in use lit."""
+        entries, _calls = view_entries()
+        page = core.ViewMenu(entries, (), "wireframe")
+        styles = [b for b in page.buttons if b.action[0] == "style"]
+        self.assertEqual([(b.action[1], b.label) for b in styles], [(n, label) for n, label, _i in core.DRAW_STYLES])
+        self.assertEqual([b.action[1] for b in styles if b.checked], ["wireframe"])
+        self.assertTrue(all(b.enabled for b in styles))
+        self.assertIn("DRAW STYLE", [text for _rect, text in page.headers])
+        self.assertLess(page.height, 0.36)
+        for other in (core.ViewMenu(entries), core.ViewMenu(entries, self.path("Display Settings"), "wireframe")):
+            self.assertFalse([b for b in other.buttons if b.action[0] == "style"])
+
+    def test_groups_in_rows_or_side_by_side(self):
+        blocks = [("ONE", ["a", "b"]), ("", ["c"]), ("TWO", list("defgh"))]
+        for make in (core.in_rows, core.in_columns):
+            placed, headings, end = make(blocks, 0.1, 0.4, 3)
+            self.assertEqual([what for _r, what in placed], list("abcdefgh"))  # once each, in order
+            self.assertEqual([text for _r, text in headings], ["ONE", "TWO"])
+            rects = [r for r, _what in placed]
+            self.assertAlmostEqual(max(y + h for _x, y, _w, h in rects), end)
+            self.assertTrue(all(x >= core.PAD - 1e-9 and x + w <= core.PAD + 0.4 + 1e-9 for x, _y, w, _h in rects))
+        rows, columns = core.in_rows(blocks, 0.1, 0.4, 3), core.in_columns(blocks, 0.1, 0.4, 3)
+        self.assertEqual(core.lower(blocks, 0.1, 0.4, 3)[2], min(rows[2], columns[2]))
+        xs = [r[0] for r, _what in columns[0]]
+        self.assertEqual(len(set(xs[3:])), 1)  # (TWO's five under one another)
+        # shared out so that the longest column is as short as it can be
+        blocks = [("", ["x"] * n) for n in (4, 1, 1, 4, 2, 2)]
+        end = core.in_columns(blocks, 0.0, 0.4, 3)[2]
+        self.assertAlmostEqual(end, core.in_rows([("", ["x"] * 4), ("", ["x"])], 0.0, 0.4, 1)[2])
+        self.assertEqual(core.in_columns([], 0.2, 0.4, 3)[:2], ([], []))
 
     def test_nav_entries_from_the_bar(self):
         entries, calls = view_entries()
@@ -1102,12 +1202,11 @@ class ViewPageModel(unittest.TestCase):
                     apart = (ax + aw <= bx + 1e-9 or bx + bw <= ax + 1e-9 or ay + ah <= by + 1e-9
                              or by + bh <= ay + 1e-9)
                     self.assertTrue(apart, (a.action, b.action))
-            for rect, text in page.headers:  # headings never under a button
+            for (hx, hy, hw, hh), text in page.headers:  # headings never under a button
                 for b in page.buttons:
-                    if b.action == ("back",):
-                        continue
-                    hy, hh = rect[1], rect[3]
-                    self.assertTrue(b.rect[1] + b.rect[3] <= hy + 1e-9 or hy + hh <= b.rect[1] + 1e-9, (text, b.action))
+                    x, y, w, h = b.rect
+                    self.assertTrue(x + w <= hx + 1e-9 or hx + hw <= x + 1e-9 or y + h <= hy + 1e-9
+                                    or hy + hh <= y + 1e-9, (text, b.action))
             # room for the longest name beside its icon and the tick (about 0.55 of the text's height a letter)
             for b in page.buttons:
                 if b.kind in ("nav", "sub"):
@@ -1153,7 +1252,7 @@ class VrPage(unittest.TestCase):
             self.assertIn(("skybox", name), actions)
         for name in ("off", "normal", "strong"):
             self.assertIn(("smoothing", name), actions)
-        self.assertTrue(any(text == "VR" for _rect, text in page.headers))
+        self.assertTrue(any(text == core.VR_PAGE_LABEL.upper() for _rect, text in page.headers))
 
     def test_passthrough_beside_keying_only_where_offered(self):
         page = vr_page()
@@ -1162,7 +1261,7 @@ class VrPage(unittest.TestCase):
         on = vr_page(keying=False, passthrough=True)
         switch = on.find(("passthrough",))
         self.assertEqual((switch.kind, switch.label, switch.checked), ("toggle", core.PASSTHROUGH_LABEL, True))
-        self.assertAlmostEqual(switch.rect[2], core.MENU_W - 2 * core.PAD)  # (the whole width: its label fits)
+        self.assertGreater(letters_that_fit(switch), len(switch.label) + 2)
         self.assertTrue(any(text == "YOUR ROOM" for _rect, text in on.headers))
         self.assertEqual(on.note[1], core.NOTE_PASSTHROUGH_ON)  # (keying off: the room, not a dark void)
         self.assertLess(switch.rect[1], on.find(("keying",)).rect[1])  # (above GREEN SCREEN)
@@ -1179,9 +1278,10 @@ class VrPage(unittest.TestCase):
             page = vr_page(keep_moving=on)
             row = next(b for b in page.buttons if b.action == ("keep_moving",))
             self.assertEqual((row.label, row.kind, row.checked), (core.KEEP_MOVING_LABEL, "toggle", on))
-            self.assertAlmostEqual(row.rect[2], core.MENU_W - 2 * core.PAD, msg="the whole width")
+            self.assertGreater(letters_that_fit(row), len(row.label) + 2)
             self.assertGreater(page.height, vr_page().height)
-            low = [b for b in page.buttons if b.rect[1] > row.rect[1] and b.rect[1] < row.rect[1] + core.ROW_M]
+            low = [b for b in page.buttons if b.rect[1] > row.rect[1] and b.rect[1] < row.rect[1] + core.ROW_M
+                   and b.rect[0] + b.rect[2] > row.rect[0]]
             self.assertEqual(low, [], "nothing drawn over it")
 
     def test_controller_size_choices(self):

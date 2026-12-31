@@ -253,15 +253,17 @@ def _text(*numbers):
     return ",".join("%.9g" % (round(number, 7) + 0.0) for number in numbers)
 
 
-def made(kind, shape, items, work):
+def made(kind, shape, items, work, within=None):
     """work(), one run of OpenCASCADE along `items` ((edge number, a, b) each), tried in the program beside this one
-    first when it may not come back. fillet_sets.KernelError, as from any run it refuses: it does not."""
+    first when it may not come back. fillet_sets.KernelError, as from any run it refuses: it does not. `within`: the
+    seconds of work that a search's sizes are worth (one that takes longer may still be made for a person)."""
     if harmless(kind, shape, items):
         return work()
     items = [[int(index), float(a), float(b)] for index, a, b in items]
     question = [__name__, "tried", [shape], [kind, items]]
     try:
-        return tries_outside.vetted(named(kind, shape, items), question, work, _patience(shape))
+        key = ("" if within is None else "within %g s: " % within) + named(kind, shape, items)
+        return tries_outside.vetted(key, question, work, within or _patience(shape))
     except tries_outside.Fatal:
         from . import fillet_sets
 

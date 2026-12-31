@@ -89,9 +89,9 @@ sandbox can show it, only the headset)
 
 1. Start Fission 180. VR should open with **your real room around the design** (the headset's
    cameras), not a dark void, and no blue floor grid.
-2. ≡ (left controller): VR's section starts with **Passthrough: see your room**, ticked. Click it:
+2. ≡ (left controller): **Passthrough** (beside Reset to true size) is ticked. Click it:
    the room goes (a dark void, or your skybox). Click it again: the room comes back.
-3. ≡ > **Green screen · Skybox · Smoothing**: **YOUR ROOM > Passthrough** is at the top. Turn
+3. ≡ > **VR settings**: **YOUR ROOM > Passthrough** is at the top. Turn
    **Keying** on: Passthrough turns off (the void shows the key colour). Turn **Passthrough** on:
    Keying turns off.
 4. Take the headset off for a minute and put it back on: the room is still there.

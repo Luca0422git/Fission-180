@@ -235,6 +235,8 @@ class _Observer:
                 return
             from PySide import QtCore
 
+            if QtCore.QCoreApplication.instance() is None:
+                return  # (no window, no later: ai/headless.py's changes are all made in a transaction)
             QtCore.QTimer.singleShot(0, lambda: _later(name))
         except Exception as exc:
             warn("shell check after recompute failed: %s" % exc)

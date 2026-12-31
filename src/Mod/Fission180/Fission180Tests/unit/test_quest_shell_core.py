@@ -346,10 +346,10 @@ class RecentTest(unittest.TestCase):
         button = quest.find(("recent_page",))
         self.assertEqual((button.label, button.kind), (core.RECENT, "quick"))
         self.assertEqual([text for _rect, text in quest.notes], [core.ON_THE_PC])
-        self.assertAlmostEqual(quest.height, pc.height + vr_menus_core.LINE_M)
-        # the note sits between the workspaces and the toolbar tabs, over no button
+        self.assertAlmostEqual(quest.height, pc.height)  # (the note is beside WORKSPACE)
+        # the note sits over the workspaces, over no button
         (x, y, w, h), _text = quest.notes[0]
-        self.assertLess(quest.find(("workspace", "design")).rect[1], y)
+        self.assertLessEqual(y + h, quest.find(("workspace", "design")).rect[1] + 1e-9)
         self.assertGreater(quest.find(("tab", "solid")).rect[1], y + h - 1e-9)
         for b in quest.buttons:
             bx, by, bw, bh = b.rect

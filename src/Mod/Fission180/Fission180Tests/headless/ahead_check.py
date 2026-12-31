@@ -5,10 +5,12 @@ step stand on is looked at again only where a change reached it (picks._known_ri
     freecadcmd -c "from Fission180Tests.headless import ahead_check; ahead_check.main()"
 """
 
+import io
 import json
 import os
 import tempfile
 import traceback
+import zipfile
 
 import FreeCAD as App
 import Part
@@ -20,6 +22,15 @@ def _say(ok, what, detail=""):
     _count[0] += 1
     detail = "" if ok else str(detail).replace("\n", " | ")
     print("\nahead check %s %s %s" % ("ok" if ok else "BAD", what, detail), flush=True)
+
+
+def _content(objects):
+    """What each object holds. (dumpContent is a zip file: it has the time in it, in steps of two seconds.)"""
+    found = {}
+    for obj in objects:
+        with zipfile.ZipFile(io.BytesIO(bytes(obj.dumpContent()))) as packed:
+            found[obj.Name] = {name: packed.read(name) for name in packed.namelist()}
+    return found
 
 
 def _part(doc, name, at):
@@ -107,10 +118,10 @@ def _picks_check(doc, path):
     App.closeDocument(doc.Name)
     refind._POOLS.clear()
     doc = App.openDocument(path)
-    before = {o.Name: o.dumpContent() for o in (doc.APad, doc.AFillet, doc.CFillet)}
+    before = _content((doc.APad, doc.AFillet, doc.CFillet))
     asked = _asked(refind, lambda: [None for _step in picks.ahead(doc)])
     _say({"APad", "CPad"} <= set(asked), "an opened design: all picks looked at", asked)
-    _say(before == {name: doc.getObject(name).dumpContent() for name in before}, "and nothing changed by it")
+    _say(before == _content(map(doc.getObject, before)), "and nothing changed by it")
 
     def off_and_on():
         timeline_ops.suppress(doc, ["BFillet"])
@@ -201,10 +212,10 @@ def _boxes_check(doc):
     _say(far(want["Round"], drawn) > 0.1, "a box is not of the triangles", (want["Round"], drawn))
 
     bodies._BOXES.clear()
-    before = {o.Name: o.dumpContent() for o in doc.Objects}
+    before = _content(doc.Objects)
     kept = [(doc.Name, "Round") in bodies._BOXES for _step in bodies.boxes_ahead(doc)]
     _say(len(kept) > len(body.Shape.Faces), "the boxes are worked out a face at a time", kept)
-    _say(before == {o.Name: o.dumpContent() for o in doc.Objects}, "and nothing changed by it")
+    _say(before == _content(doc.Objects), "and nothing changed by it")
     for one in seen:
         if one is not made["Loose"]:
             box, asked = read(one)

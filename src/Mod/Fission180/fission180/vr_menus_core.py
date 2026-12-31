@@ -41,22 +41,24 @@ option): Pin to Toolbar or Unpin from Toolbar. right_click says what A does with
 pinned_after, and the palette keeps its place (Palette.after_pin: the group still fanned out, the
 tool lit where it is now).
 
-The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
-access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3; on the Quest Recent is in
-Home's place, quest_shell_core.QUICK), the workspaces, the toolbar tabs, the AI panel (one row: it
-opens and closes the desktop's AI panel, which VR then shows: vr_ai), and VR's own section (reset
-to true size, close VR, Hologram and the draw styles, the VR page and the Messages page). File
-turns the menu to its File page (FileMenu): the desktop's File menu (ribbon_config.FILE_MENU), two
-to a row, with Back; Recent to its Recent page (a FileMenu titled RECENT: Home's recent designs).
+The ≡ menu (Menu): wide and low, a row of buttons for each kind of thing, top to bottom: the open
+documents side by side (each with its x), quick access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3; on the Quest Recent is in
+Home's place, quest_shell_core.QUICK), the workspaces, the toolbar tabs, what VR is
+switched with (Reset to true size, Passthrough where the headset can show the real room, Hologram,
+the AI panel: it opens and closes the desktop's, which VR then shows: vr_ai), and the pages
+(Display & grid, VR settings, Messages) with Close VR. (It was one narrow column 59 cm tall until
+Luca, 2026-12-31: "I feel like I'm looking at a scroll every time I open the menu".) File
+turns the menu to its File page (FileMenu): the desktop's File menu (ribbon_config.FILE_MENU), its
+parts side by side, with Back; Recent to its Recent page (a FileMenu titled RECENT: Home's recent designs).
 Messages turns it to the Messages page (MessagesMenu): what VR's message line said and Fission's
 own report lines, newest first, with Back. A note (one dim line, the Quest's "... are on the PC")
-can stand under the workspaces and at the end of a page. The row "Navigation bar: display, grid,
-snaps" turns it to its View page (ViewMenu): the desktop's navigation bar (ribbon_config.NAV_BAR:
+can stand beside WORKSPACE and at the end of a page. Display & grid turns it to its View page
+(ViewMenu): VR's draw styles and the desktop's navigation bar (ribbon_config.NAV_BAR:
 orbit, zoom, Display Settings with the visual styles, Grid and Snaps, Viewports), which floats
 over the desktop's 3D view and so is never in VR; sub-menus are sections, or pages of their own
-when they would not fit. Where the headset can show the real room (the Quest running Fission
-itself), VR's section starts with Passthrough on / off (PASSTHROUGH_LABEL). The VR page (VrMenu):
-Passthrough there too (YOUR ROOM), the green-screen colour
+when they would not fit. VR settings turns it to the VR page (VrMenu), two columns:
+Passthrough there too (YOUR ROOM: only where the headset can show the real room, the Quest running
+Fission itself), the green-screen colour
 as three sliders R, G, B (0-255, Virtual Desktop's own numbers), Keying on / off, presets, a
 warning when the look uses a colour near the key; the skybox; smoothing. It reads and changes
 vr_settings through Settings (the round-2 plan's contracts, with fallbacks). Keying and passthrough
@@ -107,15 +109,21 @@ POINTER_M = 0.012  # the stick's marker: a small triangle just inside the ring i
 TEXT_PX = 15  # button text (px at PX_PER_M: about 9.4 mm tall)
 SMALL_TEXT_PX = 14  # section names, quick-access captions
 TITLE_PX = 14  # the palette's group names (bold)
-MENU_W = 0.26
+# Wide and low (Luca, 2026-12-31, of a menu 26 cm wide and 59 cm tall: "I feel like I'm looking at a scroll
+# every time I open the menu"): one row for each kind of thing, what is rarely used on pages behind it.
+MENU_W = 0.42
 PAD = 0.006
 ROW_M = 0.026
 GAP = 0.003
 HEAD_M = 0.016
 QUICK_H = 0.040
 COLUMNS = 3
-MIN_DOC_ROWS = 2
-MAX_DOC_ROWS = 5
+MENU_COLUMNS = 4  # the main page's workspaces
+DOC_COLUMNS = 3  # the open designs side by side, as the desktop's tabs (Luca's sketch 3); one or two: half the width each
+MIN_DOC_ROWS = 1
+MAX_DOC_ROWS = 2
+TAB_CHAR_M = 0.0057  # how wide a capital of a toolbar tab's name is drawn (TEXT_PX, bold)
+TAB_EDGE_M = 0.005  # beside a tab's name
 MENU_GAP = 0.05  # from the controller to the menu's left edge
 MENU_TOP = 0.10  # the menu's top edge above the controller
 
@@ -124,18 +132,17 @@ MENU_TOP = 0.10  # the menu's top edge above the controller
 QUICK = ("Home", "File", "New", "Open", "Save", "Undo", "Redo")
 # the AI panel's row (Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI
 # working in real time in VR"): ticked while the desktop's AI panel shows (VR shows it too, vr_ai)
-AI_LABEL = "AI panel: Chat · Activity"
+AI_LABEL = "AI panel"
 FILE = "File"
 # QUEST HOOK (fission180/quest_mode.py sets it to "Quit Fission 180"; None on a PC): on the Quest
-# VR is the only screen, so the VR section's Close VR becomes this button, the menu's last row
-# across its whole width (the label does not fit Close VR's cell); Reset to true size then takes
-# its whole row. The action stays ("close_vr",): Quest mode's wrapper of vr_view.Context.close_vr
-# quits Fission.
+# VR is the only screen, so Close VR becomes this button (the menu's last one). The action stays
+# ("close_vr",): Quest mode's wrapper of vr_view.Context.close_vr quits Fission.
 QUIT_LABEL = None
 RECENT = "Recent"  # (the Quest's quick-access row: it opens the Recent page)
 LINE_M = 0.018  # a note's line (the Quest's "... are on the PC")
-FILE_W = 0.40  # the File page: two to a row, room for "Project and Recovery Settings"
-FILE_COLUMNS = 2
+WORKSPACE_M = 0.062  # the main page's heading WORKSPACE, the note beside it
+FILE_W = 0.50  # the File page: three to a row, room for "Project and Recovery Settings" beside its icon
+FILE_COLUMNS = 3
 
 # FreeCAD's Std_DrawStyle entries (CommandView.cpp: 0 As Is, 2 Wireframe, 3 Hidden Line,
 # 5 Shaded, 6 Flat Lines): (name, what the menu says, the command's index)
@@ -668,9 +675,9 @@ class Button:
     """A place on the ≡ menu that does something when clicked. rect: (x, y, w, h) in metres from
     the menu's top-left corner; action: a tuple (vr_menus runs it); kind: "doc", "close", "quick",
     "choice", "toggle", "action", "swatch" (a colour preset), "slider" (dragged with the laser),
-    "page" (opens the VR page), "link" (opens the Messages page), "file" (an entry of the File
-    page), "nav" (an entry of the View page: value "toggle" or "choice", its kind of tick), "sub"
-    (opens a page: the View page, a sub-menu of it); checked: shown as the current choice (a
+    "page" (opens the VR page), "file" (an entry of the File page), "nav" (an entry of the View
+    page: value "toggle" or "choice", its kind of tick), "sub" (opens a page: the View page, a
+    sub-menu of it, the Messages page); checked: shown as the current choice (a
     slider: the one the stick nudges); enabled: False shows it greyed (it does nothing); value: a
     slider's number (0-255), a swatch's colour (r, g, b) 0-255 (the VR page's button: the key
     colour, None with keying off)."""
@@ -690,45 +697,130 @@ class Button:
         return "Button(%r)" % (self.action,)
 
 
+def in_rows(blocks, y, width, columns):
+    """Groups of buttons under one another, `columns` buttons to a row, each group a little apart from the one before.
+    blocks: [(heading or "", [cell, ...])]. Returns ([(rect, cell)], [(rect, heading)], the end's y)."""
+    cell = (width - (columns - 1) * GAP) / columns
+    placed, headings = [], []
+    for k, (heading, cells) in enumerate(blocks):
+        y += PAD - GAP if k else 0.0
+        if heading:
+            headings.append(((PAD, y, width, HEAD_M), heading))
+            y += HEAD_M
+        for i, what in enumerate(cells):
+            row, col = divmod(i, columns)
+            placed.append(((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), what))
+        y += -(-len(cells) // columns) * (ROW_M + GAP)
+    return placed, headings, y - GAP
+
+
+def in_columns(blocks, y, width, columns):
+    """The same groups as lists side by side, as the columns of a wide menu: read down, then the next column. No group
+    is cut in two; they are shared out so that the longest column is as short as it can be."""
+    cell = (width - (columns - 1) * GAP) / columns
+    ends = [in_rows([block], 0.0, cell, 1)[2] for block in blocks]
+
+    def height(first, last):
+        return sum(ends[first:last]) + (last - first - 1) * PAD
+
+    def shared(first, columns):  # (the longest column, where each column ends)
+        if columns == 1 or first == len(blocks) - 1:
+            return height(first, len(blocks)), (len(blocks),)
+        best = None
+        for last in range(first + 1, len(blocks) + 1):
+            rest = shared(last, columns - 1) if last < len(blocks) else (0.0, ())
+            tried = (max(height(first, last), rest[0]), (last,) + rest[1])
+            best = tried if best is None or tried[0] < best[0] - 1e-9 else best
+        return best
+
+    placed, headings, first = [], [], 0
+    longest, stops = shared(0, columns) if blocks else (0.0, ())
+    for k, last in enumerate(stops):
+        across = k * (cell + GAP)
+        for kind, found in zip((placed, headings), in_rows(blocks[first:last], y, cell, 1)):
+            kind.extend(((rx + across, ry, rw, rh), what) for (rx, ry, rw, rh), what in found)
+        first = last
+    return placed, headings, y + longest
+
+
+def lower(blocks, y, width, columns):
+    """in_rows or in_columns, whichever is less tall."""
+    return min((make(blocks, y, width, columns) for make in (in_rows, in_columns)), key=lambda made: round(made[2], 6))
+
+
 def doc_rows_for(count):
-    """How many document rows the menu makes room for, with count documents open."""
-    return min(max(count, MIN_DOC_ROWS), MAX_DOC_ROWS)
+    """How many rows the menu makes room for, with count documents open (DOC_COLUMNS to a row)."""
+    return min(max(-(-int(count) // DOC_COLUMNS), MIN_DOC_ROWS), MAX_DOC_ROWS)
+
+
+def doc_scroll(current, scroll, rows):
+    """The first row shown (scroll) so that document `current` is among the `rows` rows shown."""
+    row = current // DOC_COLUMNS
+    if current < 0 or scroll <= row < scroll + rows:
+        return scroll
+    return row if row < scroll else row - rows + 1
+
+
+def strip_rows(widths, room):
+    """Things side by side, each as wide as its name needs (widths) and an equal share of what is left of `room`:
+    [[(x, width), ...] for each row]. More than one row only when they need more than the room (none is cut)."""
+    rows, used = [[]], 0.0
+    for width in widths:
+        width = min(width, room)
+        if rows[-1] and used + GAP + width > room + 1e-9:
+            rows.append([])
+            used = 0.0
+        used += width + (GAP if rows[-1] else 0.0)
+        rows[-1].append(width)
+    out = []
+    for row in rows:
+        more = (room - sum(row) - (len(row) - 1) * GAP) / len(row) if row else 0.0
+        x, placed = 0.0, []
+        for width in row:
+            placed.append((x, width + more))
+            x += width + more + GAP
+        out.append(placed)
+    return out
 
 
 class Menu:
-    """The ≡ menu's buttons for what is open now.
+    """The ≡ menu's buttons for what is open now, one row for each kind of thing: the open designs side by side
+    (DOC_COLUMNS to a row), quick access, the workspaces, the toolbar tabs, what VR is switched with (Reset to true
+    size, Passthrough, Hologram, the AI panel) and the pages (the navigation bar, VR's settings, the messages) with
+    Close VR.
 
     docs: the document tabs' names (Home included, in the tabs' order), current_doc: the index of
     the one in front; workspaces / tabs: [(id, label)], current_workspace / current_tab: ids;
-    hologram: on; style: a DRAW_STYLES name; key: the green-screen colour (r, g, b) 0-255, None
-    with keying off (the VR page's button shows it); doc_rows: room for this many documents
-    (doc_rows_for by default; scroll: the first one shown); quick: the quick-access row's labels
-    (QUICK; the Quest's has RECENT); note: one dim line under the workspaces ("" none); ai: the AI
-    panel shows (its row, AI, between the toolbar tabs and VR's section, is ticked); passthrough:
-    None where the headset cannot show the real room (no row), else whether it shows (VR's
-    section's first row, ticked)."""
+    hologram: on; key: the green-screen colour (r, g, b) 0-255, None with keying off (the VR page's button shows
+    it); doc_rows: room for this many rows of documents (doc_rows_for by default; scroll: the first one shown);
+    quick: the quick-access row's labels (QUICK; the Quest's has RECENT); note: one dim line beside WORKSPACE
+    ("" none); ai: the AI panel shows (its button is ticked); passthrough: None where the headset cannot show the
+    real room (no button), else whether it shows (ticked)."""
 
     def __init__(self, docs, current_doc, workspaces, current_workspace, tabs, current_tab, hologram=False,
-                 style="as_is", key=None, doc_rows=None, scroll=0, quick=QUICK, note="", ai=False, passthrough=None):
+                 key=None, doc_rows=None, scroll=0, quick=QUICK, note="", ai=False, passthrough=None):
         docs = list(docs)
         quick = tuple(quick) or QUICK
         self.doc_rows = doc_rows_for(len(docs)) if doc_rows is None else max(1, int(doc_rows))
-        self.scroll_limit = max(0, len(docs) - self.doc_rows)
+        self.scroll_limit = max(0, -(-len(docs) // DOC_COLUMNS) - self.doc_rows)
         self.scroll = min(max(int(scroll), 0), self.scroll_limit)
         self.width = MENU_W
         self.buttons = []
         self.headers = []  # (rect, text)
         self.notes = []  # (rect, text): dim lines
-        inner = MENU_W - 2 * PAD
+        self.inner = inner = MENU_W - 2 * PAD
         y = PAD
         # the document tabs, each with its x
-        for k in range(self.doc_rows):
-            i = self.scroll + k
+        across = DOC_COLUMNS if len(docs) >= DOC_COLUMNS else 2
+        width = (inner - (across - 1) * GAP) / across
+        for k in range(self.doc_rows * across):
+            row, col = divmod(k, across)
+            i = self.scroll * across + k
             if i < len(docs):
-                self._add((PAD, y, inner - ROW_M - GAP, ROW_M), ("doc", i), docs[i], "doc", i == current_doc)
-                self._add((MENU_W - PAD - ROW_M, y, ROW_M, ROW_M), ("doc_close", i), "×", "close")
-            y += ROW_M + GAP
-        y += PAD - GAP
+                x, top = PAD + col * (width + GAP), y + row * (ROW_M + GAP)
+                self._add((x, top, width - ROW_M, ROW_M), ("doc", i), docs[i], "doc", i == current_doc)
+                self._add((x + width - ROW_M, top, ROW_M, ROW_M), ("doc_close", i), "×", "close")
+        y += self.doc_rows * (ROW_M + GAP) - GAP + PAD
         # quick access
         width = (inner - (len(quick) - 1) * GAP) / len(quick)
         for k, label in enumerate(quick):
@@ -740,62 +832,43 @@ class Menu:
                 action = ("quick", label)
             self._add((PAD + k * (width + GAP), y, width, QUICK_H), action, label, "quick")
         y += QUICK_H + PAD
-        y = self._grid(y, "WORKSPACE", [(("workspace", w), label, "choice", w == current_workspace)
-                                        for w, label in workspaces])
+        self.headers.append(((PAD, y, WORKSPACE_M if note else inner, HEAD_M), "WORKSPACE"))
         if note:
-            self.notes.append(((PAD, y - PAD, inner, LINE_M), str(note)))
-            y += LINE_M
-        y = self._grid(y, "TOOLBAR", [(("tab", t), title, "choice", t == current_tab) for t, title in tabs])
-        # the View page: the desktop's navigation bar (ViewMenu)
-        self._add((PAD, y, inner, ROW_M), ("view_page",), VIEW_LABEL, "sub")
-        y += ROW_M + PAD
-        # the AI panel (opened and closed by the same row, as UTILITIES > AI does)
-        self.headers.append(((PAD, y, inner, HEAD_M), "AI"))
+            self.notes.append(((PAD + WORKSPACE_M, y, inner - WORKSPACE_M, HEAD_M), str(note)))
+        y = self._row(y + HEAD_M, [(("workspace", w), label, "choice", w == current_workspace)
+                                   for w, label in workspaces], MENU_COLUMNS) + PAD
+        self.headers.append(((PAD, y, inner, HEAD_M), "TOOLBAR"))
         y += HEAD_M
-        self._add((PAD, y, inner, ROW_M), ("ai_panel",), AI_LABEL, "toggle", bool(ai))
-        y += ROW_M + PAD
-        # VR's own section
-        self.headers.append(((PAD, y, inner, HEAD_M), "VR"))
-        y += HEAD_M
-        cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+        left = iter(tabs)
+        for places in strip_rows([len(title) * TAB_CHAR_M + 2 * TAB_EDGE_M for _t, title in tabs], inner):
+            for (x, width), (t, title) in zip(places, left):
+                self._add((PAD + x, y, width, ROW_M), ("tab", t), title, "choice", t == current_tab)
+            y += ROW_M + GAP
+        y += 2 * PAD - GAP
+        # what VR is switched with, then the pages and the way out
+        switches = [(("reset",), "Reset to true size", "action", False)]
         if passthrough is not None:  # (only where the headset can show the real room)
-            self._add((PAD, y, inner, ROW_M), ("passthrough",), PASSTHROUGH_LABEL, "toggle", bool(passthrough))
-            y += ROW_M + GAP
-        quit_label = QUIT_LABEL  # (QUEST HOOK: None on a PC)
-        if quit_label:
-            self._add((PAD, y, inner, ROW_M), ("reset",), "Reset to true size", "action")
-        else:
-            self._add((PAD, y, 2 * cell + GAP, ROW_M), ("reset",), "Reset to true size", "action")
-            self._add((PAD + 2 * (cell + GAP), y, cell, ROW_M), ("close_vr",), "Close VR", "action")
-        y += ROW_M + GAP
-        views = [(("hologram",), "Hologram", "toggle", bool(hologram))]
-        views += [(("style", name), label, "choice", name == style) for name, label, _i in DRAW_STYLES]
-        for k, (action, label, kind, checked) in enumerate(views):
-            row, col = divmod(k, COLUMNS)
-            self._add((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label, kind, checked)
-        y += ((len(views) + COLUMNS - 1) // COLUMNS) * (ROW_M + GAP)
-        self._add((PAD, y, inner, ROW_M), ("vr_page",), VR_PAGE_LABEL, "page", value=clean_rgb(key))
-        y += ROW_M + GAP
-        self._add((PAD, y, inner, ROW_M), ("messages_page",), MESSAGES_LABEL, "link")
-        if quit_label:  # (the last row, as a desktop's Exit)
-            y += ROW_M + GAP
-            self._add((PAD, y, inner, ROW_M), ("close_vr",), quit_label, "action")
-        y += ROW_M + PAD
+            switches.append((("passthrough",), PASSTHROUGH_SHORT, "toggle", bool(passthrough)))
+        switches.append((("hologram",), "Hologram", "toggle", bool(hologram)))
+        switches.append((("ai_panel",), AI_LABEL, "toggle", bool(ai)))  # (as UTILITIES > AI does)
+        y = self._row(y, switches, len(switches)) + GAP
+        pages = [(("view_page",), VIEW_LABEL, "sub", False), (("vr_page",), VR_PAGE_LABEL, "page", False),
+                 (("messages_page",), MESSAGES_LABEL, "sub", False),
+                 (("close_vr",), QUIT_LABEL or "Close VR", "action", False)]  # (QUIT_LABEL: a QUEST HOOK)
+        y = self._row(y, pages, len(pages)) + PAD
+        self.find(("vr_page",)).value = clean_rgb(key)
         self.height = y
 
     def _add(self, rect, action, label, kind="choice", checked=False, value=None):
         self.buttons.append(Button(rect, action, label, kind, checked, value=value))
 
-    def _grid(self, y, title, entries):
-        inner = MENU_W - 2 * PAD
-        self.headers.append(((PAD, y, inner, HEAD_M), title))
-        y += HEAD_M
-        cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+    def _row(self, y, entries, columns):
+        """entries: [(action, label, kind, checked)], `columns` to a row, all as wide. Returns the last row's end."""
+        cell = (self.inner - (columns - 1) * GAP) / columns
         for k, (action, label, kind, checked) in enumerate(entries):
-            row, col = divmod(k, COLUMNS)
+            row, col = divmod(k, columns)
             self._add((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label, kind, checked)
-        rows = (len(entries) + COLUMNS - 1) // COLUMNS
-        return y + rows * (ROW_M + GAP) - GAP + PAD
+        return y + max(-(-len(entries) // columns), 1) * (ROW_M + GAP) - GAP
 
     def hit(self, x, y):
         """The button at a spot (metres from the top-left corner), or None."""
@@ -811,10 +884,18 @@ class Menu:
         return None
 
 
+def page_top(inner, title):
+    """A page's first row: Back (as wide as a cell of three to a row) and the page's name. Returns (buttons, headers,
+    where the page goes on)."""
+    back = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+    return ([Button((PAD, PAD, back, ROW_M), ("back",), "‹ Back", "action")],
+            [((PAD + back + GAP, PAD, inner - back - GAP, ROW_M), title)], PAD + ROW_M + PAD)
+
+
 class FileMenu:
-    """The ≡ menu's File page: the desktop's File menu in its order, FILE_COLUMNS to a row; each
-    part between the desktop menu's separators starts a new row, a little apart. Back at the top
-    (the left trigger goes back too). entries: [(label, enabled), or None for a separator]; the
+    """The ≡ menu's File page: the desktop's File menu in its order, each part between that menu's separators a list of
+    its own, side by side (lower: FILE_COLUMNS; or in rows, where that is less tall). Back at the top (the left trigger
+    goes back too). entries: [(label, enabled), or None for a separator]; the
     entries' actions are (action, i), i counting the entries only. The same reading as Menu
     (width, height, buttons, headers, notes, scroll_limit, hit, find). The Recent page is one too
     (title "RECENT", action "recent": Home's recent designs). note: one dim line at the end
@@ -822,43 +903,25 @@ class FileMenu:
 
     def __init__(self, entries, title="FILE", action="file", note=""):
         self.width = FILE_W
-        self.buttons = []
-        self.headers = []
         self.notes = []
         self.doc_rows = 0
         self.scroll = self.scroll_limit = 0
         inner = FILE_W - 2 * PAD
-        cell = (inner - (FILE_COLUMNS - 1) * GAP) / FILE_COLUMNS
-        y = PAD
-        back = (inner - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
-        self.buttons.append(Button((PAD, y, back, ROW_M), ("back",), "‹ Back", "action"))
-        self.headers.append(((PAD + back + GAP, y, inner - back - GAP, ROW_M), title))
-        y += ROW_M + PAD
-        col, index, apart = 0, 0, False
+        self.buttons, self.headers, y = page_top(inner, title)
+        blocks, index = [("", [])], 0
         for entry in entries:
             if entry is None:
-                if col:  # a separator: the next part starts a new row...
-                    y += ROW_M + GAP
-                    col = 0
-                apart = index > 0  # ... a little apart
+                blocks.append(("", []))
                 continue
-            if apart:
-                y += PAD - GAP
-                apart = False
-            label, enabled = entry
-            self.buttons.append(Button((PAD + col * (cell + GAP), y, cell, ROW_M), (action, index), label, "file",
-                                       enabled=enabled))
+            blocks[-1][1].append((index,) + tuple(entry))
             index += 1
-            col += 1
-            if col == FILE_COLUMNS:
-                y += ROW_M + GAP
-                col = 0
-        if col:
-            y += ROW_M + GAP
+        placed, _none, y = lower([block for block in blocks if block[1]], y, inner, FILE_COLUMNS)
+        for rect, (index, label, enabled) in placed:
+            self.buttons.append(Button(rect, (action, index), label, "file", enabled=enabled))
         if note:
-            self.notes.append(((PAD, y, inner, LINE_M), str(note)))
-            y += LINE_M + GAP
-        self.height = y - GAP + PAD
+            self.notes.append(((PAD, y + GAP, inner, LINE_M), str(note)))
+            y += GAP + LINE_M
+        self.height = y + PAD
 
     def hit(self, x, y):
         for button in self.buttons:
@@ -875,8 +938,8 @@ class FileMenu:
 
 # -- the ≡ menu's Messages page: what VR's message line said, and Fission's report ----------------
 
-MESSAGES_LABEL = "Messages  ›"
-MESSAGES_W = FILE_W  # (the File page's width: about 68 characters a line)
+MESSAGES_LABEL = "Messages"
+MESSAGES_W = FILE_W  # (the File page's width: about 88 characters a line)
 MESSAGE_ROWS = 14  # lines shown at once (the right stick over the page scrolls the others)
 MESSAGE_LINE_M = 0.014  # a line of the list (SMALL_TEXT_PX, with room between lines)
 STAMP_M = 0.052  # the time column ("12:34:56")
@@ -904,16 +967,10 @@ class MessagesMenu:
         from . import vr_messages_core  # (here: it imports vr_room_core, which imports this module)
 
         self.width = MESSAGES_W
-        self.buttons = []
-        self.headers = []
         self.lines = []
         self.doc_rows = 0
         inner = MESSAGES_W - 2 * PAD
-        y = PAD
-        back = (MENU_W - 2 * PAD - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
-        self.buttons.append(Button((PAD, y, back, ROW_M), ("back",), "‹ Back", "action"))
-        self.headers.append(((PAD + back + GAP, y, inner - back - GAP, ROW_M), "MESSAGES"))
-        y += ROW_M + PAD
+        self.buttons, self.headers, y = page_top(inner, MESSAGES_LABEL.upper())
         rows = []
         chars = message_chars()
         for stamp, kind, text in entries:
@@ -943,10 +1000,10 @@ class MessagesMenu:
 
 # -- the ≡ menu's View page: the desktop's navigation bar ----------------------------------------
 
-VIEW_LABEL = "Navigation bar: display, grid, snaps"  # the ≡ menu's row that opens the View page
-VIEW_TITLE = "NAVIGATION BAR"
-VIEW_W = 0.42  # two to a row, room for "Wireframe with Visible Edges Only" beside its icon
-VIEW_COLUMNS = 2
+VIEW_LABEL = "Display & grid"  # the ≡ menu's button that opens the View page
+VIEW_TITLE = "DISPLAY & GRID"
+VIEW_W = 0.42  # three to a row, or two where a name is long ("Wireframe with Visible Edges Only" beside its icon)
+VIEW_COLUMNS = 3
 VIEW_MAX_H = 0.55  # a page taller than this with its sub-menus in place opens them as pages
 
 
@@ -995,6 +1052,12 @@ def view_back(path):
     return ("view", path[:-1]) if path else ("main", ())
 
 
+def name_letters(width_m):
+    """How many letters of a name fit in a button of the View page this wide, beside its icon (a letter is about
+    0.55 of the text's height)."""
+    return int(((width_m - 0.016) * PX_PER_M - 22) / (0.55 * TEXT_PX))
+
+
 def _leaf(entry):
     """A sub-menu of entries only (no sub-menus in it): shown in place, as a section."""
     return entry[0] == "sub" and all(e is None or e[0] in ("item", "gone") for e in entry[2])
@@ -1004,17 +1067,20 @@ class ViewMenu:
     """The ≡ menu's View page: the desktop's navigation bar (the bar floats over the desktop's
     3D view, so VR never shows it), from the same list (nav_entries of ribbon_config.NAV_BAR) so
     it can never drift from the desktop. Back and the page's name at the top. The page at path
-    shows its sub-menu's entries in the bar's order, VIEW_COLUMNS to a row (a separator starts a
-    new row, a little apart); a sub-menu of entries only is a section in place (its name as the
+    shows its sub-menu's entries in the bar's order, VIEW_COLUMNS side by side or two where a name needs the
+    room (lower: lists side by side or rows; a separator starts a new group, a little apart); a sub-menu of entries only is a section in place (its name as the
     heading: ORBIT, GRID AND SNAPS ...), one holding sub-menus a button that opens it as a page
     (Display Settings). When the sections in place would make the page taller than VIEW_MAX_H,
     every sub-menu of that page opens as a page of its own (inline False).
+
+    style: VR's draw style (a DRAW_STYLES name): the first page ends with a section DRAW STYLE of them, the one
+    chosen lit (None: no section).
 
     Entries: kind "nav", action ("nav", path), value the mark ("toggle": ☑ / ☐; "choice": lit
     when current), checked, enabled; a sub-menu's button: kind "sub", action ("nav_open", path).
     The same reading as Menu (width, height, buttons, headers, scroll_limit, hit, find)."""
 
-    def __init__(self, entries, path=()):
+    def __init__(self, entries, path=(), style=None):
         self.path, level = nav_level(entries, path)
         names, here = [], entries
         for i in self.path:
@@ -1025,69 +1091,46 @@ class ViewMenu:
         self.doc_rows = 0
         self.scroll = self.scroll_limit = 0
         self.inline = True
-        self._build(level)
+        styles = []
+        if style is not None and not self.path:
+            styles = [("DRAW STYLE", [(("style", name), label, "nav", True, name == style, "choice")
+                                      for name, label, _index in DRAW_STYLES])]
+        self._build(level, styles)
         if self.height > VIEW_MAX_H:
             self.inline = False
-            self._build(level)
+            self._build(level, styles)
 
-    def _build(self, level):
-        self.buttons = []
-        self.headers = []
+    def _build(self, level, styles):
         inner = VIEW_W - 2 * PAD
-        self._cell_w = (inner - (VIEW_COLUMNS - 1) * GAP) / VIEW_COLUMNS
-        back = (inner - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
-        self.buttons.append(Button((PAD, PAD, back, ROW_M), ("back",), "‹ Back", "action"))
-        self.headers.append(((PAD + back + GAP, PAD, inner - back - GAP, ROW_M), self.title))
-        self._y = PAD + ROW_M + PAD
-        self._col = 0
-        self._apart = False
-        self._placed = 0
+        self.buttons, self.headers, y = page_top(inner, self.title)
+        blocks = self._blocks(level, self.path) + styles
+        cells = [cell for _heading, cells in blocks for cell in cells]
+        letters = max([len(label) + (2 if kind == "sub" or value == "toggle" else 0)
+                       for _action, label, kind, _enabled, _checked, value in cells] or [0])
+        columns = VIEW_COLUMNS
+        if letters > name_letters((inner - (columns - 1) * GAP) / columns):
+            columns = 2
+        placed, headings, y = lower(blocks, y, inner, columns)
+        self.headers += headings
+        for rect, (action, label, kind, enabled, checked, value) in placed:
+            self.buttons.append(Button(rect, action, label, kind, checked, enabled, value))
+        self.height = y + PAD
+
+    def _blocks(self, level, path, heading=""):
+        """The entries as groups (in_rows): a separator, or a section shown in place, starts a new one."""
+        blocks = [(heading, [])]
         for i, entry in enumerate(level):
-            self._place(entry, self.path + (i,))
-        self._new_row()
-        self.height = self._y - GAP + PAD
-
-    def _new_row(self):
-        if self._col:
-            self._y += ROW_M + GAP
-            self._col = 0
-
-    def _cell(self, action, label, kind, enabled=True, checked=False, value=None):
-        if self._apart:
-            self._y += PAD - GAP
-            self._apart = False
-        x = PAD + self._col * (self._cell_w + GAP)
-        self.buttons.append(Button((x, self._y, self._cell_w, ROW_M), action, label, kind, checked, enabled, value))
-        self._placed += 1
-        self._col += 1
-        if self._col == VIEW_COLUMNS:
-            self._y += ROW_M + GAP
-            self._col = 0
-
-    def _place(self, entry, path, in_section=False):
-        if entry is None:  # a separator: the next part starts a new row, a little apart
-            self._new_row()
-            self._apart = self._placed > 0
-            return
-        if entry[0] == "gone":
-            return
-        if entry[0] == "sub":
-            if self.inline and not in_section and _leaf(entry):
-                self._new_row()
-                if self._placed:
-                    self._y += PAD - GAP
-                self._apart = False
-                self.headers.append(((PAD, self._y, VIEW_W - 2 * PAD, HEAD_M), entry[1].upper()))
-                self._y += HEAD_M
-                for j, inner in enumerate(entry[2]):
-                    self._place(inner, path + (j,), True)
-                self._new_row()
-                self._apart = True  # (what follows the section: a little apart)
-                return
-            self._cell(("nav_open", path), entry[1], "sub")
-            return
-        _kind, label, enabled, checked, mark = entry
-        self._cell(("nav", path), label, "nav", enabled, bool(checked), mark)
+            here = path + (i,)
+            if entry is None:
+                blocks.append(("", []))
+            elif entry[0] == "sub" and self.inline and not heading and _leaf(entry):
+                blocks += self._blocks(entry[2], here, entry[1].upper()) + [("", [])]
+            elif entry[0] == "sub":
+                blocks[-1][1].append((("nav_open", here), entry[1], "sub", True, False, None))
+            elif entry[0] == "item":
+                _kind, label, enabled, checked, mark = entry
+                blocks[-1][1].append((("nav", here), label, "nav", enabled, bool(checked), mark))
+        return [block for block in blocks if block[1]]
 
     def hit(self, x, y):
         for button in self.buttons:
@@ -1104,7 +1147,8 @@ class ViewMenu:
 
 # -- the ≡ menu's VR page: the green screen, the skybox, smoothing --------------------------------
 
-VR_PAGE_LABEL = "Green screen · Skybox · Smoothing  ›"
+VR_COLUMN_W = 0.238  # the VR page's two columns, each room for KEEP_MOVING_LABEL
+VR_PAGE_LABEL = "VR settings"  # (its page: the green screen, the skybox, smoothing, the controllers)
 # Virtual Desktop keys out one colour (its "green screen"); the presets (name, label, colour)
 KEY_PRESETS = (
     ("green", "Green", (0, 255, 0)),
@@ -1137,6 +1181,7 @@ KEEP_MOVING_LABEL = "Keep the picture moving while Fission computes"
 # Passthrough (where the headset can show the real room: the Quest running Fission itself): the ≡
 # menu's row and the VR page's switch (plain words for a beginner)
 PASSTHROUGH_LABEL = "Passthrough: see your room"
+PASSTHROUGH_SHORT = "Passthrough"  # (the ≡ menu's button)
 
 # the left stick left / right nudges the highlighted slider by 1; held, again and again
 NUDGE_AT = 0.6
@@ -1223,7 +1268,8 @@ def slider_value(button, x):
 
 
 class VrMenu:
-    """The ≡ menu's VR page (Back, or the left trigger, goes back to the ≡ menu):
+    """The ≡ menu's VR page (Back, or the left trigger, goes back to the ≡ menu), in two columns side by side: what is
+    round the design (YOUR ROOM, GREEN SCREEN, SKYBOX), and the picture and the controllers (the others).
 
     YOUR ROOM (only where the headset can show it: passthrough not None): Passthrough on / off
     (the whole width: PASSTHROUGH_LABEL, as on the ≡ menu).
@@ -1244,7 +1290,8 @@ class VrMenu:
     def __init__(self, rgb, keying=True, skybox="off", smoothing=vr_settings_core.DEFAULT_SMOOTHING, skyboxes=SKYBOXES,
                  smoothings=SMOOTHINGS, warning="", focus=None, controller_size=DEFAULT_CONTROLLER_SIZE,
                  controller_fit=(0.0, 0.0), passthrough=None, keep_moving=None):
-        self.width = MENU_W
+        self.width = 2 * VR_COLUMN_W + 4 * PAD
+        self._left = PAD  # the column being filled
         self.buttons = []
         self.headers = []
         self.numbers = []
@@ -1255,12 +1302,13 @@ class VrMenu:
         self.keying = bool(keying)
         self.passthrough = None if passthrough is None else bool(passthrough)
         self.keep_moving = None if keep_moving is None else bool(keep_moving)
-        inner = MENU_W - 2 * PAD
+        inner = VR_COLUMN_W
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
         y = PAD
         self.buttons.append(Button((PAD, y, cell, ROW_M), ("back",), "‹ Back", "action"))
-        self.headers.append(((PAD + cell + GAP, y, inner - cell - GAP, ROW_M), "VR"))
+        self.headers.append(((PAD + cell + GAP, y, inner - cell - GAP, ROW_M), VR_PAGE_LABEL.upper()))
         y += ROW_M + PAD
+        start = y
         # the real room (only where the headset can show it)
         if self.passthrough is not None:
             self.headers.append(((PAD, y, inner, HEAD_M), "YOUR ROOM"))
@@ -1297,18 +1345,20 @@ class VrMenu:
             self.note = ((PAD, y, inner, NOTE_M), NOTE_MATCH if self.keying else off, False)
         y += NOTE_M + PAD
         y = self._grid(y, "SKYBOX", [(("skybox", name), label, name == skybox) for name, label in skyboxes])
+        end, y = y, start  # (the second column)
+        self._left = PAD + inner + 2 * PAD
         y = self._grid(y, "SMOOTHING", [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
         if self.keep_moving is not None:
-            self.headers.append(((PAD, y, inner, HEAD_M), "PICTURE"))
+            self.headers.append(((self._left, y, inner, HEAD_M), "PICTURE"))
             y += HEAD_M
-            self.buttons.append(Button((PAD, y, inner, ROW_M), ("keep_moving",), KEEP_MOVING_LABEL, "toggle",
+            self.buttons.append(Button((self._left, y, inner, ROW_M), ("keep_moving",), KEEP_MOVING_LABEL, "toggle",
                                        self.keep_moving))
             y += ROW_M + PAD
         y = self._grid(y, "CONTROLLER SIZE", [(("controller_size", size), label, abs(size - controller_size) < 1e-9)
-                                              for size, label in CONTROLLER_SIZES])
+                                              for size, label in CONTROLLER_SIZES], 4)
         self.controller_size = controller_size
         y = self._fit_rows(y, vr_settings_core.clean_controller_fit(controller_fit))
-        self.height = y
+        self.height = max(end, y)
 
     def _fit_rows(self, y, fit):
         """CONTROLLER POSITION (Luca, 2026-12-13: "their location in real space is definitely
@@ -1318,27 +1368,27 @@ class VrMenu:
         up, forward = fit
         rows = (("up", ("Lower", "Up %+.1f cm" % up if up else "Up 0.0 cm", "Higher")),
                 ("forward", ("Back", "Fwd %+.1f cm" % forward if forward else "Fwd 0.0 cm", "Forward")))
-        inner = MENU_W - 2 * PAD
-        self.headers.append(((PAD, y, inner, HEAD_M), "CONTROLLER POSITION"))
+        inner = VR_COLUMN_W
+        self.headers.append(((self._left, y, inner, HEAD_M), "CONTROLLER POSITION"))
         y += HEAD_M
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
         for axis, labels in rows:
             for col, (step, label) in enumerate(zip((-1, 0, 1), labels)):
-                self.buttons.append(Button((PAD + col * (cell + GAP), y, cell, ROW_M), ("controller_fit", axis, step),
+                self.buttons.append(Button((self._left + col * (cell + GAP), y, cell, ROW_M), ("controller_fit", axis, step),
                                            label, "action"))
             y += ROW_M + GAP
         return y - GAP + PAD
 
-    def _grid(self, y, title, entries):
-        inner = MENU_W - 2 * PAD
-        self.headers.append(((PAD, y, inner, HEAD_M), title))
+    def _grid(self, y, title, entries, columns=COLUMNS):
+        inner = VR_COLUMN_W
+        self.headers.append(((self._left, y, inner, HEAD_M), title))
         y += HEAD_M
-        cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+        cell = (inner - (columns - 1) * GAP) / columns
         for k, (action, label, checked) in enumerate(entries):
-            row, col = divmod(k, COLUMNS)
-            self.buttons.append(Button((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label,
-                                       "choice", checked))
-        rows = (len(entries) + COLUMNS - 1) // COLUMNS
+            row, col = divmod(k, columns)
+            self.buttons.append(Button((self._left + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action,
+                                       label, "choice", checked))
+        rows = (len(entries) + columns - 1) // columns
         return y + rows * (ROW_M + GAP) - GAP + PAD
 
     def slider_value(self, button, x):

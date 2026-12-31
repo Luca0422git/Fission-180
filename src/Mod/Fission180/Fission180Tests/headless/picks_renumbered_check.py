@@ -11,6 +11,8 @@ went there without a word (found 2026-12-22 in the Tesla turbine's housing: its 
 numbered another way and the chamfer behind it took the round wall for a flat side).
 """
 
+import os
+
 import FreeCAD as App
 import Part
 import Sketcher
@@ -1022,6 +1024,210 @@ def cut_while_off(what, kind, off, one_piece=False, size=0.5, nameless=False):
         App.closeDocument(doc.Name)
 
 
+def face_cut(what, kind, off=(), then="cut"):
+    """A shell or a draft of a face of a boss, FreeCAD's step or Fission 180's `own`. `then`: "cut": a slot is cut
+    across the boss while the steps `off` are switched off, the step has both halves of the face, and the whole face when the
+    slot has gone; "one": the slot was there and one half is picked: it stays that one; "gone": the boss is made so low
+    that the face is gone: never another face (its number is one, there are more); "one gone": of two faces picked."""
+    from fission180 import drafting, shelling, some_picks, timeline_ops
+
+    def rect(x0, y0, x1, y1):
+        p = [V(x0, y0, 0), V(x1, y0, 0), V(x1, y1, 0), V(x0, y1, 0)]
+        return [Part.LineSegment(a, b) for a, b in zip(p, p[1:] + p[:1])]
+
+    across, aside = rect(28, -1, 32, 31), rect(53, 10, 57, 20)
+    doc = App.newDocument("FaceCut")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+
+        def cut_or_add(type_id, name, lines, length, z=0):
+            sketch = body.newObject("Sketcher::SketchObject", name + "Lines")
+            sketch.Geometry, sketch.Placement.Base = lines, V(0, 0, z)
+            step = body.newObject("PartDesign::" + type_id, name)
+            step.Profile, step.Length = sketch, length
+            doc.recompute()
+            return step, sketch
+
+        cut_or_add("Pad", "Block", rect(0, 0, 60, 30), 10)
+        boss, _lines = cut_or_add("Pad", "Boss", rect(10, 5, 50, 25), 20)
+        cut_or_add("Pad", "Knobs", rect(2, 2, 6, 6) + rect(2, 10, 6, 14) + rect(2, 18, 6, 22), 14)
+        slot, line = cut_or_add("Pocket", "Slot", across if then == "one" else aside, 14, z=20)
+        draft = "draft" in kind
+
+        def on(y=5):
+            shape = slot.Shape
+            return ["Face%d" % i for i, f in enumerate(shape.Faces, 1)
+                    if (abs(f.CenterOfMass.y - y) < 1e-6 and f.BoundBox.YLength < 1e-6 if draft
+                        else abs(f.CenterOfMass.z - 20) < 1e-6)]  # fmt: skip
+
+        first = on()[:1] + (on(25) if then == "one gone" else [])
+        own = kind.startswith("own")
+        if draft:
+            plane = next(o for o in body.Origin.OriginFeatures if o.Role == "XY_Plane")
+            options = dict(drafting.default_options(), angle=3.0)
+            step = drafting.make(body, slot, (plane, ""), first, options, own=own)
+        else:
+            both = {"inside": 0.5, "outside": 0.5, "direction": "both"}
+            step = shelling.make(body, slot, first, both if own else {"inside": 1.0})
+        timeline_ops.recompute(doc)
+        timeline_ops.remember_references(doc)
+        prop = "Faces" if own else "Base"
+        _print(step.isValid() and prop in step.PropertiesList, "%s: built" % what, step.getStatusString())
+        picked = slot.Shape.getElement(first[0]).CenterOfMass
+        whole = body.Shape.Volume
+
+        def edit(change):
+            doc.openTransaction("Edit")
+            change()
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+            timeline_ops.settle(doc)
+
+        names = {"step": step.Name}
+        for name in off:
+            timeline_ops.suppress(doc, [names.get(name, name)])
+        if then == "cut":
+            edit(lambda: setattr(line, "Geometry", across))
+        elif then == "gone":
+            edit(lambda: setattr(boss, "Length", 5))
+        elif then == "one gone":
+            edit(lambda: setattr(line, "Geometry", rect(9, -1, 51, 15)))
+        for name in reversed(off):
+            timeline_ops.unsuppress(doc, [names.get(name, name)])
+        timeline_ops.settle(doc)
+        now, there = sorted(getattr(step, prop)[1]), sorted(on())
+        if then == "cut":
+            _print(len(there) == 2 and now == there and step.isValid(), "%s: on both halves" % what, (now, there))
+            edit(lambda: setattr(line, "Geometry", aside))
+            now, there = list(getattr(step, prop)[1]), on()
+            again = abs(body.Shape.Volume - whole) < 1e-6 * whole
+            _print(len(there) == 1 and now == there and again, "%s: on the whole face again" % what, (now, there))
+        elif then == "one":
+            at = slot.Shape.getElement(now[0]).CenterOfMass
+            _print(len(now) == 1 and (at - picked).Length < 1e-6, "%s: on the half that was picked" % what, (now, at))
+        elif then == "gone":
+            number = int(now[0].lstrip("?Face"))
+            lost = now[0].startswith("?") and number <= len(slot.Shape.Faces)
+            _print(lost, "%s: lost, another face has its number" % what, now)
+            _print("Invalid" in step.State, "%s: it says so" % what, (step.State, step.getStatusString()))
+            _print(abs(step.Shape.Volume - slot.Shape.Volume) < 1e-6, "%s: no other face" % what, step.Shape.Volume)
+        else:
+            at = slot.Shape.getElement(now[0].lstrip("?")).CenterOfMass
+            _print(len(now) == 1 and abs(at.y - 25) < 1e-6, "%s: it goes on with the other" % what, (now, at))
+            warned = getattr(step, some_picks.WARNING, "")
+            _print("1 of its 2 faces is no longer there" in warned, "%s: and says so" % what, warned)
+            edit(lambda: setattr(line, "Geometry", aside))
+            now, there = sorted(getattr(step, prop)[1]), sorted(on() + on(25))
+            _print(now == there and not getattr(step, some_picks.WARNING), "%s: both again" % what, (now, there))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def drawn_anew(what, kind, new, how):
+    """The rectangle under a boss drawn anew (`new`), of which a draft of Fission 180's own has the front, a shell the
+    top. FreeCAD loses the name. `how`: "live": the face is found again when it is the one of the new curves, else the
+    step says that it is gone. In a design of before 0.1.0-beta.7.2 the step went on by the number alone: "file": it is
+    opened and an earlier step changed; "own": only the step itself is computed again; "unnoted": as "file", of a step
+    whose faces were never noted. What came out right stays, another face is said to be gone."""
+    import tempfile
+
+    from fission180 import drafting, picks, shelling, timeline_ops
+
+    def lines(*p):
+        p = [V(x, y, 0) for x, y in p]
+        return [Part.LineSegment(a, b) for a, b in zip(p, p[1:] + p[:1])]
+
+    def rect(x0, y0, x1, y1):
+        return lines((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+
+    drawn = {
+        "larger": rect(9, 4, 51, 26),
+        "two": rect(30, 4, 50, 20) + rect(9, 6, 20, 14),  # (the second has the number, the first is nearer)
+        "another": lines((20, 26), (20, 18), (12, 18), (12, 12), (24, 12), (24, 26)),  # (the front is its fourth)
+    }[new]
+    doc = App.newDocument("Anew")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        for name, shape, length in (("Block", rect(0, 0, 60, 30), 10), ("Boss", rect(10, 5, 50, 25), 20)):
+            sketch = body.newObject("Sketcher::SketchObject", name + "Lines")
+            sketch.Geometry = shape
+            boss = body.newObject("PartDesign::Pad", name)
+            boss.Profile, boss.Length = sketch, length
+            doc.recompute()
+        draft = kind == "draft"
+
+        def is_it(face, y=5):
+            """The front, or the top."""
+            c = face.CenterOfMass
+            return abs(c.y - y) < 1e-6 and face.normalAt(0, 0).y < -0.9 if draft else abs(c.z - 20) < 1e-6
+
+        faces = ["Face%d" % i for i, f in enumerate(boss.Shape.Faces, 1) if is_it(f)]
+        if draft:
+            plane = next(o for o in body.Origin.OriginFeatures if o.Role == "XY_Plane")
+            options = dict(drafting.default_options(), angle=3.0)
+            step = drafting.make(body, boss, (plane, ""), faces, options, own=True)
+        else:
+            step = shelling.make(body, boss, faces, {"inside": 0.5, "outside": 0.5, "direction": "both"})
+        timeline_ops.recompute(doc)
+        timeline_ops.remember_references(doc)
+        _print(step.isValid() and len(faces) == 1, "%s: built" % what, (faces, step.getStatusString()))
+        if how == "unnoted":
+            step.removeProperty(picks.PICKS)
+
+        def draw():
+            doc.openTransaction("Edit")
+            had = sketch.GeometryCount
+            sketch.addGeometry(drawn, False)
+            sketch.delGeometries(list(range(had)))
+            (timeline_ops.recompute if how == "live" else App.Document.recompute)(doc)
+            doc.commitTransaction()
+
+        if how == "live":
+            draw()
+        else:
+            with picks.paused():
+                draw()
+            if how != "unnoted" and new == "another":  # (it went by the number whatever that was)
+                _print(step.Faces[1] == ["?" + faces[0]], "%s: lost" % what, step.Faces)
+            else:
+                _print(step.isValid() and step.Faces[1] == ["?" + faces[0]], "%s: by its number" % what, step.Faces)
+            path = os.path.join(tempfile.mkdtemp(), "Anew.FCStd")
+            doc.saveAs(path)
+            App.closeDocument(doc.Name)
+            doc = App.openDocument(path)
+            timeline_ops.settle(doc)
+            step, boss, before = doc.getObject(step_name(doc)), doc.Boss, doc.Body.Shape.Volume
+            doc.openTransaction("Edit")
+            if how == "own":
+                step.touch()
+            else:
+                doc.Block.Length = 9
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+        timeline_ops.settle(doc)
+        name = step.Faces[1][0]
+        face = boss.Shape.getElement(name.lstrip("?"))
+        if new == "another" or (how == "live" and new == "two"):
+            _print("Invalid" in step.State and name.startswith("?"), "%s: it says so" % what, (name, step.State))
+            _print("no longer exists" in step.getStatusString(), "%s: in words" % what, step.getStatusString())
+        else:
+            right = step.isValid() and is_it(face, {"larger": 4, "two": 6}[new])
+            _print(right, "%s: still that one" % what, (name, step.getStatusString()))
+            if how == "own":
+                same = abs(doc.Body.Shape.Volume - before) < 1e-6 * before
+                _print(same, "%s: the same part" % what, (doc.Body.Shape.Volume, before))
+            else:
+                _print(not name.startswith("?"), "%s: with its name" % what, name)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def step_name(doc):
+    return next(o.Name for o in doc.Objects if o.TypeId == "PartDesign::FeaturePython")
+
+
 def main():
     from fission180 import doc_epoch, picks, timeline_ops, undo_fast
 
@@ -1195,6 +1401,31 @@ def main():
             what = "%s of a rim cut meanwhile, %s" % (kind.split("::")[1], what)
             try:
                 cut_while_off(what, kind, off, **how)
+            except Exception as exc:
+                _print(False, "%s: ran" % what, repr(exc))
+    for kind, cases in (
+        ("draft", (((), "cut"), (("step",), "cut"), (("Boss",), "cut"), (("step",), "one"))),
+        ("shell", (((), "cut"), (("step",), "cut"), (("Boss",), "cut"), (("step",), "one"))),
+        ("own draft", (((), "cut"), (("step",), "cut"), (("Boss",), "cut"), (("step",), "one"), ((), "gone"),
+                       ((), "one gone"))),
+        ("own shell", (((), "cut"), (("step",), "cut"), (("Boss",), "cut"), (("step",), "one"))),
+    ):  # fmt: skip
+        for off, then in cases:
+            what = "%s of a face, %s, off: %s" % (kind, then, " and ".join(off) or "none")
+            try:
+                face_cut(what, kind, off, then)
+            except Exception as exc:
+                _print(False, "%s: ran" % what, repr(exc))
+    for kind in ("draft", "shell"):
+        for new, how in (
+            ("larger", "live"), ("larger", "file"), ("larger", "own"), ("larger", "unnoted"), ("two", "live"),
+            ("two", "file"), ("two", "own"), ("another", "live"), ("another", "file"), ("another", "own"),
+        ):  # fmt: skip
+            if kind == "shell" and new != "larger":
+                continue
+            what = "own %s, its sketch drawn anew: %s, %s" % (kind, new, how)
+            try:
+                drawn_anew(what, kind, new, how)
             except Exception as exc:
                 _print(False, "%s: ran" % what, repr(exc))
     for gone in (True, False):

@@ -37,17 +37,17 @@ would expand another half circle with all tools in the dropdown."
   entries run what the desktop's run, greyed as there; Back or the left trigger go back), the
   workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
   toolbar tabs (a click on the desktop ribbon's own tab button, so the Y palette shows it too),
-  the View page (the row "Navigation bar: display, grid, snaps": the desktop's navigation bar,
+  the View page (the button Display & grid: FreeCAD's draw styles, and the desktop's navigation bar,
   which floats over the desktop's 3D view and so is never in VR, from the same list,
   ribbon_config.NAV_BAR: each entry runs what the bar's button or drop-down runs, greyed and
   ticked as there, and the page stays open, so a tick changes in front of you; its sub-menus are
   sections or pages, Back or the left trigger go one page up; Grid Settings and Set Increments
   open the desktop's dialogs, which VR shows on the left of the controller),
-  the AI panel (one row, ticked while it shows: it opens and closes the desktop's AI panel as
-  UTILITIES > AI does, and VR shows it on the left controller: vr_ai.py), and VR's own section:
+  the AI panel (ticked while it shows: it opens and closes the desktop's AI panel as
+  UTILITIES > AI does, and VR shows it on the left controller: vr_ai.py), and VR's own:
   Passthrough (only where the headset can show the real room: ctx.passthrough_available; on turns
   keying off), Reset to true size, Close VR, Hologram (View's button: view_ui),
-  FreeCAD's draw styles, and the VR page: Passthrough again (YOUR ROOM), the green-screen colour as R, G, B sliders (dragged
+  and the VR page (VR settings): Passthrough again (YOUR ROOM), the green-screen colour as R, G, B sliders (dragged
   with the laser + trigger; the left stick left / right nudges the one the laser last touched by
   1), Keying on / off, presets, a warning when the look uses a colour near the key
   (vr_look.key_conflicts); the skybox; smoothing. They are vr_settings' (core.Settings), and VR
@@ -1484,7 +1484,7 @@ class MenuUI:
         key = settings.rgb() if settings.keying() else None
         passthrough = settings.passthrough_offer(_passthrough_available(ctx))
         self._report(settings)
-        data = (tuple(docs), current, workspaces, workspace, tuple(tabs), tab, hologram, self.style, key, tuple(QUICK),
+        data = (tuple(docs), current, workspaces, workspace, tuple(tabs), tab, hologram, key, tuple(QUICK),
                 note, bool(_safely("the AI panel", _ai_shown)), passthrough)
         return data, icons
 
@@ -1584,7 +1584,8 @@ class MenuUI:
             return command.enabled, command.checked
 
         return ("view", self.view_path, core.nav_entries(
-            cfg.NAV_BAR, read, left_out=LEAVE_OUT_VIEW.left_out_entry if LEAVE_OUT_VIEW is not None else None))
+            cfg.NAV_BAR, read, left_out=LEAVE_OUT_VIEW.left_out_entry if LEAVE_OUT_VIEW is not None else None),
+            self.style)
 
     def _view_command(self, path, entry=None):
         """The View page's _Command for the bar's entry at path (made when first asked), or None."""
@@ -1651,8 +1652,8 @@ class MenuUI:
 
     def _remodel(self, ctx, force=False, read=None):
         """The menu's buttons again when anything they show changed (or force). More documents
-        than it has rows for: more rows (up to MAX_DOC_ROWS, then the wheel scrolls them); the
-        document in front is always among the rows shown."""
+        than fit in a row: more rows (up to MAX_DOC_ROWS, then the wheel scrolls them); the
+        document in front is always among those shown."""
         data, icons = read or self._read(ctx)
         if data == self.data and self.model is not None and not force:
             return False
@@ -1675,7 +1676,7 @@ class MenuUI:
             return True
         if self.page == "view":
             self.data, self.icons = data, icons
-            self.model = core.ViewMenu(data[2], data[1])
+            self.model = core.ViewMenu(data[2], data[1], data[3])
             self.view_path = self.model.path  # (a place that is gone: the top)
             self.dirty = True
             return True
@@ -1688,13 +1689,12 @@ class MenuUI:
             return True
         before = self.data
         self.data, self.icons = data, icons
-        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, quick, note, ai, passthrough = data
+        docs, current, workspaces, workspace, tabs, tab, hologram, key, quick, note, ai, passthrough = data
         self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
         if before is None or before[1] != current or before[0] != docs:
-            if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
-                self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
-        self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
-                               key=key, doc_rows=self.doc_rows, scroll=self.scroll, quick=quick, note=note,
+            self.scroll = core.doc_scroll(current, self.scroll, self.doc_rows)
+        self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, key=key,
+                               doc_rows=self.doc_rows, scroll=self.scroll, quick=quick, note=note,
                                ai=ai, passthrough=passthrough)
         self.scroll = self.model.scroll
         self.dirty = True
@@ -2043,10 +2043,10 @@ class MenuUI:
             for (x, y, bw, bh), text in self.model.headers:
                 painter.drawText(QtCore.QRectF(x * s + 4, y * s, bw * s - 4, bh * s),
                                  QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
-            painter.setFont(_font(core.SMALL_TEXT_PX))
             for (x, y, bw, bh), text in getattr(self.model, "notes", ()):  # (dim lines: the Quest's "on the PC")
+                painter.setFont(_font(core.SMALL_TEXT_PX))
                 painter.drawText(QtCore.QRectF(x * s + 4, y * s, bw * s - 4, bh * s),
-                                 QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
+                                 QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, _fitted(painter, text, bw * s - 6))
             for button in self.model.buttons:
                 if wanted(self._button_box(button).adjusted(-3, -3, 3, 3)):
                     _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
@@ -2183,16 +2183,16 @@ def _menu_button(painter, s, button, c, hovered, icon):
                 icon.paint(painter, spot, QtCore.Qt.AlignCenter, QtGui.QIcon.Disabled)
                 painter.restore()
             text_rect = rect.adjusted(size + 14, 0, -8, 0)
-        if kind == "page":  # the VR page's button: the key colour (keying off: an empty box)
+        if kind == "page" and button.value is not None:  # the VR page's button: the key colour (keying off: none)
             size = 0.016 * s
             spot = QtCore.QRectF(rect.left() + 8, rect.center().y() - size / 2, size, size)
             painter.save()
-            painter.setBrush(QtGui.QColor(*button.value) if button.value is not None else QtCore.Qt.NoBrush)
+            painter.setBrush(QtGui.QColor(*button.value))
             painter.setPen(QtGui.QPen(c["line"], 1.5))
             painter.drawRoundedRect(spot, 3, 3)
             painter.restore()
             text_rect = rect.adjusted(size + 18, 0, -8, 0)
-        if kind == "sub":  # opens a page: an arrow at the right
+        if kind in ("sub", "page"):  # opens a page: an arrow at the right
             painter.drawText(rect.adjusted(0, 0, -8, 0), QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, "›")
             text_rect = text_rect.adjusted(0, 0, -14, 0)
         if kind == "toggle" or (kind == "nav" and button.value == "toggle"):
@@ -2201,7 +2201,7 @@ def _menu_button(painter, s, button, c, hovered, icon):
         else:
             text = button.label
         text = _fitted(painter, text, text_rect.width())
-        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page", "link", "nav", "sub") else QtCore.Qt.AlignHCenter
+        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page", "nav", "sub") else QtCore.Qt.AlignHCenter
         painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
     painter.restore()
 

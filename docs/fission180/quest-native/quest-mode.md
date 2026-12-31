@@ -85,7 +85,7 @@ rows 5, 6, 8).
   cannot show); Recent lists Home's recent designs, and one click opens one.
 - **What the first Quest version leaves out is not offered** (section 20, Luca's choice): drawings,
   Simulation, Generative Design, Manufacture, Electronics, DWG and video export, and the palette's VR item (VR is always on there).
-  One line on the ≡ menu says "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC". A design that has
+  One line on the ≡ menu, beside WORKSPACE, says "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC". A design that has
   a drawing, a study or a setup still opens and keeps them.
 - **Updates on the Quest** (section 20; changed 2026-12-21, 0.1.0-beta.4.5.3): the app looks for a
   newer release's `.apk` at start and on Check for Updates; **Update now** has the headset's browser
@@ -667,10 +667,10 @@ serious kind. A message is cut into lines of 42 characters, three at most (an el
 Letters are about 8 mm tall (the ≡ menu's are 9 mm), on the scale label's backing colour; the
 look's text colour, or its warning colour (vr_look: kept clear of a green-screen colour).
 
-**The ≡ Messages page.** The ≡ menu's last button, "Messages ›", turns the menu to a page (as File
+**The ≡ Messages page.** The ≡ menu's button "Messages" (last row) turns the menu to a page (as File
 and the VR page do; Back or the left trigger go back) with the last 100 messages, newest first: the
 time, then the text (refusals and problems in the warning colour), each message up to three lines
-of 68 characters, 14 lines at once, the right stick scrolls three lines a step. It lists Fission's
+of about 88 characters (the page is 50 cm wide), 14 lines at once, the right stick scrolls three lines a step. It lists Fission's
 report lines (`fission180.RECENT`, already kept for Diagnostics, VR's frames-per-second line left
 out) and what the line showed that the report has not (a tooltip's text, a failed step); the same
 text twice in a row is listed once, with the more serious kind (a told refusal is a refusal, not
@@ -840,7 +840,7 @@ if it already is; on a PC it never runs and every hook keeps its PC default.
   DWG; Create Drawing in the browser's right-click menus and the browser's Drawings folder
   (`browser_core.DRAWINGS`); DWG in the Export dialog's Type list. The document rows list only tabs
   whose window is a design's 3D view (no Home tab, no drawing sheet: VR shows only designs). The
-  ≡ menu's main page (under the workspaces) and the File page end with "Drawings, Simulation,
+  ≡ menu's main page (beside WORKSPACE) and the File page (its end) say "Drawings, Simulation,
   Generative Design, Manufacture and Electronics are on the PC". Nothing is deleted: a design with drawings, studies, setups or boards opens
   and keeps them; Command Search still finds the left-out commands (open point below).
 - **Updates** (`update_ui` wrapped: `_start_if_due`, `start_check`, `install_now`; the same on a phone):

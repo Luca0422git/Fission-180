@@ -57,7 +57,7 @@ def _watch_designs():
         design_units.follow_without_window()
         parameters.watch_opened_designs()  # (formulas of dimensions with a dot in their name)
         headless_look.install()
-        shell_rescue.watch()  # (a shell an earlier step broke says so)
+        shell_rescue.install()  # (a shell an earlier step broke is built Fission 180's way, or says so)
     except Exception as exc:
         warn("headless: the watches over a design did not start: %s" % exc)
 

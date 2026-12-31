@@ -48,13 +48,37 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     The second build (52732624570) was red after 13 minutes: two mitred sheet metal corners, by the new guard for round walls (`merge_faces._on_wall`).
     The third (52737932610) was stopped: the tests found a draft of a slot refused by the same guard, and 81 as it was brought back a fault of FreeCAD's
     own (a closed spline wall in pieces became a broken solid at the next step, which 7.0.6 did right); 81 has its second and third part since.
-  - **For the next full release:** wrong arguments that end the program (core patches 72 to 76: at least 83 functions and properties; of 1,223 calls repeated one by one in the released program 361 end it, 861 raise an error, 1 does nothing); the first loose curve or projection in a sketch
-    renames all edges of its outline, and every step after it is built again once, 8 to 10 s (`ElementMap::addChildElements`, "exactly 5"); a moved copy keeps
-    its triangles (patterns and pastes of big components); an object computed again to the same bit does not call what stands on it (66); saving
-    only changed shapes; reading shapes by several threads while opening (69, parked: names); Cancel and a time limit for the geometry engine
-    (`docs/fission180/dev/kernel-time-limit.md`); the thread alone talks to the headset.
-  - **Still slow in a big design** (2026-12-30): opening ~10 s, Paste New of a big component 13 s, Automatic Views of all parts ~1 min, OK of a late step 4 to 13 s
-    (half of it OpenCASCADE's booleans), deleting or patterning a big component 4 to 5 s.
+  - [x] **0.1.0-beta.7.2 is out** (2026-12-31 14:38 UTC, build 52961144105, tests 52961146530, release run 52982801516, tag and `Release` on 123173a06c, seven files, checksums right),
+    a full release and the last of this round (Luca: "FINISH 7.2. stop when its done"; "bigger, but fewer updates is good"): everything meant for 7.1.1, 7.1.2 and 7.2 in
+    one version. Core patches 69, 72 to 80 and 82 to 90 (`core-patches.md`: several cores read a design, 361 calls that ended the program, drawings' hidden lines, long
+    hoses' volume, aligned sections). Long work goes on in pieces with Stop or Cancel (`in_pieces.py`, `compute.py`, `rest_in_turns.py`); drawings nobody sees are
+    brought up to date later (`drawing_late.py`); a moved part leaves earlier steps where they were (`stood.py`); steps keep their edge, face or corner after any
+    change, or say that it is gone (`refind.py`, `some_picks.py`, `pattern_copies.py`); fillet and chamfer sizes OpenCASCADE never comes back from are tried in the
+    program beside this one (`blend_beside.py`, `tries_outside.py`); Thicken and Offset are looked at before they are taken (`runs_through.py`).
+    How the last faults were found: small made-up designs, changed at random and compared with a clean copy (`tools/fission180/random_designs/`), in plain FreeCAD and in the
+    program with all core patches: some show in one of the two only. Released without a try on a real Quest or a real Windows PC;
+    Luca on the Quest, 2026-12-31: "Menus are smooth" (the Create and Edit drop-downs, which had been choppy).
+    Its first final build (52941494719) was red in one scenario, `open_in_pieces`: Home's `singleShot(0)` came after the opening on the quick machine and inside
+    it here ("In the next turn" in `lessons.md`). The rest of that build was green.
+    The final tests (52961146530) needed one job twice: `ahead_check` compared two `dumpContent()`, a zip with the clock in it (cured after the release; `lessons.md`).
+  - **After 7.2, waiting for the next update** (its CHANGELOG section is 0.1.0-beta.7.2.1; VERSION still 7.2; only Fission's own files, so a patch release can take it):
+    Luca on the Quest, 2026-12-31: "the timeline is unnecessarily big. Like there's a ton of padding around it", and of the ≡ menu "I feel like I'm looking at a
+    scroll every time I open the menu". The ≡ menu is 42 x 25 cm instead of 26 x 59 (`vr_menus_core.Menu`: designs side by side, one row for each kind of thing, the draw
+    styles on the Display & grid page, `lower` lays a page's groups out in rows or columns, whichever is less tall), and `vr_windows.timeline_region` leaves out the
+    empty rest above and below the steps too (the Quest's window stretches the bar). `test_short_and_wide` holds the sizes. Luca has seen pictures, not the headset yet.
+  - **Next (Luca, 2026-12-30, "when all of this is over"):** iterate on the random design generator. So far it varies a block with pocket, boss, pattern, holes, chamfers and
+    fillets, and a few brackets and tubes; not sheet metal at large, assemblies, drawings, shells, drafts, surfaces. Wait until Luca comes back to it.
+  - **Known, for later:** a rounded Thicken computed without its dialog still blocks (up to 27 s in rare parts); a drawing sheet after an edit blocks 2 to 3 s at a time
+    (TechDraw copies all parts for each view); Paste New, delete and Undo of a big component; Automatic Views; Combine's OK at once 1 to 2 s; a pick on a wrong
+    face that was made and lies like the right one, saved by 7.1, stays as it is; two sketch fronts that look the same after a sketch was drawn anew
+    (a draft over two bodies takes the nearer one); from the random designs (seed 1 of 40): `dialog_against_one_go` case 12, a rim chamfer
+    already in error loses its edge through a dialog with several values, `jobs_with_endless_fillet` case 11, the rim of a hole (both red, none silent).
+  - **For the next full release:** a moved copy keeps its triangles (patterns and pastes of big components); an object computed again to the same bit does not
+    call what stands on it (tried as 66 and left out: a pattern must follow); saving only changed shapes; a time limit for the geometry engine in the
+    program itself (`docs/fission180/dev/kernel-time-limit.md`; until then sizes are tried in the program beside this one); the thread alone talks to the headset.
+  - **7.1 and 7.2 on the big design** (2026-12-31, sandbox, two runs each): typing a value in an early step with a drawing sheet in the design 85 -> 8 s, Automatic
+    Views 78 -> 40 s, going to a sheet after an edit 3.5 -> 39 s (computed there now, the window goes on); the same in both: opening 20 s (longest freeze 10), OK in an
+    early sketch 4.5 s, Undo 4.5 s, Change Parameters 5 s, Save 13.5 s (the window stands 13). Paste New of a big component 13 s.
 
 **0.1.0-beta.7.0 is out (2026-12-25 06:07 UTC, tag and `Release` on acb5ede82e): `develop` is open.** Put together by
 session_01FXUmC6zUCXDSzGwDJ7Bsy2 ("Beta 7 merge") from simulation, electronics, generative and Partdown.

@@ -385,7 +385,13 @@ class _Follower:
     __setstate__ = loads
 
 
-def _face_names(obj):
+def _face_names(obj, no_longer):
+    """The follower's own picked faces. `no_longer`: what the step says of one that is gone."""
+    from . import some_picks
+
+    gone = some_picks.lost_pick(obj, "Faces")
+    if gone:
+        raise FollowerError(no_longer % gone)
     link = getattr(obj, "Faces", None)
     return [s.lstrip("?") for s in (link[1] if link else []) if s]
 
@@ -419,7 +425,7 @@ class ShellFollower(_Follower):
         from . import shelling
 
         _base, _names, options, _formulas = shelling.read(lead)
-        return shelling.build(base_shape, _face_names(obj), options)
+        return shelling.build(base_shape, _face_names(obj, shelling.NO_LONGER), options)
 
 
 class DraftFollower(_Follower):
@@ -436,7 +442,7 @@ class DraftFollower(_Follower):
         from . import drafting
 
         spec = drafting.spec_of(lead, obj)
-        return drafting.draft_shape(base_shape, _face_names(obj), spec)
+        return drafting.draft_shape(base_shape, _face_names(obj, drafting.NO_LONGER), spec)
 
 
 class ScaleFollower(_Follower):

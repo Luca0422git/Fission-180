@@ -42,13 +42,13 @@ F  ≡ opens the menu: SURFACE in its toolbar tabs makes SURFACE the desktop rib
 G  New makes a new design; the VrMenus document's tab brings it back to the front; the new
    design's x closes it.
 H  Undo takes back the last change.
-I  Wireframe draws the box as wires (FreeCAD's draw style); As is puts it back. Hologram (View's
-   switch) goes on and off again.
+I  Wireframe (on the page behind Display & grid) draws the box as wires (FreeCAD's draw style); As
+   is puts it back. Hologram (View's switch) goes on and off again.
 I2 Quick access has File (Home, File, New, Open, Save, Undo, Redo): it opens the File page, every
    entry of the desktop's File menu in its order, greyed as there; Back and the left trigger go
    back to the ≡ menu; New Design runs what the desktop's File > New Design runs.
 I3 The navigation bar (the VR audit's item 8: it floats over the desktop's 3D view, so VR never
-   shows it): the ≡ menu's row opens its View page, every entry of the desktop's bar
+   shows it): the ≡ menu's Display & grid opens its View page, every entry of the desktop's bar
    (ribbon_config.NAV_BAR), greyed and ticked as the desktop's bar and its drop-downs show them.
    Snap to Grid there runs what the bar runs, the desktop bar's Snap to Grid changes the same
    way and the page's tick follows (then back). Set Increments opens the desktop's dialog (its
@@ -56,13 +56,13 @@ I3 The navigation bar (the VR audit's item 8: it floats over the desktop's 3D vi
    of their own) draws the box as wires, ticked on the page and in the desktop's bar; the left
    trigger goes one page up; the style as it was again; Back and the left trigger go back up to
    the ≡ menu, which stays open.
-J  The VR section opens the VR page: R, G, B sliders dragged with the laser change the green-screen
+J  VR settings opens the VR page: R, G, B sliders dragged with the laser change the green-screen
    colour (vr_settings, then VR reads its settings again), the left stick nudges the slider the
    laser is on by 1, the presets, Keying off and on, a skybox, a smoothing; the look using a
    colour near the key shows the warning. The left trigger goes back to the ≡ menu. Passthrough
-   (Luca, 2026-12-15: "there is no pass-through option"): no row while the headset cannot show
-   the real room; where it can (ctx.passthrough_available), VR's section starts with
-   "Passthrough: see your room" and the VR page has Passthrough above GREEN SCREEN; turning it
+   (Luca, 2026-12-15: "there is no pass-through option"): no button while the headset cannot show
+   the real room; where it can (ctx.passthrough_available), the ≡ menu has Passthrough and the VR
+   page "Passthrough: see your room" above GREEN SCREEN; turning it
    on turns keying off, Keying on turns it off. Reset to true size resets the world; Close VR
    closes VR.
 K  The layer closed: its panels are gone; no error anywhere.
@@ -1191,6 +1191,10 @@ def _switch_child():
 def i_wireframe():
     s["child"] = _switch_child()
     tick()
+    laser_click(layer().menu.spot(("view_page",)))
+    tick()
+    h.check("I Display & grid opens the page with VR's draw styles", layer().menu.model.find(("style", "as_is")),
+            state().get("menu_page"))
     laser_click(layer().menu.spot(("style", "wireframe")))
 
 
@@ -1214,6 +1218,10 @@ def i_hologram():
     from fission180 import neon_view
 
     s["holo"] = neon_view.hologram()
+    tick()
+    ticked = [a for a, _label, checked in state()["menu"] if checked]
+    h.check("I As is ticked again", ("style", "as_is") in ticked and ("style", "wireframe") not in ticked, ticked)
+    laser_click(layer().menu.spot(("back",)))
     tick()
     laser_click(layer().menu.spot(("hologram",)))
 
@@ -1698,9 +1706,9 @@ def j_passthrough():
     ctx().passthrough_available = True
     tick()
     row = menu.model.find(("passthrough",))
-    h.check("J where it can: VR's section starts with Passthrough, in plain words",
-            row is not None and row.label == "Passthrough: see your room" and row.kind == "toggle", row and row.label)
-    h.check("J ... above Reset to true size", row is not None and row.rect[1] < menu.model.find(("reset",)).rect[1])
+    h.check("J where it can: Passthrough, to tick, beside Reset to true size",
+            row is not None and row.label == "Passthrough" and row.kind == "toggle"
+            and row.rect[1] == menu.model.find(("reset",)).rect[1], row and (row.label, row.rect))
     h.check("J ... not ticked while a green-screen colour is keyed out", row is not None and not row.checked,
             (ctx().settings.on, row and row.checked))
     s["applied"] = len([c for c in ctx().calls if c[0] == "apply_settings"])

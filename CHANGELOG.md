@@ -8,6 +8,21 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.2.1
+
+### Improved: VR on the Quest and on the PC
+
+- **The ≡ menu is short and wide.** It was one narrow column 59 cm tall; now it is 42 cm wide and 25 cm tall, with a row for each kind of thing: the open
+  designs side by side, Recent, File, New, Open, Save, Undo and Redo, the workspaces, the toolbar tabs, then the switches and the pages behind it. All is still there:
+  the draw styles (As is, Shaded, Wireframe ...) are under **Display & grid**, with the navigation bar's entries; the green screen, the skybox, smoothing and the
+  controllers under **VR settings**.
+- **The pages behind it are shorter too:** File, Display & grid and VR settings show their lists side by side.
+
+### Fixed
+
+- **The timeline in VR** (X) is as tall as its row of steps. On the Quest it came with a large empty block above and below.
+- **The grey line on the Quest's ≡ menu** that says what is on the PC is no longer cut off.
+
 ## 0.1.0-beta.7.2
 
 **Everything at once.** The fixes and the speed that were meant for several small updates, in one full version. Big designs stay usable while they are
@@ -63,6 +78,15 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **A slow Thicken with rounded corners** no longer freezes the window: the dialog says that it is working, Cancel ends it at once, and after OK the
   dialog closes when it is done.
 - **Merge on the SURFACE tab** no longer freezes Fission for good on some faces of a cone.
+- **The fillet of a rib or web, the root radius of a lip, and the AI's hint for the largest fillet or chamfer that fits** no longer freeze Fission for good
+  at some sizes just above the radius of a round edge.
+- **Rip, Scale, Lip, Unfold and a Shell or Draft over two bodies** no longer go on with another face, edge or corner when a sketch was drawn anew: they find
+  their own again, or say that it is gone and turn red. A step in a saved design that already sits on the wrong one mostly turns red the next time it is
+  computed: pick again.
+- **Convert to Sheet Metal** no longer turns red, on a part that is still sheet metal, when the sketch the part is made from was drawn anew.
+- **A Shell or Draft made by Fission 180** takes all the pieces of a face that was cut in two, finds its face again when the sketch was drawn anew, and
+  says so when the face is gone. It could work on another face without a word. A draft in a saved design that already sits on the wrong face mostly turns
+  red the next time it is computed: pick its face again.
 - **A suppressed fillet, chamfer or sketch** keeps its edge or face when the design changes several times before it is switched on again.
 - **After Stop,** a refused or cancelled timeline action, Ctrl+Z and Ctrl+Y leave every later step on its own edge, also a step in error and one that
   stands behind a step in error. The same goes for a long computation that you end with Esc: a fillet could be on another edge afterwards.

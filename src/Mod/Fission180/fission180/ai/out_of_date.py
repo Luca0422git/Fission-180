@@ -109,7 +109,7 @@ def largest_blend(step):
             for name in wanted:
                 found = base.getElement(name)
                 edges += found.Edges if found.ShapeType == "Face" else [found]
-        limit = _search(base.makeFillet if fillet else base.makeChamfer, edges, size)
+        limit = _search("fillet" if fillet else "chamfer", base, edges, size)
         if len(_LIMITS) >= 16:  # (each keeps its part's shape)
             _LIMITS.pop(next(iter(_LIMITS)))
         _LIMITS[slot] = (key, limit)
@@ -118,11 +118,32 @@ def largest_blend(step):
         return None
 
 
-def _search(make, edges, size):
+def _search(kind, base, edges, size):
+    """The sizes close in on the limit, and a hair above it lie those that OpenCASCADE never comes back from (4.0002 mm
+    on the end of a 4 mm rod): one it may not come back from is tried in the program beside this one first, and after
+    the first that did not only those that are surely none."""
+    from .. import blend_beside, edge_faces, fillet_sets
+
+    numbers = [edge_faces.edge_number(base, edge) for edge in edges]
+    lost, spent = [], [0.0]  # (the seconds of work here; those of the program beside this one are not the part's)
+
+    def blended(value):
+        began = time.monotonic()
+        try:
+            return base.makeFillet(value, edges) if kind == "fillet" else base.makeChamfer(value, edges)
+        finally:
+            spent[0] += time.monotonic() - began
+
+    def items(value):
+        return [(number, value, value) for number in numbers]
+
     def works(value):
         try:
-            made = make(value, edges)
+            made = blend_beside.made(kind, base, items(value), lambda: blended(value), _SECONDS)
             return not made.isNull() and made.isValid() and made.Volume > 0
+        except fillet_sets.KernelError:
+            lost.append(value)
+            return False
         except Exception:
             return False
 
@@ -130,12 +151,11 @@ def _search(make, edges, size):
     low, high = 0.0, size
     for turn in range(12):
         middle = (low + high) / 2.0
-        if works(middle):
+        if (not lost or blend_beside.harmless(kind, base, items(middle))) and works(middle):
             low = middle
         else:
             high = middle
-        spent = time.monotonic() - began
-        if spent > _SECONDS or (turn == 0 and spent > _SECONDS / 8):
+        if spent[0] > _SECONDS or (turn == 0 and spent[0] > _SECONDS / 8) or time.monotonic() - began > 3 * _SECONDS:
             break
     if low <= 0:
         return None

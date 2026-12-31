@@ -39,7 +39,7 @@ import json
 import FreeCAD as App
 
 from . import bodies, curves, extrude, stood
-from . import merge_faces
+from . import blend_beside, merge_faces
 
 KINDS = ("rib", "web")
 SIDES = ("symmetric", "one_side")
@@ -865,7 +865,7 @@ def join(base, tool, options, refine=True):
         if not edges:
             raise RibError("The %s meets the part nowhere a fillet can go." % word(options))
         try:
-            rounded = result.makeFillet(radius, edges)
+            rounded = blend_beside.round_edges(result, edges, radius)
             ok = rounded.isValid() and rounded.Solids and rounded.Volume > result.Volume - 1e-9
         except Exception:
             ok = False

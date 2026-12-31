@@ -133,6 +133,16 @@ test there only checks that the border is asked for.
 - Some app behaviour still runs on real time: a press held for real opens Select Other (a long
   press). A test click must not let real time pass between press and release: handle what is
   waiting with `QApplication.processEvents()`, not `h.settle()` (which can take a second).
+- **`dumpContent()` is a zip file, with the time in it, in steps of two seconds.** (2026-12-31) Two dumps of the same object are only equal when no such step
+  lies between them, so `ahead_check` ("and nothing changed by it") was red once, on the release commit, after many green runs. Compare what is in the zip (`ahead_check._content`).
+  The same holds for a saved design (`.FCStd`).
+- **"In the next turn" comes in the middle of an opening on one computer and after it on another.** (2026-12-31, the first
+  final build of 0.1.0-beta.7.2) FreeCAD lets the event loop run while it reads a file, but not in every opening (most likely
+  only once some time has passed: that part was not proved, the two orders were). So what Home put off with `QTimer.singleShot(0, ...)` ran inside `App.openDocument` in the sandbox and on GitHub's
+  plain FreeCAD, and after it in the built program on a quick machine: the timeline then took another way, made its whole row in one
+  go, and `open_in_pieces` was red twice there and green everywhere else. Whatever hangs on `doc_epoch.opening()` is tested in both orders:
+  `read_quickly` in that scenario holds Home back until the file is read. To see an order nobody sees here, log every call with the
+  state it found (the row's design, the active one, `opening()`, the timer), then force the other one.
 - **A flaky test has a cause: find it before retrying.** Example: a VR panels check failed only
   while another helper ran heavy tests on the 4-core sandbox: the panels deliberately grab a
   slow-to-capture panel less often, and the check assumed captures are always fast.
@@ -1752,7 +1762,11 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   run along, and only just above it: 4.0001 mm on a rod of 4 never ends, 4 and 4.001 come back. The rest are bevels far past the faces. The same rod
   drawn the other way round refuses at once, so one part proves nothing. `blend_beside.harmless` says which are surely none of these (2 ms for an
   edge); the others are made in the program beside this one first. Whatever makes a round or a bevel goes through `blend_beside.made` or
-  `round_edges`; not through it yet: ribs, snaps, bosses, lips, sheet metal corners, boards, code parts (`grep makeFillet`).
+  `round_edges`, since 2026-12-31 ribs, lips and the AI's search for the largest size too (a search closes in on just these sizes). Left as they are
+  (`grep makeFillet`): bosses, snaps and sheet metal corners, of which none hung in 8,700, 4,500 and 6,000 tries; code parts, which run in a program
+  of their own with Cancel and a time limit; a board's corners and a screw's head, whose sizes are ours and small; and, by reasoning only, pattern
+  copies and the walls under a Shell, where the size and the arc change alike and the first was made. To look for such a size, take those from 1 to
+  1,000 millionths above each arc's radius: steps of 0.001 mm miss it.
 - **`tries_outside.Later` is a `BaseException`.** As an `Exception` it was taken for "this size does not fit" by whoever tries several ways, and kept
   as such. FreeCAD still catches it when a step is computed: that step is in error and says nothing of the size, so ask
   `tries_outside.end_if_later()` before you judge a step.
@@ -1796,6 +1810,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   computes there is refused ("Recursive calling of recompute") and is lost if nobody asks again: return, the end of the recompute looks once more.
 - **Known: the rim of a hole stays red when nothing tells its two ends apart.** The step that named the face beside the rim was deleted while the hole
   touched the side of its part (the rim was two arcs). Back inside, both ends of the hole have the same origins (the cylinder, and a face without
-  one), so the pick is not guessed: pick it again. Random designs with `see22.py`, seed 42, case 43; a red step, no silent change.
+  one), so the pick is not guessed: pick it again. A red step, no silent change. To see it:
+  `OWN_PATTERN=1 WAYS=stop_first JOBS="suppress unsuppress move delete" ON_AGAIN=1 MORE=2 tools/fission180/random_designs/run.sh timeline_jobs --seed 42 --only 43`.
 - **With a sketch open, the keys wait for the end of a short recompute** (`recompute_keys.py`): a test of Esc in a recompute has to close the sketch.
 - **`pgrep -f NAME` inside `bash -c "... NAME ..."` finds itself.** Wait for a line in the output file.
+- **A pick FreeCAD lost ("?Face9") still has its old number, and that number is a guess** (2026-12-31). Our own shell and draft computed with it: another face
+  in 30 of 267 random edits, green and without a word. Refusing it always was wrong too: a sketch drawn anew with as many curves gives the same numbers, so
+  designs that had come out right turned red. The number counts only with a second sign (`refind.still_it`). Before a step refuses what it took until now,
+  open designs saved by the released version and compare: `git archive` of its module, run in plain FreeCAD, saves them in a minute.
+- **A test design that is "drawn anew" needs new curve numbers:** add the new curves first, then delete the old ones. `sketch.Geometry = [...]` and
+  `deleteAllGeometry()` begin at 1 again, and a face in the same place FreeCAD finds by itself: move it a little as well.

@@ -294,12 +294,24 @@ def case_crashes():
         if side == "inside":
             other = [text for text in said if not value_limits.is_limit_error(text)]
             _print(not other, "%s: each is refused, a thinner wall advised %s" % (name, other[:1]))
-    said = ask(crossing, [], _opts(1))
+    real, shelling._piece_by_piece = shelling._piece_by_piece, lambda *a: None
+    try:
+        said = ask(crossing, [], _opts(1))
+    finally:
+        shelling._piece_by_piece = real
+        shelling._REFUSED.clear()  # (remembered)
     _print("Rounded" in said, "crossing cylinders, sharp: Rounded is named as what works: %s" % said)
+    # (made piece by piece, shell_cells: OpenCASCADE gives up on the first and gives the second's plate alone back)
+    inside = Part.makeCylinder(11, 48, V(0, 0, -24)).fuse(Part.makeCylinder(7, 29, V(0, 0, 0), V(1, 0, 0)))
+    said = ask(crossing, [], _opts(1))
+    _print(said == "%.1f" % (crossing.Volume - inside.Volume), "crossing cylinders, sharp: the wall is right: %s" % said)
     over = _overhang()
-    for side in ("inside", "outside"):
-        said = ask(over, [], _opts(1, side))
-        _print(not said[0].isdigit(), "a boss over the edge, %s: refused, not half made: %s" % (side, said))
+    inside = Part.makeBox(48, 38, 8, V(1, 1, 1)).fuse(Part.makeCylinder(8, 13, V(25, 6, 11)))
+    inside = inside.fuse(Part.makeCylinder(8, 2, V(25, 6, 9)).cut(Part.makeBox(50, 11, 9, V(0, -10, 5))))
+    said = ask(over, [], _opts(1))
+    _print(said == "%.1f" % (over.Volume - inside.Volume), "a boss over the edge, inside: the wall is right: %s" % said)
+    said = ask(over, [], _opts(1, "outside"))
+    _print(not said[0].isdigit(), "a boss over the edge, outside: refused, not half made: %s" % said)
 
 
 def case_step():

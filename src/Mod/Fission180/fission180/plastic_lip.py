@@ -27,7 +27,7 @@ import FreeCAD as App
 from . import bodies, edge_faces, log, modify_bodies, plastic, stood
 from . import plastic_lip_core as core
 from .plastic_snap import assign_shape, follower_execute
-from . import merge_faces
+from . import blend_beside, merge_faces, some_picks
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -38,6 +38,8 @@ WARNING = "Fission180Warning"
 # the flat face that carries the lip, where whoever made it said which one (option "rim_face"; an
 # edge between two flat faces does not tell: the narrow one is taken then)
 RIM_FACE = "RimFace"
+EDGE_GONE = "Edge %s is gone after an earlier change: edit the Lip and pick the edges again."
+FACE_GONE = "The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again."
 TOL = 1e-6
 
 PROPS = [
@@ -665,6 +667,11 @@ def picked_edges(obj):
     link = obj.Edges
     if not link or link[0] is None:
         raise LipError("The Lip's edges are gone: edit the Lip and pick the rim's edges again.")
+    gone = some_picks.lost_pick(obj, "Edges")
+    if gone:
+        raise LipError(EDGE_GONE % gone)
+    if some_picks.lost_pick(obj, RIM_FACE):
+        raise LipError(FACE_GONE)
     source, names = link[0], [n.lstrip("?") for n in link[1] if n]
     shape = bodies.global_shape(source)
     edges = []
@@ -672,10 +679,7 @@ def picked_edges(obj):
         try:
             edges.append(shape.getElement(name))
         except Exception:
-            raise LipError(
-                "Edge %s is gone after an earlier change: edit the Lip and pick the edges "
-                "again." % name
-            )
+            raise LipError(EDGE_GONE % name)
     return shape, edges
 
 
@@ -689,10 +693,7 @@ def make_rim(shape, edges, options=None, body=None):
         try:
             wanted = shape.getElement(options["rim_face"])
         except Exception:
-            raise LipError(
-                "The face that carries the lip is gone after an earlier change: edit the Lip "
-                "and pick the edges again."
-            )
+            raise LipError(FACE_GONE)
         return Rim(shape, edges, wanted)
     if body is not None:
         place = stood.place_of(body)
@@ -943,7 +944,7 @@ def _round_at(shape, rim, offset, radius, what):
     if not edges:
         return shape, ""
     try:
-        out = shape.makeFillet(radius, edges)
+        out = blend_beside.round_edges(shape, edges, radius)
         if out.isValid() and out.Solids:
             return out, ""
     except Exception:

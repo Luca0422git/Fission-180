@@ -513,6 +513,8 @@ def operation_begins(doc):
     before = {}
     for obj in _steps_of_bodies(doc):
         try:
+            if not _off(obj) and some_picks.name_by_number(obj):
+                _remember_picks(obj)
             # (one that is off too: it may come back on in the middle of the operation)
             own = _own(obj)
             if own or (watched(obj, also_off=True) and PICKS in obj.PropertiesList):
@@ -752,7 +754,9 @@ def _wrong(
         _note_right(obj, prop, records)
     for e, k, linked, short, rec, lost in wrong:
         used = taken.setdefault(linked.Name, set())
-        result = pattern_copies.find_again(linked, finder.pool_of(linked.Shape, linked), rec, used)
+        pool = finder.pool_of(linked.Shape, linked)
+        result = pattern_copies.find_again(linked, pool, rec, used)
+        result = finder.on_its_plane(result, prop, pool, rec)
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
         sure = result.why in finder.SURE + (finder.TOGETHER,)
         if result.name is None or ((strict or (lost and not near)) and not sure):
@@ -1109,13 +1113,16 @@ def _link_again(obj):
 
 
 def state_of(doc):
-    """Which elements the steps of `doc` have picked now, to tell a state seen before."""
+    """Which elements the steps of `doc` have picked now, to tell a state seen before. (With the sketches that were
+    taken off a face that is gone: the same picks, and yet another state, that wants computing. Without it a hole
+    went off with a step it had nothing to do with; the night runs, 2026-12-31.)"""
+    steps = _steps_of_bodies(doc)
     return tuple(
         (obj.Name, prop, tuple((o.Name, sub) for o, sub in _picks(obj, prop)))
-        for obj in _steps_of_bodies(doc)
+        for obj in steps
         if watched(obj) or (_own(obj) and not _off(obj))
         for prop in _link_props(obj)
-    )
+    ) + tuple(obj.Name for obj in steps if sketch_kept.kept(obj))
 
 
 def refind(obj, props=None, exact=False):
@@ -1287,9 +1294,8 @@ def reattach(doc):
                 if not (sub.startswith("?") or not curves._exists(linked, short)):
                     continue
                 rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
-                found = (
-                    finder.find_again(finder.pool_of(linked.Shape, linked), rec) if rec else None
-                )
+                pool = finder.pool_of(linked.Shape, linked)
+                found = finder.on_its_plane(finder.find_again(pool, rec), prop, pool, rec) if rec else None
                 there = there and found is not None and found.why in finder.SURE
             if there and curves.refind(sketch, [prop], memory=PICKS):
                 changed = True
@@ -1634,9 +1640,10 @@ class Keeper:
             if self._before[key] is not None:
                 # (a design made before its steps were watched: their picks are still right now)
                 for user in {user.Name: user for user in obj.InList}.values():
-                    if operating(obj.Document):
-                        break
-                    if PICKS not in user.PropertiesList or _of_before(user):
+                    named = some_picks.name_by_number(user)
+                    if operating(obj.Document) and not named:
+                        continue
+                    if named or PICKS not in user.PropertiesList or _of_before(user):
                         _remember_picks(user)
                         _noted_late(user)
         except Exception:
@@ -1791,9 +1798,10 @@ class Keeper:
         for user in {user.Name: user for user in obj.InList}.values():
             if PICKS not in user.PropertiesList:
                 continue
-            if "Invalid" not in user.State and not _stands_outside(user):
-                continue
+            red = "Invalid" in user.State or _stands_outside(user)
             for prop in _link_props(user):
+                if not red and not some_picks.by_number(user, prop):
+                    continue
                 if any(linked is obj and sub.startswith("?") for linked, sub in _picks(user, prop)):
                     self._pending.add((user.Document.Name, user.Name, prop))
 
@@ -1894,7 +1902,8 @@ class Keeper:
             lineage.forget(doc.Name)
             projected_curves.forget(doc.Name)
             sketch_sides.forget(doc.Name)
-            _CHOSEN.difference_update([key for key in _CHOSEN if key[0] == doc.Name])
+            for known in (_CHOSEN, some_picks.LOOKED):
+                known.difference_update([key for key in known if key[0] == doc.Name])
             for key in [key for key in _EARLIER if key[0] == doc.Name]:
                 del _EARLIER[key]
             self._undone.discard(doc.Name)

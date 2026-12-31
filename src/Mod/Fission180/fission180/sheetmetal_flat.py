@@ -17,7 +17,7 @@ The geometry is sheetmetal_unfold's.
 
 import FreeCAD as App
 
-from . import bodies, log, sheetmetal, sheetmetal_core, warn
+from . import bodies, log, sheetmetal, sheetmetal_core, some_picks, warn
 from . import sheetmetal_unfold as unfolder
 
 UNFOLD_TYPE = "Unfold"
@@ -120,21 +120,37 @@ def bend_keys(base_shape, names):
     return keys
 
 
+def _every_bend(step, shape, face, keys, body):
+    """True when the bends `keys` are all the part has, and as many as the step unfolded: which of them is which does
+    not matter then, also when FreeCAD has lost their names."""
+    if step.BendCount < 2 or not keys:
+        return False
+    try:
+        flat = unfolder.unfold(shape, face, k_factor(body), bends=keys, check=False, sharp_radius=sharp_folds(body))
+    except unfolder.UnfoldError:
+        return False
+    return flat.flat and len(flat.bends) == step.BendCount
+
+
 def run_unfold(step, check=True):
     """The unfold result of an Unfold step from its BaseFeature (sheetmetal_unfold.Result)."""
     base = step.BaseFeature
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
         raise FlatError("Unfold needs a sheet metal body before it in the timeline.")
     _obj, face = _face_of(step.Stationary)
-    if not face:
+    if not face or some_picks.lost_pick(step, "Stationary"):
         raise FlatError("Pick the stationary face: a flat top or bottom face of a wall.")
+    body = bodies.body_of(step)
     if step.UnfoldAll:
         keys = None
     else:
         keys = bend_keys(base.Shape, [s for _o, s in _links(step.Bends)])
+        gone = {"?" + name for name in some_picks.lost_picks(step, "Bends")}
+        if gone and not _every_bend(step, base.Shape, face, keys, body):  # (the others are unfolded: it goes on)
+            there = [s for _o, subs in step.Bends for s in ([subs] if isinstance(subs, str) else subs) if s not in gone]
+            keys = bend_keys(base.Shape, [s.lstrip("?") for s in there])
         if not keys:
             raise FlatError("Pick the bends to unfold, or tick Unfold All Bends.")
-    body = bodies.body_of(step)
     try:
         return unfolder.unfold(
             base.Shape,

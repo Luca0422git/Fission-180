@@ -149,6 +149,23 @@ def _changed_elsewhere():
     _print(made.replace(".", "").isdigit() and count[0] == 0, "another change on the part: %s, asked %d" % (made, count[0]))
 
 
+def ai_search():
+    """The AI's "largest that fits" of a red step (ai/out_of_date.py): its sizes close in on the limit from both sides."""
+    from fission180 import tries_outside
+    from fission180.ai import out_of_date
+
+    rod = shaft()
+    block = Part.makeBox(40, 30, 10)
+    for kind in ("fillet", "chamfer"):
+        before = tries_outside.STATE["too_long"]
+        found = out_of_date._search(kind, rod, [rod.Edges[end(rod) - 1]], 4.5)
+        lost = tries_outside.STATE["too_long"] - before
+        _print(found == 3.9 and lost == 1, "the AI's largest %s on the rod: %s, %d never came back" % (kind, found, lost))
+        with asked() as count:
+            found = out_of_date._search(kind, block, block.Edges[:1], 12.0)
+        _print(found == 11.0 and count[0] == 0, "and one of 12 on a block: %s, asked %d" % (found, count[0]))
+
+
 def alone():
     """On a headset there is no program beside this one: made as before there was one."""
     from fission180 import blend, blend_beside, tries_outside
@@ -721,7 +738,7 @@ def main():
     if tries_outside.warm() is None:
         _print(False, "no command-line FreeCAD found beside this one")
     else:
-        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, after_red, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, threaded, alone):
+        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, after_red, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, threaded, ai_search, alone):
             try:
                 check()
             except Exception as exc:

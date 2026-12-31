@@ -64,6 +64,7 @@ MADE = "made by the same sketch curves"
 TURNED = "the same circle's arc, turned about its axis"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 STAYED = "in the same place, of another size"
+ANEW = "its curve was drawn anew, and its number is the same"
 SURE = (SAME, STAYED, MADE)  # (nothing had to be guessed: also during a timeline operation)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -978,6 +979,60 @@ def _was_another(pool, kind, name, rec):
     return bool(new) and all(lineage.was_there(one, rec.get("mi") or {}) for one in new)
 
 
+_DRAWN = re.compile(r"\.g\d+(&\d+)*")  # (the curves an origin began with: "Sketch1.g4/GXTR")
+
+
+def _same_corner(rec, at, box):
+    """A corner of the part faces no way: the point `at` lies in the same eighth of the part as the one noted."""
+    if not rec.get("b") or not box:
+        return True
+    return all(abs(a - b) < 0.5 for a, b in zip(_where(rec["c"], rec["b"]), _where(at, box)))
+
+
+def drawn_anew(pool, name, rec, nearest=True):
+    """True when the element called `name` is the one that took the place of the lost one `rec` remembers: the same
+    sketch and the same steps made it, of curves drawn since, the curves of the lost one are gone, it faces the same
+    way, and of all like that it is the `nearest`. Not by itself a reason to go there: the number must say so too.
+    (Where nothing tells what made a face, after Convert to Sheet Metal: of all that face the same way.)"""
+    from . import lineage
+
+    was, kind = origins_of(rec), kind_of(name)
+    if "" in was or "c" not in rec or rec.get("k") != kind or pool.made_by(kind, rec):
+        return False
+    way, near = sorted(_DRAWN.sub(".g", one) for one in was), []
+    for index in range(1, pool.count(kind) + 1):
+        are = pool.origins(kind, index)
+        if sorted(_DRAWN.sub(".g", one) for one in are) != way or set(are) & set(was):
+            continue
+        if kind == "Edge" and not _neighbours_alike(rec.get("n"), pool.neighbours(kind, index)):
+            continue
+        if any(lineage.was_there(one, rec.get("mi") or {}) for made in are for one in lineage.either(made)):
+            continue
+        at = pool.place_rec(kind, index).get("c", rec["c"])
+        if _shape_alike(rec, pool.shape_rec(kind, index)) and (kind != "Vertex" or _same_corner(rec, at, pool.box())):
+            near.append((_gap(at, rec["c"]), index))
+    if not nearest:
+        return int(name[len(kind) :]) in [index for _gap_, index in near]
+    as_round = [one for one in near if abs(pool.shape_rec(kind, one[1]).get("r", 0.0) - rec.get("r", 0.0)) <= TOL]
+    near = sorted(as_round or near)  # (the inside of a bend is not its outside, though about as round)
+    if len(near) > 1 and near[1][0] - near[0][0] <= 1e-6 * _scale(pool.box()):
+        return False
+    return bool(near) and near[0][1] == int(name[len(kind) :])
+
+
+def still_it(pool, name, rec, nearest=True):
+    """True when the element with the number of a lost one is that one for sure: of the same origins, in the same
+    place and of the same size, or drawn anew for it (`nearest`: drawn_anew)."""
+    kind = kind_of(name)
+    if rec.get("k") != kind or not 0 < int(name[len(kind) :]) <= pool.count(kind):
+        return False
+    index = int(name[len(kind) :])
+    if the_same(pool, name, rec) or drawn_anew(pool, name, rec, nearest):
+        return True
+    there = _same_place(rec, pool.place_rec(kind, index), _scale(pool.box() or rec.get("b")))
+    return there and _shape_alike(rec, pool.shape_rec(kind, index))
+
+
 BESIDE = 12  # elements like it, the nearest, that a note keeps
 
 
@@ -1121,6 +1176,29 @@ def _by_origin(pool, kind, rec, taken, scale):
         return _gap(c, rec["c"]) / scale
 
     return Found("%s%d" % (kind, min(found, key=away)), MADE, len(found))
+
+
+def on_its_plane(found, prop, pool, rec):
+    """`found` (find_again's), or when that is nothing and the face only says where a sketch lies (`prop`): any piece
+    of the face, as they all lie in one plane. (The slot that cut a block's top in two ends below it once the block is
+    higher: "2 like it were lost and 1 is new", and the pocket on it stayed where the top had been; random parts,
+    2026-12-31.) Not for another kind of face, nor when what the same curves made lies in more than one plane."""
+    if found.name is not None or prop != "AttachmentSupport":
+        return found
+    if not rec or rec.get("k") != "Face" or rec.get("t") != PLANE or rec.get("cp"):
+        return found
+    if not origins_of(rec) or getattr(pool, "owner", None) is None:
+        return found
+    pieces = pool.made_by("Face", rec)
+    if not pieces or len(_pieces_of(pool, "Face", pieces[0], pieces)) != len(pieces):
+        return found
+    old, new = rec.get("b"), pool.box()
+
+    def away(i):
+        c = pool.place_rec("Face", i).get("c", rec["c"])
+        return _gap(_where(c, new), _where(rec["c"], old)) if old and new else _gap(c, rec["c"])
+
+    return Found("Face%d" % min(pieces, key=away), MADE, len(pieces))
 
 
 def find_again(pool, rec, taken=()):

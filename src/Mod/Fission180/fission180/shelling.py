@@ -52,6 +52,7 @@ FP_TYPE = "PartDesign::FeaturePython"
 KIND = "Shell"
 META = "Fission180Shell"  # hidden JSON on the feature: what FreeCAD's Thickness cannot hold
 TOL = 1e-7
+NO_LONGER = "The face %s no longer exists (an earlier step changed the part). Pick the faces again."
 # Wall tags (see _tagged): far from FreeCAD's object ids, and small enough for a C "long"
 # on Windows (32 bits there: 1 << 40 failed every Shell Both with "Python int too large
 # to convert to C long" in the Windows build, 2026-10-12).
@@ -90,6 +91,15 @@ class KernelGaveUp(ShellError):
 class FormFolds(ShellError):
     """A finished form that has no such wall (form_shell): its own words, nothing else is tried."""
 
+
+class LeftLoose(ShellError):
+    """The walls can be made, and are not one part any more: its own words, nothing else helps."""
+
+
+FALLS_APART = (
+    "With a %g mm wall the shell falls into %d pieces: a wall inside it (round a hole, or of a post) would hang on "
+    "nothing. Try a thicker wall, or leave the face on that holds it."
+)
 
 SHARP_UNSHELLED = (
     "Sharp corners cannot be built here: FreeCAD's geometry kernel gives the part back "
@@ -1405,10 +1415,25 @@ def _valid(shape):
     # torn pieces beside the part, turned outward as it is: never valid, and its check of them crashed FreeCAD.
     shells = shape.Shells
     pieces = len(shells) > 1 and sum(shell.Volume > 0 for shell in shells) > len(shape.Solids)
-    answer = not pieces and shape.isValid()
+    answer = not pieces and not _through_its_tip(shape) and shape.isValid()
     _VALID.insert(0, (shape, answer))
     del _VALID[3:]
     return answer
+
+
+def _through_its_tip(shape):
+    """Does a cone of `shape` go on past its tip and get wider again? The inside of a tapered post thinner than two walls
+    at its foot ends in the post; OpenCASCADE let its cone run on through the floor as a needle, and called that valid
+    (random parts, 2026-12-31)."""
+    for face in shape.Faces:
+        cone = face.Surface
+        if cone.TypeId != "Part::GeomCone":
+            continue
+        tip = -cone.Radius / math.sin(cone.SemiAngle)
+        _u0, _u1, low, high = face.ParameterRange
+        if low + 1e-4 < tip < high - 1e-4:
+            return True
+    return False
 
 
 _VALID = []  # [(a shape, is it valid)], newest first
@@ -2403,10 +2428,7 @@ def _built(shape, names, opts, inside, outside, tags):
             # "?Face3": a reference FreeCAD lost track of; the face with the same number
             faces.append(shape.getElement(name.lstrip("?")))
         except Exception:
-            raise ShellError(
-                "The face %s no longer exists (an earlier step changed the part). "
-                "Pick the faces again." % name
-            )
+            raise ShellError(NO_LONGER % name)
     try:
         walls = _walls(solid, faces, opts, join, tags)
     except ShellError:
@@ -2586,7 +2608,13 @@ def _walls(solid, faces, opts, join, tags):
     """The shell. A finished form that OpenCASCADE does not offset gets walls made from its own cage."""
     plan = _form_plan(solid, faces, opts)
     if plan is None:
-        return _cut_walls(solid, faces, opts, join, tags)
+        try:
+            return _cut_walls(solid, faces, opts, join, tags)
+        except ShellError:
+            made = _piece_by_piece(solid, faces, opts, join)
+            if made is None:
+                raise
+            return made
     if not plan.fades:
         try:
             return _not_folded(_cut_walls(solid, faces, opts, join, tags, True))
@@ -2614,6 +2642,38 @@ def _walls(solid, faces, opts, join, tags):
     _SAID["note"] = plan.uneven()
     _check(solid, made, inside, outside)
     return made
+
+
+def _piece_by_piece(solid, faces, opts, join):
+    """The inside wall made the longest way, when no other works (shell_cells.py), measured like any other; or None.
+    Raises LeftLoose when it is the right wall, in pieces."""
+    inside, outside = thicknesses(opts)
+    if inside <= 0 or outside > 0 or (join != 2 and _sharp_edges(solid, concave=True)):
+        return None  # (its walls are the sharp ones)
+    from . import shell_cells
+
+    try:
+        kept, loose = _kept(solid, faces), 0
+        for made in shell_cells.shelled(solid, kept, inside):
+            if len(made.Solids) > 1:
+                if min(piece.Volume for piece in made.Solids) > SMALLEST_PIECE * made.Volume:
+                    loose = loose or len(made.Solids)
+                continue
+            try:
+                _check(solid, made, inside, 0.0, kept if faces else None, faces)
+            except ShellError:
+                continue
+            return made
+        if loose:
+            raise LeftLoose(FALLS_APART % (inside, loose))
+        return None
+    except LeftLoose:
+        raise
+    except Exception:
+        return None
+
+
+SMALLEST_PIECE = 1e-6  # of the whole: what is smaller is no piece, but a fault of the cutting
 
 
 def _cut_walls(solid, faces, opts, join, tags, first=False):
@@ -3027,12 +3087,15 @@ class ShellFeature:
             pass
 
     def execute(self, obj):
-        from . import form
+        from . import form, some_picks
 
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise ShellError("Shell needs a solid before it in the timeline.")
         link = obj.Faces
+        gone = some_picks.lost_pick(obj, "Faces")
+        if gone:
+            raise ShellError(NO_LONGER % gone)
         names = [s.lstrip("?") for s in (link[1] if link else []) if s]
         result = build(base.Shape, names, _fp_options(obj), tags=wall_tags(obj))
         form._note(obj, _BUILT.get("note", ""))
@@ -3126,6 +3189,8 @@ def apply(feature, base, names, options, formulas=None):
     """Write the dialog's picks and options onto the feature (native or Fission 180's).
     `formulas` {"inside": text, "outside": text} are parameter formulas typed in the
     fields ("" = a plain number)."""
+    from . import some_picks
+
     opts = with_defaults(options)
     formulas = dict(formulas or {})
     names = list(names or [])
@@ -3136,6 +3201,7 @@ def apply(feature, base, names, options, formulas=None):
         old = feature.Base
         if not (old and old[0] is base and list(old[1]) == names):
             feature.Base = (base, names)
+            some_picks.forget(feature)
         key = "inside" if direction == "inside" else "outside"
         _set_formula(feature, "Value", formulas.get(key, ""))
         _set(feature, "Value", float(opts[key]))
@@ -3147,6 +3213,7 @@ def apply(feature, base, names, options, formulas=None):
         old = feature.Faces
         if not (old and old[0] is base and [s for s in old[1] if s] == names):
             feature.Faces = (base, names)
+            some_picks.forget(feature)
         if feature.BaseFeature is not base:
             feature.BaseFeature = base
         _set_formula(feature, "InsideThickness", formulas.get("inside", ""))

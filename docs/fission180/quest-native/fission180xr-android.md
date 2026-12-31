@@ -239,7 +239,7 @@ under the pictures. The module (`xr_view.cpp`: `createPassthrough`, `showRoom`, 
   paused whenever the room is not wanted (battery, GPU time).
 
 Python (2026-12-15, Luca: "the keying option is there, but there is no pass-through option"):
-**Passthrough** is its own switch (`vr_settings.passthrough()`, on by default; the ≡ menu's first VR row
+**Passthrough** is its own switch (`vr_settings.passthrough()`, on by default; the ≡ menu's button
 and the VR page's YOUR ROOM, only while `info()["passthrough"]`); while it shows, the void's alpha is 0
 (`vr_settings_core.void`) and the skybox and floor grid are hidden. Keying and passthrough exclude each
 other. Before, the only way was a black green-screen key (`void`'s old rule), which is gone.
