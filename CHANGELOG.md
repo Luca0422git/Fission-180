@@ -38,6 +38,7 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
   that change a jointed body also compute its joints fewer times.
 - **A design with a step in error** opens faster after an update, also when it is not saved.
+- **OK in Change Parameters after a value was refused** no longer makes your next change compute the design again.
 - **Mirror in a big sketch** finishes sooner.
 - **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
 - **In VR, the first sketch** opens a little faster.
