@@ -460,6 +460,8 @@ if flavor == "fission":
          and "share/doc/opencascade/LICENSE_LGPL_21.txt" in home_files
          and "share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt" in home_files, ""),
         ("pivy", module_links("/pivy/") > 0 and "lib/python3.11/site-packages/pivy/__init__.pyc" in home_files, ""),
+        ("PyYAML (FreeCAD's CAM reads its cutting tools with it)",
+         "lib/python3.11/site-packages/yaml/__init__.pyc" in home_files, ""),
         ("Fission180XR (VR)", has_link("Fission180XR.so"), ""),
     ]
 missing = [what for what, ok, _ in required if not ok]

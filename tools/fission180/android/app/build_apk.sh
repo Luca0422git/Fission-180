@@ -59,6 +59,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../deps/common.sh"
 # shellcheck source=cacert.sh
 source "${HERE}/cacert.sh"
+# shellcheck source=pyyaml.sh
+source "${HERE}/pyyaml.sh"
 # shellcheck source=signing_key.sh
 source "${HERE}/signing_key.sh"
 export LC_ALL=C.UTF-8
@@ -135,6 +137,7 @@ licence_args() {
     )
     if [ "${flavor}" = "fission" ]; then
         L+=(
+            "PyYAML|PyYAML ${PYYAML_VERSION} (the cutting tools' files): MIT|${PYYAML}/LICENSE"
             "OpenCASCADE|Open CASCADE Technology 7.8.1: LGPL-2.1 with the OCCT exception|${F180_PREFIX}/share/doc/opencascade/LICENSE_LGPL_21.txt|${F180_PREFIX}/share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt"
             "FreeType|FreeType 2.14.1: FTL (or GPL-2.0)|${src}/freetype/freetype-2.14.1/LICENSE.TXT|${src}/freetype/freetype-2.14.1/docs/FTL.TXT"
             "Boost|Boost 1.86: BSL-1.0|${src}/boost/boost-1.86.0/LICENSE_1_0.txt"
@@ -263,6 +266,10 @@ if [ "${FLAVOR}" = "fission" ]; then
     # FreeCAD's module folder: where FreeCAD's build puts it (lib/, on sys.path; as on the PC).
     XR_ARGS+=(--extra-module "lib/Fission180XR.so=${XR_SO}")
 fi
+# PyYAML, for FreeCAD's CAM (Manufacture), pinned.
+if [ "${FLAVOR}" = "fission" ]; then
+    PYYAML="$(f180_pyyaml "${DL}/pyyaml" "${HOST_PY}")" || die "could not fetch PyYAML (pyyaml.sh)"
+fi
 mapfile -t LICENCE_ARGS < <(licence_args "${FLAVOR}")
 
 # CA certificates for Python's ssl (none on the Quest otherwise): certifi's bundle, pinned.
@@ -313,7 +320,7 @@ STAGE_ARGS=(--flavor "${FLAVOR}" --stage "${WORK}/stage" --package "${WORK}/pack
             --python-libdir "${PY_LIBDIR}" "${PY_ARGS[@]}" --site "${SITE}" --cacert "${CACERT}"
             --package-name "${PACKAGE_NAME}" --label "${LABEL}" --version-name "${VERSION_NAME}"
             "${EXTRA_LIBDIRS[@]}" "${XR_ARGS[@]}" "${LICENCE_ARGS[@]}" --android-public "${ANDROID_PUBLIC[@]}")
-[ "${FLAVOR}" = "fission" ] && STAGE_ARGS+=(--freecad-install "${FC_INSTALL}")
+[ "${FLAVOR}" = "fission" ] && STAGE_ARGS+=(--freecad-install "${FC_INSTALL}" --yaml "${PYYAML}")
 mkdir -p "${WORK}/stage"
 if ! "${HOST_PY}" -I "${HERE}/stage.py" "${STAGE_ARGS[@]}"; then
     if [ "${F180_ALLOW_MISSING:-0}" = "1" ]; then
