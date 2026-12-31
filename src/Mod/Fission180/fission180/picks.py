@@ -1500,6 +1500,7 @@ class Keeper:
         self._whole = set()  # (document, body) whose _never_noted were gone through in this recompute
         self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
         self._stopped = _Stopped(self)  # what was noted when a person stopped a recompute
+        self._computed = set()  # (document, object) computed in this recompute
         self._aside = {}  # (document, body) -> _Aside, while a dialog shows the body as it was at the marker
         self._going_back = set()  # documents whose dialog closes with OK just now (marker_back)
 
@@ -1682,6 +1683,8 @@ class Keeper:
             pass
 
     def slotRecomputedObject(self, obj):
+        if obj.Document.Recomputing:  # (not one computed by itself)
+            self._computed.add((obj.Document.Name, obj.Name))
         if self._hushed:
             self._speak(obj.Document.Name)
         try:
@@ -1809,6 +1812,10 @@ class Keeper:
                     del kept[key]
             pattern_copies.settled(doc.Name)
             lineage.recomputed(doc.Name)
+            computed = {key[1] for key in self._computed if key[0] == doc.Name}
+            self._computed = {key for key in self._computed if key[0] != doc.Name}
+            if self._since and not passed and _broken_off(doc, computed):
+                self._stopped.waiting.add(doc.Name)
             if self._stopped.goes_on(doc, pieces):
                 return
             wait = _wait_for_ok(doc) | (_behind_red(doc) if self._since and not passed else set())
@@ -1911,6 +1918,25 @@ def _wait_for_ok(doc):
     from . import preview
 
     return preview.held_back(doc)
+
+
+def _broken_off(doc, computed):
+    """A recompute has ended before it came to all that waits: Esc in FreeCAD's own progress bar and "Abort the
+    operation?", or only some steps were asked for. Its other steps wait as after a Stop, and nobody else says so.
+    (Built later, a fillet among them went to the edge that had its number by then, without a word; 2026-12-31.)"""
+    from . import timeline_ops
+
+    left = [
+        obj
+        for obj in doc.Objects
+        if "Touched" in obj.State and obj.isValid() and obj.Name not in computed and obj.getStatusString() != "Freezed"
+        if PICKS in obj.PropertiesList or timeline_ops._is_solid_step(obj)
+    ]
+    if not left:
+        return False
+    # (what stands on a step in error is _behind_red's)
+    others = {user.Name for red in doc.Objects if not red.isValid() for user in red.InListRecursive}
+    return not {obj.Name for obj in left} <= others | _wait_for_ok(doc)
 
 
 def _behind_red(doc):

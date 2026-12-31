@@ -595,6 +595,30 @@ def stopped(then, after="Pocket", whole=False):
     return compute
 
 
+def broken_off(step, told=False):
+    """Esc in FreeCAD's progress bar, "Abort the operation?", Yes: the recompute ends after `step`, no step is in error,
+    the others wait, and nobody asked for a Stop. (Without a window: only that step is asked for, which leaves the
+    same.) `told`: what waits is built by timeline_ops.settle, which comes next in the window."""
+
+    def compute(doc):
+        from fission180 import in_pieces as pieces
+        from fission180 import picks, timeline_ops
+
+        doc.recompute([doc.getObject(step)])
+        left = pieces.waiting(doc)
+        _print(step not in left and "Fillet" in left and not pieces.stopped(doc), "broken off after %s" % step, left)
+        if not told:
+            doc.recompute()
+        timeline_ops.settle(doc)
+        doc.recompute()
+        holds = sorted(picks._keeper["observer"]._stopped.waiting)
+        _print(not holds and not pieces.waiting(doc), "it is over once all is built", holds)
+        timeline_ops.settle(doc)
+        _nothing_noted("when all is built")
+
+    return compute
+
+
 def _stop_after(doc, step, waits="Fillet"):
     from fission180 import in_pieces as pieces
     from fission180 import in_pieces_ui, picks
@@ -935,6 +959,9 @@ def main():
         ("in pieces, the fillet fails", one_step_each, 40.0),
         ("a preview given up after two steps", given_up(2), 3.0),
         ("a preview given up after four steps, the fillet fails", given_up(4), 40.0),
+        *(("broken off after %s" % step, broken_off(step), 3.0) for step in ("Block", "Pocket", "Pad")),
+        ("broken off, built by settle", broken_off("Pocket", told=True), 3.0),
+        ("broken off, the fillet fails", broken_off("Pocket"), 40.0),
         ("stopped, built later", stopped(_nothing), 3.0),
         ("stopped after the boss, built later", stopped(_nothing, "Pad"), 3.0),
         ("stopped, built later, the fillet fails", stopped(_nothing), 40.0),
