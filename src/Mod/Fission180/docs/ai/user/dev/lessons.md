@@ -1620,8 +1620,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   of the timeline and its columns in the configuration table are lost. Extrude, Revolve, Loft and Sweep had it, a Box and a pattern did not.
 - **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
   by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
-  its wall: such parts keep their faces in pieces. `draft_cells` asks it first, so only where all pieces of a cone count from one place
-  (`_in_pieces`; 2026-12-31). SURFACE > Merge, the full round fillet and `fillet_runout` ask it first too, without such a look.
+  its wall: such parts keep their faces in pieces. `merge_faces.cones_apart` says whether a part has such pieces: `draft_cells` does not ask then, and
+  every other call goes through `merge_faces.comes_back`, which has the program beside this one try it first (2026-12-31; SURFACE > Merge hung on two
+  of the five pieces in `fixtures/least_cones.brep`). Never call `Part.ShapeUpgrade.UnifySameDomain` without it.
   A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.
 - **When a step's result gets other faces, prove it with a design saved before**: open it (nothing may be computed), change something further up, and compare
   each thing that stands on the step with the same design made anew (`draft_opened_check.py`: chamfer, fillet, sketch, projected edge, hole, joint, colour).

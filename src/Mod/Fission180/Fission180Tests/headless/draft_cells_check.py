@@ -24,7 +24,6 @@ Prints "draft cells ok|BAD <what>" and at the end "draft cells done <n> checks, 
 """
 
 import math
-import os
 
 import FreeCAD as App
 import Part
@@ -566,27 +565,8 @@ def no_more():
         draft_cells.draft.pieces = real
 
 
-def turns():
-    """Pieces of one cone are only joined where they count the turn from one place: OpenCASCADE never comes back from
-    others (asked for here is only whether it would be tried)."""
-    from fission180 import draft_cells
-
-    cone = Part.makeCone(8, 5, 10)
-    half = Part.makeBox(20, 40, 20, V(0, -20, -5))
-    halves = Part.makeCompound([cone.cut(half), cone.common(half)])
-    _say(draft_cells._in_pieces(halves), "two halves of a cone: joined")
-    _say(not draft_cells._in_pieces(cone), "a whole cone: nothing to join")
-    other = cone.cut(half)
-    other.rotate(V(), V(0, 0, 1), 180)  # (the same cone, its other half, counted from the other side)
-    turned = Part.makeCompound([cone.cut(half), other])
-    _say(not draft_cells._in_pieces(turned), "halves that count the turn from two places: left")
-    boss = Part.Shape()  # (a made-up drafted boss that a drafted free-form wall runs into: UnifySameDomain hangs on it)
-    boss.importBrep(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures", "least_cones.brep"))
-    _say(len(boss.Faces) == 5 and not draft_cells._in_pieces(boss), "the five pieces it hangs on: left")
-
-
 def main():
-    for part in (broken_and_post, bores, step, walls, ledge, parted, met, many, beside, barred, rim, met_step, no_more, turns):
+    for part in (broken_and_post, bores, step, walls, ledge, parted, met, many, beside, barred, rim, met_step, no_more):
         try:
             part()
         except Exception as exc:

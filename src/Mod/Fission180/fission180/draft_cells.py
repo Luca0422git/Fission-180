@@ -428,7 +428,7 @@ def _draft(shape, names, hinge, pull, angle):
     due = shape.Volume + sum(c.Volume for c in adds) - sum(c.Volume for c in cuts)
     out = merge_faces.refined(solids[0])
     yield
-    if _in_pieces(out):  # (removeSplitter leaves the pieces of a cone apart)
+    if merge_faces.cones_apart(out) is False:  # (removeSplitter leaves the pieces of a cone apart)
         merged = merge_faces.refined(out, order=("unify",))
         yield
         if _sound(merged, shape, due):
@@ -439,23 +439,6 @@ def _draft(shape, names, hinge, pull, angle):
     if vanished(shape, out, names):
         raise _Out("a face vanished")
     return out
-
-
-def _in_pieces(shape):
-    """Is a cone of `shape` in pieces that can be joined? Not where they count the turn from different places:
-    OpenCASCADE's UnifySameDomain never came back from such ones (2026-12-30, fixtures/least_cones.brep)."""
-    import FreeCAD as App
-
-    starts, pieces = {}, False
-    for face in shape.Faces:
-        if face.Surface.TypeId == "Part::GeomCone":
-            start = face.Surface.Rotation.multVec(App.Vector(1, 0, 0))
-            first = starts.setdefault(_key(face.Surface), start)
-            if first is not start:
-                pieces = True
-                if first.getAngle(start) > 1e-6:
-                    return False
-    return pieces
 
 
 def _within(face, point):
