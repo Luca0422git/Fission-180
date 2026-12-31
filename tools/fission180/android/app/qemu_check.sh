@@ -231,6 +231,10 @@ CAM_RC=$?
 set -e
 grep -E "qemu-cam:|command line:|Error:|CANNOT LINK" "${W}/cam.log" | sed 's/^/    /' | head -40 || true
 scudo_errors "${W}/cam.log" || CAM_RC=1
+if [ "${CAM_RC}" != 0 ]; then
+    f180_log "qemu: the command line ended with ${CAM_RC}; the end of its log:"
+    grep -v "unused DT entry" "${W}/cam.log" | tail -60 | cut -c1-400 | sed 's/^/    /' || true
+fi
 if [ -n "${PC_RESULTS}" ]; then
     (cd "${W}/pc" && F180_QEMU_RESULTS="${W}/pc/cam.json" HOME="${W}/pc" timeout 600 "${PC_FC}" "${W}/f180_cam_qemu.py") \
         > "${W}/pc/cam.log" 2>&1 || true
