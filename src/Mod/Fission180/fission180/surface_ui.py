@@ -1188,7 +1188,6 @@ def _centre(shapes):
 
 
 # -- CREATE: Extrude -------------------------------------------------------------------------------
-TRYING = "Trying this size…"  # (in the program beside this one)
 
 
 class _HeldNumber(value_limits.LimitedValues):
@@ -1331,13 +1330,13 @@ class _HeldNumber(value_limits.LimitedValues):
         def heard(answer):
             self._beside = None
             self._unsaid = not tries_outside.heard(key, answer)
-            if self.limits.note == TRYING:
+            if self.limits.note == value_limits.TRYING:
                 self.limits.note = ""
             self._recompute()
 
         self._beside = value_limits.Heard(question, heard, key)
         self.dirty = True
-        self.limit_said(TRYING)
+        self.limit_said(value_limits.TRYING)
         return False
 
     def _drop_beside(self):

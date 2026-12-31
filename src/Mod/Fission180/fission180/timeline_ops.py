@@ -668,12 +668,12 @@ def _computed_again(obj):
     """Compute `obj` now. True when that worked. (FreeCAD leaves the mark "to be computed" on an
     object computed by itself: with it, it was computed again after every recompute, and what
     stands on it waited for it for ever.)"""
-    from . import in_pieces_ui, undo_fast
+    from . import blend_beside, in_pieces_ui, undo_fast
 
     in_pieces_ui.safe_point()  # (all that comes after a step that failed is computed here, one by one)
     WORK["computed"] += 1
     try:
-        with undo_fast.late(obj):
+        with undo_fast.late(obj), blend_beside.watched(obj):
             obj.touch()
             obj.recompute()
     except Exception:
@@ -1742,8 +1742,8 @@ def problem(obj, broken_before=None):
         return "error", said
     if _repeats_nothing(obj):
         return "warning", (
-            "What it repeated was deleted: its copies stay as they were. Edit it and pick a "
-            "feature again, or delete it."
+            "What it repeated was deleted: its copies stay as they were, and changes to the steps "
+            "before it no longer reach the part. Edit it and pick a feature again, or delete it."
         )
     from . import idle_steps
 

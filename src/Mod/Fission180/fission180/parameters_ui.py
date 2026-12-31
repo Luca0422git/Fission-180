@@ -860,10 +860,14 @@ class ParametersDialog(QtWidgets.QDialog):
             self._stay = False
             return
         try:
+            if not self._changed_any:
+                # (only refused changes, each put back: nothing for Undo to take back. Taking the step back marks what
+                # it held, so what waits is looked at after it, as at Cancel: else the next change computed it all.)
+                self._close_step(True)
             if not in_pieces.stopped(self.doc):  # (what the person stopped waits)
                 preview.recompute_changed(self.doc)
-            # (only refused changes, each put back: nothing for Undo to take back)
-            self._close_step(not self._changed_any)
+            if self._changed_any:
+                self._close_step(False)
             log("parameters changed")
         except Exception as exc:
             warn("Change Parameters: %s" % exc)

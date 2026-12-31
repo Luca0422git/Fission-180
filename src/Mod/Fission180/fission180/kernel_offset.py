@@ -56,7 +56,7 @@ def sharp(piece, depth):
     OpenCASCADE goes round and round, for ever or for 10 s to no use, where two flat sides, moved, come to lie in one
     plane (each by exactly half of what is between them) and free-form ones run between them: 5 mm of 10, while 4.99 and
     5.01 come back. The program beside this one tries that one first; tries_outside.Fatal when it does not come back
-    there either."""
+    there either, or there is no such program (what came of it was never of use)."""
 
     def work():
         return offset(piece, depth, 1e-6, False, False, 0, 2, False)

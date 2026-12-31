@@ -65,6 +65,7 @@ STEP_DOWN = (1, 2, 3, 4, 5, 10, 20, 50)
 GAP_REFUSALS = 3
 SEARCHING_VALUE = "Finding the largest value that fits…"
 SEARCHING_ANGLE = "Finding the largest angle that fits…"
+TRYING = "Trying this size…"  # (in the program beside this one, before it is made here)
 NOTE_STYLE = "color: #8cc4ff;"  # the note is information, not an error (theme.py swaps it)
 
 # Words of the "this value is too big here" refusals (fillet, chamfer, shell, draft, press pull,
@@ -1005,6 +1006,10 @@ class Background:
     one (tries_outside). Once a build took SLOW_S here (`slow`: the dialog's own did already) the next ones are asked
     there: no build stops the window then, and nothing waits for a hand or a key either.
 
+    `beside(value)` (optional) -> tries_outside.no_wait's list for that value: empty when it was built here (it puts
+    what came out into `answers`), else what is asked beside this one, because OpenCASCADE may not come back from it.
+    `said(key, answer)` hears about that; then the value is built here, unless it has put it into `answers` itself.
+
     `pieces(value)` (optional) -> a generator (piecewise): the build of that value, a little in each turn; what it
     makes is kept where the search's own build of the value finds it.
 
@@ -1019,10 +1024,14 @@ class Background:
     OUTSIDE_POLL_MS = 10
     INPUT_REST_S = 0.4
 
-    def __init__(self, make_steps, on_done, key=None, paused=None, outside=None, slow=False, pieces=None):
+    def __init__(
+        self, make_steps, on_done, key=None, paused=None, outside=None, slow=False, pieces=None, beside=None, said=None
+    ):
         self.outside, self.slow = outside, slow
         self.pieces, self.going = pieces, None  # (going: the pieces of the next value's build)
+        self.beside, self.said = beside, said
         self.question = None  # what the other program is asked now
+        self.about = None  # (the key of what beside() asked)
         self.asked = None
         self.answers = {}  # value -> does it fit, as it said (the dialog's works() looks here first)
         self.spent = 0.0
@@ -1169,6 +1178,12 @@ class Background:
         if found is None:
             return False
         self.question = None
+        if self.about is not None:
+            about, self.about = self.about, None
+            if not self.said(about, found):
+                self.beside = None  # (nobody can say there: the rest is built here, come what may)
+            self.spent += found.seconds
+            return True
         if found.fits is None:
             self.outside = None
         else:
@@ -1176,8 +1191,27 @@ class Background:
             self.spent += found.seconds
         return True
 
+    def _try_first(self):
+        """The next value by beside(). True while the other program has it."""
+        if self.beside is None or self.asked is None or self.asked in self.answers:
+            return False
+        self._in = time.perf_counter()
+        try:
+            worked = time.thread_time()
+            asked = self.beside(self.asked)
+            self.slow = self.slow or time.thread_time() - worked > SLOW_S
+        except Exception as exc:
+            _warn("value limit: %s" % exc)
+            self.beside, asked = None, ()
+        finally:
+            self.spent += time.perf_counter() - self._in
+            self._in = None
+        if asked:
+            self.about, self.question = asked[-1]
+        return bool(asked)
+
     def _drop_question(self):
-        question, self.question = self.question, None
+        question, self.question, self.about = self.question, None, None
         if question is not None:
             question.drop()
 
@@ -1191,6 +1225,10 @@ class Background:
                 return
             if self._waits():
                 self.timer.setInterval(self.PAUSE_POLL_MS)
+                self.timer.start()
+                return
+            if self._try_first():
+                self.timer.setInterval(self.OUTSIDE_POLL_MS)
                 self.timer.start()
                 return
             if not self._piece() and self.step():
@@ -1229,7 +1267,7 @@ class Background:
         if self.timer is not None:
             self.timer.stop()
         self._drop_question()
-        self.outside = None
+        self.outside = self.beside = None
         while self._piece() or not self.step():
             pass
         self._end()

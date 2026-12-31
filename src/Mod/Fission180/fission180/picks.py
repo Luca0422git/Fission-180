@@ -663,7 +663,7 @@ def _records(obj, memory=PICKS, each=False):
 
 def remember_now(doc):
     """The operation has settled which elements its steps rest on: remembered now."""
-    _before, computed, _found = _DURING.get(doc.Name) or ({}, set(), set())
+    before, computed, _found = _DURING.get(doc.Name) or ({}, set(), set())
     names = sorted(computed)
     computed.clear()
     for name in names:
@@ -674,6 +674,14 @@ def remember_now(doc):
             _remember_picks(obj)
         elif not {"Invalid", "Error"} & set(obj.State):
             _note_again(obj, curves.MEMORY, now=True)
+    for name, props in before.items():
+        obj = doc.getObject(name)
+        if obj is not None and name not in names and {"Invalid", "Error"} & set(obj.State):
+            # (one in error keeps what it remembers, by its names of now: after a Delete before it, the next
+            # change that made FreeCAD lose its edge found nothing remembered under that name)
+            for prop in props:
+                if not _lost(_picks(obj, prop)):
+                    _call_as_now(obj, prop, curves.MEMORY if _own(obj) else PICKS)
 
 
 _RIGHT = change_log.Kept(errors=False, eyes=False)  # {step: {property: the records its picks were found right by}}
@@ -1160,8 +1168,10 @@ def how_many(doc, base, more):
         some_picks.bring_back(user)
         if not _lost(_picks(user, prop)):
             some_picks.say_cut(user, _in_order(user, prop))
-            if more:
-                some_picks.take_pieces(user, _in_order(user, prop))
+            if more and some_picks.take_pieces(user, _in_order(user, prop)) and doc.Name not in _DURING:
+                # (also when it cannot be computed with them: what is remembered of the one edge says nothing
+                # about its pieces, and it was red for good, whole again or not)
+                _remember_picks(user, failed=True)
 
 
 def waiting(doc):
@@ -1781,6 +1791,9 @@ class Keeper:
         return found
 
     def slotRecomputedDocument(self, doc):
+        from . import blend_beside
+
+        blend_beside.give_back(doc)  # (the edges of steps it did not let FreeCAD compute)
         self.recomputed(doc)
 
     def recomputed(self, doc, passed=False, pieces=False):
@@ -2224,8 +2237,9 @@ def install():
     """Watch every document (once)."""
     params_recompute.install()  # (only the steps a changed parameter reaches are computed)
     if _keeper["observer"] is None:
-        from . import doc_opened
+        from . import blend_beside, doc_opened
 
         _keeper["observer"] = Keeper()
         App.addDocumentObserver(_keeper["observer"])
         doc_opened.on_opened(_keeper["observer"]._stopped.opened)
+        blend_beside.install()  # (after the Keeper: it looks at picks that are put right)

@@ -450,6 +450,7 @@
 "fillet_full_round_curved": 16,
 "fillet_limit_ok": 32,
 "fillet_live": 24,
+"fillet_never_ends": 60,
 "fillet_qa": 50,
 "fillet_qa_chamfer": 44,
 "fillet_qa_more": 76,

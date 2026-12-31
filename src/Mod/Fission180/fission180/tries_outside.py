@@ -10,7 +10,7 @@ back takes the other program with it, not this one: it does not fit.
     question.answer()     None while it is worked out, then an Answer: fits, why, seconds
     question.drop()
     vetted(key, [module, function, shapes, arguments], work)     work(), made there first: see there
-    with no_wait() as asked: ...     for a dialog: vetted() asks and does not wait
+    with no_wait() as asked: ...     for a dialog: vetted() asks and does not wait; the block ends there (Later)
 
 The function gets (shapes, *arguments) and raises when it does not fit. The program stays IDLE_S for the next question:
 its start takes longer than most tries (warm() begins it before there is one).
@@ -55,18 +55,29 @@ class Fatal(Exception):
     """OpenCASCADE crashes on this call, or never comes back from it: it was not made."""
 
 
-class Later(Fatal):
-    """It is being tried in the program beside this one, and a dialog waits for that (no_wait())."""
+class Later(BaseException):
+    """It is being tried in the program beside this one, and a dialog waits for that (no_wait()). No Exception: what is
+    built from several calls takes one of those for a call that does not work, does it another way and keeps in mind
+    that it failed, all before anything is known."""
+
+
+class _Waits(list):
+    instead = None
 
 
 @contextlib.contextmanager
-def no_wait():
-    """In this block vetted() does not stand still for the program beside this one: Later, and the list it gives has
-    (key, Question), for a dialog to wait for with its window alive (value_limits.Heard) and build again after heard()."""
-    asked = []
+def no_wait(instead=None):
+    """In this block vetted() does not stand still for the program beside this one. The block ends there (Later; what
+    is computed by FreeCAD in between fails), and the list it gives has (key, Question), for a dialog to wait for with
+    its window alive (value_limits.Heard) and build again after heard(). `instead`: a function that gives the question
+    of all that is built in the block, (key, ask()'s arguments), or None: one wait instead of one for each call."""
+    asked = _Waits()
+    asked.instead = instead
     _WAITS.append(asked)
     try:
         yield asked
+    except Later:
+        pass
     finally:
         _WAITS.pop()
 
@@ -76,6 +87,13 @@ def heard(key, answer):
     if answer.fits is not None:
         _know(key, answer.fits)
     return answer.fits is not None
+
+
+def end_if_later():
+    """In a block of no_wait(): it ends here when something in between caught Later (FreeCAD computes a step to its end,
+    in error)."""
+    if _WAITS and _WAITS[-1]:
+        raise Later(_WAITS[-1][-1][0])
 
 
 def there_is():
@@ -90,25 +108,41 @@ def _know(key, comes_back):
         del _FATE[old]
 
 
+def _put_off(asked, key, question, limit):
+    """A dialog waits: the question of `key` is asked and the block of no_wait() ends. Back when nobody can say."""
+    if not asked:
+        whole = asked.instead() if asked.instead is not None else None
+        if whole is not None:
+            key, wanted = whole
+            waits_for = ask(*wanted)
+        else:
+            waits_for = ask(*question, limit=limit)
+        if waits_for is None:
+            return
+        asked.append((key, waits_for))
+    raise Later(key)
+
+
 def vetted(key, question, work, limit=None):
     """work(), a call on which OpenCASCADE may crash or never come back, and FreeCAD with it: it is made in the program
     beside this one first (`question`: ask()'s arguments, a function that raises nothing), and here only when it came
     back there. Fatal when it did not. `key` (a text) says the same call in both programs, each is made there once.
-    Without such a program it is made here, as before there was one. `limit`: seconds, for a call that is not worth
-    RISK_S: what came back there is made here once more, and the window stands still as long."""
+    Without such a program (a headset) it is made here, as before there was one. `limit`: seconds of work, for a call
+    that is worth more than RISK_S, or less: what came back there is made here once more, and the window stands still as
+    long."""
+    limit = limit or RISK_S[0]
     if _THERE:  # (this is that program: whoever asked learns what it was at, and asks again without it)
         if key in _THERE["fatal"]:
             raise Fatal(key)
-        _THERE["say"]({"risk": key})
+        _THERE["say"]({"risk": key, "limit": limit})
         try:
             return work()
         finally:
             _THERE["say"]({"safe": key})
     if key not in _FATE:
-        asked = ask(*question, limit=limit or RISK_S[0])
-        if asked is not None and _WAITS:
-            _WAITS[-1].append((key, asked))
-            raise Later(key)
+        if _WAITS:
+            _put_off(_WAITS[-1], key, question, limit)
+        asked = ask(*question, limit=limit)
         while asked is not None and asked.answer() is None:
             time.sleep(0.002)
         if asked is not None and asked.answer().fits is not None:
@@ -135,7 +169,7 @@ class _Program:
         STATE["programs"] += 1
         self.said, self.shapes, self.count = queue.Queue(), [], 0
         self.ready = self.gone = False
-        self.question = self.risk = None  # (risk: (key, what it had worked when that call began))
+        self.question = self.risk = None  # (risk: (key, what it had worked when that call began, what it may work))
         self.begin()
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -188,7 +222,7 @@ class _Program:
 
 class Question:
     def __init__(self, program, what, limit=None):
-        self.what, self.limit, self.found, self.spent = what, limit, None, 0.0
+        self.what, self.limit, self.found, self.spent, self.ended = what, limit, None, 0.0, 0
         self._give(program)
 
     def _give(self, program):
@@ -247,7 +281,8 @@ class Question:
                 log("tries: OpenCASCADE gave up on a size; it does not fit")
                 return Answer(False, "", self.spent + program.spent())
             if "risk" in message:
-                program.risk = message["risk"], program.spent()
+                # (the first that never ends gets its time; the other ways to do it, tried after it, no more than any)
+                program.risk = message["risk"], program.spent(), message["limit"] if not self.ended else RISK_S[0]
             elif "safe" in message:
                 program.risk = None
                 _know(message["safe"], True)
@@ -260,7 +295,7 @@ class Question:
         if program.gone:
             return NOT_THERE
         spent, limit = program.spent(), self.limit or LIMIT_S[0]
-        if program.risk is not None and spent - program.risk[1] > RISK_S[0]:
+        if program.risk is not None and spent - program.risk[1] > program.risk[2]:
             _forget(program)
             STATE["too_long"] += 1
             return self._without(program.risk[0])
@@ -277,6 +312,7 @@ class Question:
         """The same question once more, in a new program that does not make the call this one ended on: what it is one
         way of several to do may be done another way."""
         _know(key, False)
+        self.ended += 1
         self.spent += self.program.spent()
         log("tries: OpenCASCADE gave up on one way to make a size; the others are tried")
         program = warm()

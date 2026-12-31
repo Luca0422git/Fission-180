@@ -25,7 +25,7 @@ Tried here, in order; the first that gives a valid closed solid without the face
 None when none of these closes the gap: the caller refuses, with the reason.
 """
 
-from . import edge_faces, seam_edges
+from . import blend_beside, edge_faces, seam_edges
 
 TOL = 1e-6
 
@@ -135,7 +135,7 @@ def _rounds(shape, faces):
         edges = pb._edges_to_round(result, groups[key], [], 0.0)
         if not edges:
             return None
-        result = result.makeFillet(groups[key][0][0], edges)
+        result = blend_beside.round_edges(result, edges, groups[key][0][0])
         from . import merge_faces
 
         result = merge_faces.refined(result)
