@@ -58,6 +58,11 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 - **Fillet and Chamfer on a part with a modeled thread:** picking edges in the dialog is quicker.
 - **Thicken and Offset of several faces at once** no longer freeze Fission. Three sides of a plain box could be enough. Corners that are not square come
   out exact.
+- **Thicken and Offset** no longer give a body with missing walls, or with walls that run through each other, without a word: they put it right or say
+  why it cannot be. A step in a saved design that is wrong this way stays as it is and gets a yellow note; Edit and OK make it anew where that works.
+- **A slow Thicken with rounded corners** no longer freezes the window: the dialog says that it is working, Cancel ends it at once, and after OK the
+  dialog closes when it is done.
+- **Merge on the SURFACE tab** no longer freezes Fission for good on some faces of a cone.
 - **A suppressed fillet, chamfer or sketch** keeps its edge or face when the design changes several times before it is switched on again.
 - **After Stop,** a refused or cancelled timeline action, Ctrl+Z and Ctrl+Y leave every later step on its own edge, also a step in error and one that
   stands behind a step in error. The same goes for a long computation that you end with Esc: a fillet could be on another edge afterwards.

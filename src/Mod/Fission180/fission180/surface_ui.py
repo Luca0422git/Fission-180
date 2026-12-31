@@ -1190,6 +1190,10 @@ def _centre(shapes):
 # -- CREATE: Extrude -------------------------------------------------------------------------------
 
 
+MAKING = "Working it out…"
+CLOSING = "Working it out. The dialog closes when it is done."
+
+
 class _HeldNumber(value_limits.LimitedValues):
     """A number dragged or typed past what the picks can take stops at the furthest one that
     works and the dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py); a
@@ -1204,6 +1208,7 @@ class _HeldNumber(value_limits.LimitedValues):
     _beside = None  # (value_limits.Heard: what the program beside this one tries first)
     _asked = ()  # (what this build asked it: nothing is said about, or looked for after, a build that waits for it)
     _unsaid = False  # (it could not say: the next build does not ask it again)
+    _ok_waits = False  # OK was pressed meanwhile: it follows when all is there. Cancel or another value takes it back
 
     def _limited(self):
         return self.limited if isinstance(self.limited, tuple) else (self.limited,)
@@ -1285,6 +1290,10 @@ class _HeldNumber(value_limits.LimitedValues):
         super()._dragged(key, value)
 
     def _recompute(self):
+        self._build_held()
+        self._ok_now()
+
+    def _build_held(self):
         if self.limit_waits():
             return  # the search of the furthest that fits rebuilds when it ends
         if not self._built():
@@ -1327,16 +1336,18 @@ class _HeldNumber(value_limits.LimitedValues):
             question.drop()
             return False
 
+        words = CLOSING if self._ok_waits else MAKING if question.bring else value_limits.TRYING
+
         def heard(answer):
             self._beside = None
             self._unsaid = not tries_outside.heard(key, answer)
-            if self.limits.note == value_limits.TRYING:
+            if self.limits.note in (words, CLOSING):
                 self.limits.note = ""
             self._recompute()
 
         self._beside = value_limits.Heard(question, heard, key)
         self.dirty = True
-        self.limit_said(value_limits.TRYING)
+        self.limit_said(words)
         return False
 
     def _drop_beside(self):
@@ -1344,7 +1355,37 @@ class _HeldNumber(value_limits.LimitedValues):
         if beside is not None:
             beside.cancel()
 
+    def _works(self):
+        """Does the program beside this one work on it, or on a search in which each try takes long?"""
+        return self._beside is not None or self.limit_slow and self.limit_searching()
+
+    def _ok_later(self):
+        """OK meanwhile: the dialog stays, its window alive, and closes when all is there (_ok_now). Another command
+        that begins cannot wait for it."""
+        if self._closed or getattr(self, "_ending_for_another", False):
+            return False
+        if self.dirty and not self._works() and not self.limit_searching():
+            self._timer.stop()
+            self._recompute()
+        self._ok_waits = not self._closed and self._works()
+        if self._ok_waits:
+            self.limit_said(CLOSING)
+        return self._ok_waits
+
+    def _ok_now(self):
+        if self._ok_waits and not self._closed and not self._timer.isActive() and not self._works():
+            self._ok_waits = False
+            if self.limits.note == CLOSING:
+                self.limits.note = ""
+            self.accept()
+
+    def schedule(self, settle=False):
+        self._ok_waits = False  # (something was changed after OK: it is asked again)
+        super().schedule(settle)
+
     def accept(self):
+        if self._ok_later():
+            return False
         self.limit_accept()  # a limit search still running ends now
         try:
             if not self._closed and self.dirty:
@@ -2585,7 +2626,7 @@ class ThickenPanel(_HeldNumber, SurfacePanel):
         faces = self.faces("faces")
         direction = self.options.get("direction", "one_side")
         kind = self.options.get("thicken_type", "sharp")
-        self.limit_slow = self.limit_slow or g.may_not_end(faces, True)
+        self.limit_slow = self.limit_slow or g.may_not_end(faces, True) or kind == "rounded" and g.slow_to_round(faces)
         return lambda value: g.thicken(faces, value, direction, kind) is not None
 
     def limit_outside(self, what):

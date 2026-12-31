@@ -288,11 +288,7 @@ def remove_faces(shape, names):
 # -- Merge -------------------------------------------------------------------------------------
 def _unify(shape):
     try:
-        from Part import ShapeUpgrade
-
-        usd = ShapeUpgrade.UnifySameDomain(shape, True, True, False)
-        usd.build()
-        return usd.shape()
+        return face_merge._unify(shape)
     except Exception:
         return face_merge.refined(shape)
 

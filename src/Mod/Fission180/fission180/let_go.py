@@ -67,7 +67,7 @@ KEPT = {
     "taken_over": ("_ORIGINS",),
     "thread": ("_PARTS",),
     "thread_turns": ("_AXES",),
-    "tries_outside": ("_SENT",),
+    "tries_outside": ("_SENT", "_MADE"),
 }
 
 # ... and these are dictionaries whose names stay: only what stands under them goes (None: under all of them)

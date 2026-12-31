@@ -537,9 +537,13 @@ def _onto_bands(shape, bands):
 def _join(shape):
     """The faces of the thread that lie on one surface joined into one face (their edges kept
     one turn long: see the note above TURNS_PER_FACE); the rest as removeSplitter leaves it."""
+    return merge_faces.comes_back(shape, ["fission180.thread", "join_made"], lambda: join_made([shape]))
+
+
+def join_made(shapes):
     import Part
 
-    keep = []
+    shape, keep = shapes[0], []
     for face in shape.Faces:
         if face.Surface.__class__.__name__ == "BSplineSurface":
             keep.extend(face.Vertexes)

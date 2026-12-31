@@ -451,10 +451,48 @@ def _merged_nothing(before, after):
     return len(before.Solids) == len(after.Solids) and _all_partners(before.Shells, after.Shells)
 
 
+def cones_apart(shape):
+    """Do two pieces of one cone in `shape` count the turn round it from different places? None: no cone is in pieces.
+    OpenCASCADE's UnifySameDomain never came back from such pieces (2026-12-30, fixtures/least_cones.brep)."""
+    import FreeCAD as App
+
+    from . import fillet_robust
+
+    surface_of = shape_read.of("Surface", "Face")
+    starts, found = {}, None
+    for face in shape.Faces:
+        try:
+            surface = surface_of(face)
+        except Exception:
+            continue
+        if type(surface).__name__ == "Cone":
+            start = surface.Rotation.multVec(App.Vector(1, 0, 0))
+            first = starts.setdefault(fillet_robust._surface_key(face), start)
+            if first is not start:
+                if first.getAngle(start) > 1e-6:
+                    return True
+                found = False
+    return found
+
+
+def comes_back(shape, function, work):
+    """work(), UnifySameDomain on `shape`; where it may never come back, the program beside this one tries it first.
+    tries_outside.Fatal: it does not. `function`: [module, name] of what does the same there, given [shape]."""
+    if not cones_apart(shape):
+        return work()
+    from . import kernel_offset, tries_outside
+
+    return tries_outside.vetted("%s %s" % (function[1], kernel_offset.named(shape, 0)), function + [[shape], []], work)
+
+
 def _unify(shape):
+    return comes_back(shape, ["fission180.merge_faces", "unify_made"], lambda: unify_made([shape]))
+
+
+def unify_made(shapes):
     import Part
 
-    merge = Part.ShapeUpgrade.UnifySameDomain(shape, True, True, False)
+    merge = Part.ShapeUpgrade.UnifySameDomain(shapes[0], True, True, False)
     merge.build()
     return merge.shape()
 

@@ -428,8 +428,7 @@ def _draft(shape, names, hinge, pull, angle):
     due = shape.Volume + sum(c.Volume for c in adds) - sum(c.Volume for c in cuts)
     out = merge_faces.refined(solids[0])
     yield
-    cones = [_key(f.Surface) for f in out.Faces if f.Surface.TypeId == "Part::GeomCone"]
-    if len(set(cones)) < len(cones):  # (removeSplitter leaves the pieces of a cone apart)
+    if merge_faces.cones_apart(out) is False:  # (removeSplitter leaves the pieces of a cone apart)
         merged = merge_faces.refined(out, order=("unify",))
         yield
         if _sound(merged, shape, due):

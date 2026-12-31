@@ -906,7 +906,35 @@ def _c_offset(obj, leader, o, refs):
     faces = faces_of(refs[0])
     if not faces:
         raise NeedsPick("Select the faces to offset.")
-    return g.offset_faces(faces, o["distance"], o.get("offset_type", "sharp"))
+    kind = o.get("offset_type", "sharp")
+    return _looked_at(obj, lambda doubts: g.offset_faces(faces, o["distance"], kind, doubts))
+
+
+# In the META of an Offset or Thicken step since 2026-12-31: CHANGED: made or changed since. A corner beside its place, and
+# walls that run through each other, are refused then, in words. OPENED: from a design from before, and its dialog was
+# closed with OK as it was: it is made anew where that works, and else left. Neither: left as it was, with a yellow note.
+LOOKED_AT = "looked_at"
+CHANGED, OPENED = "changed", "opened"
+AS_BEFORE = "%s An earlier version made it so. Edit the step and press OK: it is made anew where that works."
+AS_OPENED = "%s An earlier version made it so, and it stays like this until you change it."
+
+
+def _looked_at(obj, make):
+    """make(None), which refuses what is wrong with the result, or for a step from before make([]): it goes in there."""
+    how = bodies.load_meta(obj, META).get(LOOKED_AT)
+    if how:
+        try:
+            made = make(None)
+            _note(obj, "")
+            return made
+        except SurfaceError:
+            if how != OPENED:
+                raise
+    doubts = []
+    made = make(doubts)
+    words = " ".join(dict.fromkeys(doubts))
+    _note(obj, (AS_OPENED if how else AS_BEFORE) % words if words else "")
+    return made
 
 
 # In a Thicken step's META: made or edited since 2026-12-30, when the walls round several faces were first made here
@@ -922,7 +950,8 @@ def _c_thicken(obj, leader, o, refs):
     if not faces:
         raise NeedsPick("Select the faces (or a surface body) to thicken.")
     own = bool(bodies.load_meta(obj, META).get(RIM))
-    solid = g.thicken(faces, o["thickness"], o["direction"], o["thicken_type"], own)
+    how = o["thickness"], o["direction"], o["thicken_type"], own
+    solid = _looked_at(obj, lambda doubts: g.thicken(faces, *how, doubts))
     if core.is_solid_operation(o["operation"]):
         return g.thicken_cut(_base(obj, "solid"), solid, o["operation"])
     return solid
@@ -1378,6 +1407,15 @@ def _all_bodies(refs, options, doc, feature):
     return dict(refs, refs2=surface_through_all.visible(doc, feature))
 
 
+COMPARED = ("unstitch", "offset", "thicken")  # the kinds build() compares with what they were
+
+
+def _made_of(step):
+    """(its picks, its choices and numbers)."""
+    options = options_of(step)
+    return refs_of(step, "Refs"), {key: options.get(key) for key in core.spec(kind_of(step))["defaults"]}
+
+
 class TakesLong(Exception):
     """An Unstitch's bodies would take longer to make than a dialog's preview may (build's `live`). seconds: how long,
     about, for all of them."""
@@ -1414,7 +1452,7 @@ def build(kind, refs, options, feature=None, name=None, live=None):
     fresh = feature is None or not bodies.alive(feature)
     if kind == "unstitch":
         _too_long(doc, len(_flat(refs.get("refs"))) - (0 if fresh else 1 + len(pieces_of(feature))), live)
-    before = None if fresh or kind != "unstitch" else (refs_of(feature, "Refs"), options_of(feature))
+    before = None if fresh or kind not in COMPARED else _made_of(feature)
     if fresh:
         if new:
             body = _new_host(doc, _host_refs(kind, refs), options)
@@ -1453,7 +1491,11 @@ def build(kind, refs, options, feature=None, name=None, live=None):
         home = bodies.body_of(feature)
         extra["cells"] = [_of_body(home, map(float, p), back=True) for p in options.get("cells") or []]
         extra[IN_BODY] = True
+    had = bodies.load_meta(feature, META).get(LOOKED_AT)
     _save(feature, kind, options, extra)
+    if kind in ("offset", "thicken") and had != CHANGED:
+        same = not fresh and before == _made_of(feature)
+        _save(feature, kind, options, {LOOKED_AT: OPENED if same else CHANGED})
     if kind == "unstitch":
         # the faces as linked: a whole body picked (its browser row) stands for all its faces
         # (_on_base); counting the one pick made one body for three faces, and two were lost

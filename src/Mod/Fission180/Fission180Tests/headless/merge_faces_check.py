@@ -20,11 +20,16 @@
           and without its cure in patch 81: refined() and splitter() give the part as it is.
   hollow  a closed hollow whose own wall is merged is not filled (removeSplitter does it; core patch 86 cures that).
   creases a "merge" that took away an edge between two different surfaces is not kept.
+  cones   pieces of a cone that count the turn round it from different places, which OpenCASCADE's UnifySameDomain never
+          came back from (fixtures/least_cones.brep: a made-up drafted boss that a drafted free-form wall runs into):
+          SURFACE > Merge, a full round, a round's cut back, a thread's crest and a Draft come back.
 
 Prints "[Fission 180] merge faces OK|BAD <what>" per check, and "... done <n>".
 """
 
 import math
+import os
+import time
 
 import FreeCAD as App
 import Part
@@ -286,8 +291,53 @@ def case_creases():
     _print(len(merge_faces.creases(ell.removeSplitter())) == 18, "an L has 18 creases")
 
 
+def case_cones():
+    from fission180 import surfmod, thread, tries_outside
+
+    cone = Part.makeCone(8, 5, 10)
+    half = Part.makeBox(20, 40, 20, V(0, -20, -5))
+    other = cone.cut(half)
+    other.rotate(V(), V(0, 0, 1), 180)  # (the same cone, its other half, counted from the other side)
+    one, two = Part.makeCompound([cone.cut(half), cone.common(half)]), Part.makeCompound([cone.cut(half), other])
+    said = [merge_faces.cones_apart(shape) for shape in (cone, one, two)]
+    _print(said == [None, False, True], "a cone, two halves of it, two that count from two places: %s" % said)
+    boss = Part.Shape()
+    here = os.path.dirname(os.path.dirname(os.path.abspath(merge_faces.__file__)))
+    boss.importBrep(os.path.join(here, "Fission180Tests", "fixtures", "least_cones.brep"))
+    _print(len(boss.Faces) == 5 and merge_faces.cones_apart(boss), "and the five pieces of the boss")
+    if not tries_outside.there_is():
+        _print(False, "no command-line FreeCAD found beside this one")
+        return
+    kept, tries_outside.RISK_S[0] = tries_outside.RISK_S[0], 1.5
+    try:
+        try:
+            surfmod.merge_faces(boss, ["Face1", "Face2"])
+            words = ""
+        except surfmod.SurfaceModifyError as exc:
+            words = str(exc)
+        _print("Merge fewer faces" in words, "Merge of two that hung: says so in words (%s)" % words[:50])
+        made = surfmod.merge_faces(boss, ["Face3", "Face4"])[0]
+        _print(len(made.Faces) == 4, "Merge of two others: one face (%d)" % len(made.Faces))
+        began = time.monotonic()
+        made = merge_faces.refined(boss, order=("unify", "splitter"))
+        ok = abs(made.Area - boss.Area) < 1e-3 * boss.Area
+        _print(ok, "the full round's and the cut back's merge: back after %.1f s" % (time.monotonic() - began))
+        try:
+            thread._join(boss)
+            refused = ""
+        except tries_outside.Fatal as exc:
+            refused = str(exc)
+        _print("join_made" in refused, "a thread's: refused (%s)" % refused[:20])
+        asked = tries_outside.STATE["asked"]
+        merged = merge_faces._unify(one)
+        _print(tries_outside.STATE["asked"] == asked and len(merged.Faces) < len(one.Faces) + 1, "two halves: made here at once")
+    finally:
+        tries_outside.RISK_S[0] = kept
+        tries_outside.close()
+
+
 def main():
-    for case in (case_bad, case_normal, case_walls, case_mitred, case_hollow, case_creases):
+    for case in (case_cones, case_bad, case_normal, case_walls, case_mitred, case_hollow, case_creases):
         try:
             case()
         except Exception as exc:

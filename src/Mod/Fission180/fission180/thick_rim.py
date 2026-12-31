@@ -103,6 +103,30 @@ def solid(piece, depth):
     return found
 
 
+def opened(piece, depth):
+    """The sharp offset of `piece` alone, open at the rim, its corners where its edges end. Unlike, Gone: it cannot be."""
+    import Part
+
+    piece = Part.Shape(piece.copy())
+    piece.ElementMap = {}
+    moved = kernel_offset.sharp(piece, depth)
+    faces = _exact(piece, moved, _rings(piece, moved))[0]
+    found = Part.makeCompound(faces).copy()
+    if len(moved.Faces) > 1:
+        found.sewShape()
+    if len(found.Faces) != len(moved.Faces) or len(found.Shells) > 1 or not found.isValid() or loose(found, piece):
+        raise Unlike("the moved faces do not hang together")
+    return found
+
+
+def loose(shape, before=None):
+    """How far (mm) a corner of `shape` may be from where its edges end, or 0.0 where that is nothing: a corner between
+    two ends has a tolerance over the gap. `before`: what it was made from may have had loose ones itself."""
+    most = max((vertex.Tolerance for vertex in shape.Vertexes), default=0.0)
+    had = max((vertex.Tolerance for vertex in before.Vertexes), default=0.0) if before is not None else 0.0
+    return most if most > max(LOOSE, 1.5 * had) else 0.0
+
+
 # -- which edge became which ------------------------------------------------------------------------------
 def _rings(piece, moved):
     """[[[edge, the edge it became]]] of each closed rim of `piece`, in the order OpenCASCADE's loft takes them."""
