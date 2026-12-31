@@ -984,6 +984,7 @@ def run(folder):
     try:
         engine = Engine(folder)
         result["info"] = engine_info()
+        _progress(folder, 0, len(engine.job_data.get("operations") or []))  # (it runs: manufacture.Run.poll)
         capture = _Capture()
         with capture:
             engine.build()

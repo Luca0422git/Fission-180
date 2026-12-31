@@ -1178,29 +1178,6 @@ def _by_origin(pool, kind, rec, taken, scale):
     return Found("%s%d" % (kind, min(found, key=away)), MADE, len(found))
 
 
-def on_its_plane(found, prop, pool, rec):
-    """`found` (find_again's), or when that is nothing and the face only says where a sketch lies (`prop`): any piece
-    of the face, as they all lie in one plane. (The slot that cut a block's top in two ends below it once the block is
-    higher: "2 like it were lost and 1 is new", and the pocket on it stayed where the top had been; random parts,
-    2026-12-31.) Not for another kind of face, nor when what the same curves made lies in more than one plane."""
-    if found.name is not None or prop != "AttachmentSupport":
-        return found
-    if not rec or rec.get("k") != "Face" or rec.get("t") != PLANE or rec.get("cp"):
-        return found
-    if not origins_of(rec) or getattr(pool, "owner", None) is None:
-        return found
-    pieces = pool.made_by("Face", rec)
-    if not pieces or len(_pieces_of(pool, "Face", pieces[0], pieces)) != len(pieces):
-        return found
-    old, new = rec.get("b"), pool.box()
-
-    def away(i):
-        c = pool.place_rec("Face", i).get("c", rec["c"])
-        return _gap(_where(c, new), _where(rec["c"], old)) if old and new else _gap(c, rec["c"])
-
-    return Found("Face%d" % min(pieces, key=away), MADE, len(pieces))
-
-
 def find_again(pool, rec, taken=()):
     """The element of the pool's shape that is the one `rec` (describe()) remembers: Found
     with its name, or with None when there is none (`why` "gone") or no telling which

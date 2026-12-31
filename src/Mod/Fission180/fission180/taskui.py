@@ -524,10 +524,6 @@ class DistanceField:
         """The value from before the typing began, for what is no usable number."""
         return self._before if self._before is not None else 0.0
 
-    def being_typed(self):
-        """Something is typed in it and not settled yet: a number that a preview worked out has to wait."""
-        return self._typed is not None
-
     def set_value(self, value):
         self._typed = None
         self._told = float(value)

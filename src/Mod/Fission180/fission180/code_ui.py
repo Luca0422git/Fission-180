@@ -499,7 +499,7 @@ class CodePanel(Panel):
         elif isinstance(field, QtWidgets.QLineEdit):
             if field.text() != value:
                 field.setText(value)
-        elif abs(field.value() - value) > 1e-9 and not field.being_typed():
+        elif abs(field.value() - value) > 1e-9:
             field.set_value(value)
 
     @safe

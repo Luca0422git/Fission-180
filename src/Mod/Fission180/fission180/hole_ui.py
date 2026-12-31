@@ -847,14 +847,11 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             xy = hole.hole_xy(target) if target is not None else None
             self._quiet = True
             try:
-                rows = [(self.ref_fields[i], distance) for i, (_ref, distance) in enumerate(refs[:2])]
+                for i, (_ref, distance) in enumerate(refs[:2]):
+                    self.ref_fields[i].set_value(distance)
                 if xy is not None:
-                    rows += [(self.pos_x, round(xy[0], 6)), (self.pos_y, round(xy[1], 6))]
-                for field, value in rows:
-                    # (not over somebody's typing: the preview of "12." came in the middle of 12.75, and the hole
-                    # went to 12; the night runs, 2026-12-31)
-                    if not field.being_typed():
-                        field.set_value(value)
+                    self.pos_x.set_value(round(xy[0], 6))
+                    self.pos_y.set_value(round(xy[1], 6))
             finally:
                 self._quiet = False
         else:

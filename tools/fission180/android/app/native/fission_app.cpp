@@ -140,8 +140,9 @@ extern "C" __attribute__((visibility("default"))) int fission180_app_main(int ar
     return fission180_freecad_main(argc, argv);
 }
 
-// FreeCAD without a window (FreeCAD's own MainCmd.cpp): only tools/fission180/android/app/
-// qemu_check.sh calls it, to run FreeCAD + Fission on Android's C library under qemu.
+// FreeCAD without a window (FreeCAD's own MainCmd.cpp): for libfission180_cmd.so (fission_cmd.cpp: the program that
+// makes toolpaths next to Fission), and for tools/fission180/android/app/qemu_check.sh, which runs FreeCAD + Fission
+// on Android's C library under qemu.
 extern "C" __attribute__((visibility("default"))) int fission180_app_console(int argc, char** argv)
 {
     return fission180_freecad_cmd_main(argc, argv);

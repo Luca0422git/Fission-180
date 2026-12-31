@@ -371,15 +371,10 @@ def _given(shape):
     takes a copy of the surface and works the curves out. FreeCAD's parts always were in such a place, one that moves
     nothing, until our core patch 29 took these away. So a part with such walls is given one: the result is to the last
     bit that of core patch 81, the cure in the program itself. (Not every part: the place stays on each face the merge
-    leaves alone, and each look at a face goes through it.)
-
-    The copy has curves of its own: removeSplitter moves an edge's curve on a round wall a whole turn along where it must
-    fit the next one, and the steps before this one stand on the same curves. (The round of a boss turned the Shell before
-    it inside out in places, a fifth of its volume gone, and nothing said so until the next look at that step: random
-    parts, 2026-12-31.) That costs a twentieth more than a copy that shares them."""
+    leaves alone, and each look at a face goes through it.)"""
     import FreeCAD as App
 
-    given = shape.copy(True)
+    given = shape.copy(False)
     walls = _walls_in_pieces(given)
     if walls:
         given.transformShape(App.Matrix())  # (a place that moves nothing; patch 29 does not see this one)

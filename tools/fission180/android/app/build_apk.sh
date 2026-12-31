@@ -403,7 +403,7 @@ f180_log "build_apk: the native entry (CMake log ${WORK}/cmake.log)"
     -DF180_VERSION_CODE="${VERSION_CODE}" "${CMAKE_EXTRA[@]}" > "${WORK}/cmake.log" 2>&1 \
     || { tail -30 "${WORK}/cmake.log"; die "CMake configure failed"; }
 NATIVE_TARGETS=(Fission180)
-[ "${FLAVOR}" = "fission" ] && NATIVE_TARGETS+=(fission180_app)
+[ "${FLAVOR}" = "fission" ] && NATIVE_TARGETS+=(fission180_app fission180_cmd)
 heavy ninja -C "${WORK}/build" -j"${F180_JOBS}" "${NATIVE_TARGETS[@]}" > "${WORK}/ninja.log" 2>&1 \
     || { tail -30 "${WORK}/ninja.log"; die "compiling the native entry failed"; }
 SETTINGS="${WORK}/build/android-Fission180-deployment-settings.json"
@@ -490,7 +490,8 @@ mkdir -p "${WORK}/build/android-build/libs/${F180_ABI}"
 cp "${WORK}/build/libFission180_${F180_ABI}.so" "${WORK}/build/android-build/libs/${F180_ABI}/"
 if [ "${FLAVOR}" = "fission" ]; then
     # (into the package folder androiddeployqt copies; not Qt "extra libs": nothing loads them before main())
-    cp "${WORK}/build/libfission180_app.so" "${WORK}/build/libfission180_mods.so" "${WORK}/package/libs/${F180_ABI}/"
+    cp "${WORK}/build/libfission180_app.so" "${WORK}/build/libfission180_mods.so" "${WORK}/build/libfission180_cmd.so" \
+        "${WORK}/package/libs/${F180_ABI}/"
 fi
 ok=0
 for attempt in 1 2 3 4; do
