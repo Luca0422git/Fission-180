@@ -11,9 +11,10 @@ back takes the other program with it, not this one: it does not fit.
     question.drop()
     vetted(key, [module, function, shapes, arguments], work)     work(), made there first: see there
     with no_wait() as asked: ...     for a dialog: vetted() asks and does not wait; the block ends there (Later)
+    made(key, [module, function, shapes, arguments])     in such a block: the shape itself comes from there
 
-The function gets (shapes, *arguments) and raises when it does not fit. The program stays IDLE_S for the next question:
-its start takes longer than most tries (warm() begins it before there is one).
+The function gets (shapes, *arguments) and raises when it does not fit; made() brings the shape it gives. The program
+stays IDLE_S for the next question: its start takes longer than most tries (warm() begins it before there is one).
 
 This file is also what that program runs (main(), at the end): a JSON object per line on its input and output, the shapes
 as files in one folder."""
@@ -44,11 +45,15 @@ _NOW = {"program": None, "timer": None, "none": False}
 _LOCK = threading.RLock()
 _FATE = {}  # {key: does OpenCASCADE come back from that call?}, newest last
 FATES = 500
+_MADE = {}  # {key: the shape made() brought from there, or why there is none}, newest last
+MADE = "made: "  # (its keys begin with this)
+KEPT = 4
+MADE_S = 1800.0  # (a dialog waits with its window alive, and Cancel ends it)
 _WAITS = []  # the lists of no_wait(), the innermost last
 _SENT = []  # [(number, shape)] of the parts that program has, newest first
 _THERE = {}  # in the other program: {"say": tells this one, "fatal": the keys of calls not to be made}
 
-Answer = collections.namedtuple("Answer", "fits why seconds")
+Answer = collections.namedtuple("Answer", "fits why seconds shape", defaults=(None,))
 NOT_THERE = Answer(None, "", 0.0)  # it has to be tried here
 
 
@@ -58,6 +63,10 @@ class Fatal(Exception):
 
 class CannotSay(BaseException):
     """In the program beside: it lacks what it takes to tell. The question is answered with "nobody could say"."""
+
+
+class NotMade(Exception):
+    """What was asked for with made() cannot be made: the words it was refused with there."""
 
 
 class Later(BaseException):
@@ -88,7 +97,10 @@ def no_wait(instead=None):
 
 
 def heard(key, answer):
-    """What a Question of no_wait()'s said: vetted() goes by it. False: it could not say, vetted() has to."""
+    """What a Question of no_wait()'s said: vetted() and made() go by it. False: it could not say, they have to."""
+    if key.startswith(MADE) and (answer.shape is not None or answer.why):
+        _keep(key, answer.shape if answer.shape is not None else answer.why)
+        return True  # (refused in words: it is no call that never comes back)
     if answer.fits is not None:
         _know(key, answer.fits)
     return answer.fits is not None
@@ -113,7 +125,35 @@ def _know(key, comes_back):
         del _FATE[old]
 
 
-def _put_off(asked, key, question, limit):
+def _keep(key, made):
+    _MADE.pop(key, None)
+    _MADE[key] = made
+    for old in list(_MADE)[:-KEPT]:
+        del _MADE[old]
+
+
+def made(key, question):
+    """The shape `question`'s function gives, made in the program beside this one while a dialog waits for it (no_wait())
+    with its window alive. None: make it here. Raises NotMade with that function's words when it raised, and Fatal."""
+    if _THERE:
+        return None
+    key = MADE + key
+    if key not in _MADE and _WAITS and _FATE.get(key) is not False:
+        _put_off(_WAITS[-1], key, question, MADE_S, True)
+    found = _MADE.get(key)
+    if isinstance(found, str):
+        raise NotMade(found)
+    if found is None:
+        if _FATE.get(key) is False:
+            raise Fatal(key)
+        return None
+    names = found.ElementMap
+    found = found.copy()
+    found.ElementMap = names
+    return found
+
+
+def _put_off(asked, key, question, limit, bring=False):
     """A dialog waits: the question of `key` is asked and the block of no_wait() ends. Back when nobody can say."""
     if not asked:
         instead, asked.instead = asked.instead, None
@@ -123,7 +163,7 @@ def _put_off(asked, key, question, limit):
             key, wanted = whole
             waits_for = ask(*wanted)
         else:
-            waits_for = ask(*question, limit=limit)
+            waits_for = ask(*question, limit=limit, **({"bring": True} if bring else {}))
         if waits_for is None:
             return
         asked.append((key, waits_for))
@@ -229,8 +269,9 @@ class _Program:
 
 
 class Question:
-    def __init__(self, program, what, limit=None):
+    def __init__(self, program, what, limit=None, bring=False):
         self.what, self.limit, self.found, self.spent, self.ended = what, limit, None, 0.0, 0
+        self.bring = bring  # (the shape it makes comes back with the answer)
         self._give(program)
 
     def _give(self, program):
@@ -238,7 +279,7 @@ class Question:
         module, function, shapes, arguments = self.what
         self.program, self.n = program, STATE["asked"]
         # not sent yet: only once it is there, it cannot be told to leave one out
-        self.job = {"n": self.n, "module": module, "function": function, "arguments": arguments}
+        self.job = {"n": self.n, "module": module, "function": function, "arguments": arguments, "bring": self.bring}
         self.job["shapes"] = [program.number(shape) for shape in shapes]
         program.question, program.risk = self, None
         if program.ready:
@@ -299,7 +340,7 @@ class Question:
                 if self.job is not None:
                     self._send()
             elif message.get("n") == self.n:
-                return Answer(message["fits"], message.get("why", ""), self.spent + message["seconds"])
+                return self._answer_of(message)
         if program.gone:
             return NOT_THERE
         spent, limit = program.spent(), self.limit or LIMIT_S[0]
@@ -315,6 +356,22 @@ class Question:
         STATE["too_long"] += 1
         log("tries: OpenCASCADE did not come back within %d s; that size does not fit" % limit)
         return Answer(False, "", self.spent + limit)
+
+    def _answer_of(self, message):
+        shape = None
+        if "made" in message:
+            import Part
+
+            try:
+                file = os.path.join(self.program.folder, message["made"])
+                shape = Part.Shape()
+                shape.importBinary(file)
+                os.remove(file)
+                shape.ElementMap = message["names"]  # (the names of its faces and edges are not in the file)
+            except Exception as exc:
+                log("tries: what was made there could not be read (%s); it is made here" % exc)
+                return NOT_THERE
+        return Answer(message["fits"], message.get("why", ""), self.spent + message["seconds"], shape)
 
     def _without(self, key):
         """The same question once more, in a new program that does not make the call this one ended on: what it is one
@@ -371,7 +428,7 @@ def warm():
         return program
 
 
-def ask(module, function, shapes, arguments, limit=None):
+def ask(module, function, shapes, arguments, limit=None, bring=False):
     """The Question, or None when it has to be tried here."""
     with _LOCK:
         program = warm()
@@ -383,7 +440,7 @@ def ask(module, function, shapes, arguments, limit=None):
             if program is None:
                 return None
         try:
-            Question(program, (module, function, shapes, arguments), limit)
+            Question(program, (module, function, shapes, arguments), limit, bring)
         except Exception as exc:
             log("tries: a size could not be asked for (%s); it is tried here" % exc)
             _forget(program)
@@ -455,7 +512,11 @@ def main():
         said, began = {"n": job["n"], "fits": True}, time.process_time()
         try:
             function = getattr(importlib.import_module(job["module"]), job["function"])
-            function([part(n) for n in job["shapes"]], *job["arguments"])
+            shape = function([part(n) for n in job["shapes"]], *job["arguments"])
+            if job["bring"]:
+                name = "made%d.bin" % job["n"]
+                shape.exportBinary(os.path.join(folder, name))
+                said.update(made=name, names=dict(shape.ElementMap))
         except Exception as exc:
             said.update(fits=False, why=str(exc) or type(exc).__name__)
         except tries_outside.CannotSay:

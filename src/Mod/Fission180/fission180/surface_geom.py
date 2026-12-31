@@ -16,7 +16,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import kernel_offset, thick_rim, tries_outside
+from . import kernel_offset, runs_through, thick_rim, tries_outside
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 from . import merge_faces
@@ -2209,11 +2209,14 @@ def _meet(pa, ta, pb, tb, inside=False):
 
 
 # -- CREATE: Offset --------------------------------------------------------------------------------
-def offset_faces(faces, distance, offset_type="sharp"):
+def offset_faces(faces, distance, offset_type="sharp", doubts=None):
     """New surfaces `distance` from the faces (positive along each face's normal). Offset
     Type Sharp: where the offset faces part at a convex corner they are carried on until
     they meet (OpenCASCADE's intersection join); Rounded: an arc of the distance about the
-    corner fills the gap (arc join)."""
+    corner fills the gap (arc join).
+
+    `doubts`: a list, for a step of a design from before: it is made as it was then, and what is wrong with it goes
+    in there, in words, where it is refused else."""
     if not faces:
         raise NeedsPick("Select the faces to offset.")
     d = float(distance)
@@ -2237,6 +2240,7 @@ def offset_faces(faces, distance, offset_type="sharp"):
                     "These faces cannot be offset by %g mm: %s. Use a smaller distance."
                     % (d, folded)
                 )
+            result = _corners_right(piece, result, d, join, doubts)
         except SurfaceError:
             raise
         except tries_outside.Fatal:
@@ -2264,6 +2268,38 @@ def offset_faces(faces, distance, offset_type="sharp"):
             )
         out.extend(result.Faces)
     return surface_result(sew(out))
+
+
+BESIDE = 0.02  # mm: a corner that may be farther from where it belongs is not left without a word
+BESIDE_ITS_PLACE = (
+    "One corner of the %s would be up to %.2g mm beside its place: FreeCAD's geometry kernel cannot join these faces "
+    "there. %s"
+)
+
+
+def _corners_right(piece, result, d, join, doubts):
+    """`result`, the offset of `piece`, with its corners where its edges end. (Where faces do not meet the rim squarely,
+    the top and a side of a hexagon, OpenCASCADE puts one corner half way between the two ends there.)"""
+    off = thick_rim.loose(result, piece)
+    if not off:
+        return result
+    if doubts is None and join == 2:
+        try:
+            return thick_rim.opened(piece, d)
+        except tries_outside.Later:
+            raise
+        except Exception:
+            pass  # (as it is, then)
+    if off > BESIDE:
+        other = "Try Offset Type Rounded Offset, or offset" if join == 2 else "Offset"
+        _doubt(doubts, BESIDE_ITS_PLACE % ("offset surface", off, other + " the faces one by one."))
+    return result
+
+
+def _doubt(doubts, words):
+    if doubts is None:
+        raise SurfaceError(words)
+    doubts.append(words)
 
 
 def _sharp_offset(piece, d):
@@ -2349,10 +2385,10 @@ def _runaway(piece, result, d):
 
 
 # -- CREATE: Thicken -------------------------------------------------------------------------------
-def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=True):
+def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=True, doubts=None):
     """A solid from faces given a thickness (One Side along the normal, Symmetric about the
     faces). Sharp corners meet in an edge, Rounded ones in an arc of the thickness (half of
-    it for Symmetric) about the corner. `own`: see thick_rim.between."""
+    it for Symmetric) about the corner. `own`: see thick_rim.between. `doubts`: see offset_faces."""
     if not faces:
         raise NeedsPick("Select the faces (or a surface body) to thicken.")
     t = float(thickness)
@@ -2378,7 +2414,10 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=Tr
             else:
                 solid = _thick_sharp(piece, t, direction, own)
                 if thicken_type == "rounded":
-                    solid = _round_corners(piece, solid, t, direction)
+                    sharp, solid = solid, _rounded(piece, solid, t, direction, doubts is not None)
+                    parts = _parts(piece, _sharp_edges(piece), t, direction) if doubts is not None else ()
+                    if parts and not runs_through.common_of(sharp, parts, solid, _reach(t, direction)):
+                        _doubt(doubts, _not_rounded(sharp, t))
         except SurfaceError:
             raise
         except tries_outside.Fatal:
@@ -2398,10 +2437,38 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=Tr
                     "The thickened shape is broken: the thickness is too big for these faces. "
                     "Use a smaller thickness."
                 )
-            solids.append(s)
+            solids.append(_sound(piece, s, t, thicken_type, doubts))
     if not solids:
         raise SurfaceError("Nothing could be thickened. Check the faces.")
     return compound(solids)
+
+
+THROUGH_ITSELF = (
+    "The walls would run through each other: %g mm is too big for the gap between these faces. Use a smaller thickness."
+)
+
+
+def _sound(piece, solid, t, thicken_type, doubts):
+    """`solid`, valid by OpenCASCADE's word, looked at for what that does not see: walls that run through each other,
+    and corners beside their edges."""
+    solid, off = _tightened(piece, solid)
+    if off > BESIDE:
+        other = "Try Thicken Type Sharp, or thicken" if thicken_type == "rounded" else "Thicken"
+        _doubt(doubts, BESIDE_ITS_PLACE % ("thickened body", off, other + " the faces one by one."))
+    if not runs_through.cannot(piece) and runs_through.place(solid, t):
+        _doubt(doubts, THROUGH_ITSELF % abs(t))
+    return solid
+
+
+def _tightened(piece, solid):
+    """(the solid, how far a corner may be beside its place): with the tolerances of its corners taken back where its
+    edges do end there (a boolean leaves them as wide as the thickness at times), else as it is."""
+    if thick_rim.loose(solid, piece):
+        tight = solid.copy()
+        tight.limitTolerance(0.0, thick_rim.LOOSE)
+        if tight.isValid():
+            solid = tight
+    return solid, thick_rim.loose(solid, piece)
 
 
 def thickens(shapes, thickness, direction, thicken_type):
@@ -2532,28 +2599,128 @@ def _tube(edge, radius):
     return Part.Wire([edge]).makePipeShell([circle], True, True)
 
 
-def _round_corners(piece, sharp, t, direction):
+NOT_ROUNDED = "The corners could not be rounded: use Thicken Type Sharp."
+
+
+def _not_rounded(sharp, t):
+    """Why not: no boolean is right with a solid that runs through itself."""
+    return THROUGH_ITSELF % abs(t) if any(runs_through.place(s, t) for s in sharp.Solids) else NOT_ROUNDED
+
+
+def _rounded(piece, sharp, t, direction, before):
+    """_round_corners; for a dialog that waits with its window alive, made in the program beside this one where the
+    booleans may take long (ten seconds and more with free-form or round sides)."""
+    if slow_to_round(piece.Faces):
+        try:
+            both = Part.makeCompound([piece, sharp])  # (one shape: what they have in common stays so on the way)
+            key = "round %s %d %s %s" % (direction, before, kernel_offset.named(piece, t), kernel_offset.named(sharp, t))
+            names = [dict(piece.ElementMap), dict(sharp.ElementMap)]
+            found = tries_outside.made(key, ["fission180.surface_geom", "rounded_there", [both], names + [t, direction, before]])
+        except tries_outside.NotMade as exc:
+            raise SurfaceError(str(exc))
+        if found is not None:
+            return found
+    return _round_corners(piece, sharp, t, direction, before)
+
+
+def slow_to_round(faces):
+    """May rounding the corners between these faces, thickened, take longer than a click may?"""
+    return len(faces) > 1 and (len(faces) > 8 or any(face.Surface.TypeId != "Part::GeomPlane" for face in faces))
+
+
+def rounded_there(shapes, names, sharp_names, t, direction, before):
+    """_round_corners in the program beside this one."""
+    piece, sharp = shapes[0].SubShapes
+    piece.ElementMap, sharp.ElementMap = names, sharp_names
+    return _round_corners(piece, sharp, t, direction, before)
+
+
+def _round_corners(piece, sharp, t, direction, before=False):
     """Rounded: where two faces meet at an angle, the outside corner of the sharp solid
     becomes an arc about the corner. The rounded solid is the sharp one cut down to the
     faces thickened one by one plus a round bar of the thickness along each corner and a
     ball where corners meet (OCC's own arc join cannot close an open surface into a
-    solid)."""
+    solid).
+
+    A corner that closes on the side the thickness goes to has no outside: nothing is rounded there. `before`: as it was
+    done until 2026-12-31, one way only, whatever came of it."""
     corners = _sharp_edges(piece)
     if not corners:
         return sharp
-    radius = abs(t) / 2.0 if direction == "symmetric" else abs(t)
+    opening = corners if before or direction == "symmetric" else [edge for edge in corners if _opens(piece, edge, t)]
+    if not opening:
+        tidy = merge_faces.refined(sharp)
+        return tidy if tidy.isValid() else sharp
+    parts, reach = _parts(piece, opening, t, direction), _reach(t, direction)
+    found = None
+    for way in _ROUNDED[:1] if before else _ROUNDED:
+        try:
+            out = merge_faces.refined(way(sharp, parts))
+        except Exception:
+            if before:
+                raise
+            continue
+        if before or out.isValid() and _tightened(piece, out)[1] <= BESIDE and runs_through.common_of(sharp, parts, out, reach):
+            found = out
+            break
+    if found is None or not found.Solids:
+        raise SurfaceError(_not_rounded(sharp, t))
+    if len(found.Solids) == 1:
+        return found.Solids[0]
+    return found
+
+
+def _parts(piece, corners, t, direction):
+    """What the rounded solid is in: its faces thickened one by one, bars along the corners, balls where corners meet."""
+    if not corners:
+        return []
+    reach, sharp = _reach(t, direction), _sharp_edges(piece)
     parts = [_thick_sharp(face, t, direction) for face in piece.Faces]
-    parts += [_tube(edge, radius) for edge in corners]
-    for vertex in piece.Vertexes:  # where corners meet, a ball rounds the corner off
-        if sum(1 for edge in corners if any(vertex.isSame(v) for v in edge.Vertexes)) >= 2:
-            parts.append(Part.makeSphere(radius, vertex.Point))
-    blob = parts[0].fuse(parts[1:]) if len(parts) > 1 else parts[0]
-    out = merge_faces.refined(sharp.common(blob))
-    if not out.Solids:
-        raise SurfaceError("The corners could not be rounded: use Thicken Type Sharp.")
-    if len(out.Solids) == 1:
-        return out.Solids[0]
-    return out
+    parts += [_tube(edge, reach) for edge in corners]
+    for vertex in piece.Vertexes:
+        if sum(1 for edge in sharp if any(vertex.isSame(v) for v in edge.Vertexes)) >= 2:
+            parts.append(Part.makeSphere(reach, vertex.Point))
+    return parts
+
+
+def _reach(t, direction):
+    """How far (mm) the thickened body goes from its faces."""
+    return abs(t) / 2.0 if direction == "symmetric" else abs(t)
+
+
+def _one_by_one(sharp, parts):
+    pieces = [found for found in (sharp.common(part) for part in parts) if found.Solids]
+    return pieces[0].fuse(pieces[1:])
+
+
+def _left_over(sharp, parts):
+    rest = sharp
+    for part in parts:
+        rest = rest.cut(part)
+        if not rest.Solids:
+            return sharp
+    return sharp.cut(rest)
+
+
+# OpenCASCADE's booleans lost whole walls of one rounded solid in thirty that way: another way is tried then.
+_ROUNDED = (
+    lambda sharp, parts: sharp.common(parts[0].fuse(parts[1:])),
+    lambda sharp, parts: sharp.common([parts[0].fuse(parts[1:], 1e-5)], 1e-5),
+    _one_by_one,
+    _left_over,
+)
+
+
+def _opens(piece, edge, t):
+    """Do the two faces, moved by `t`, part at the edge?"""
+    one, other = piece.ancestorsOfType(edge, Part.Face)
+    for share in (0.5, 0.1, 0.9):
+        u = edge.FirstParameter + share * (edge.LastParameter - edge.FirstParameter)
+        point = edge.valueAt(u)
+        into = away_in_face(other, edge, point, edge.tangentAt(u)) * -1.0
+        if t * face_normal_at(one, point).dot(into) < -1e-9:
+            return True
+    return False
 
 
 # -- cells -----------------------------------------------------------------------------------------
