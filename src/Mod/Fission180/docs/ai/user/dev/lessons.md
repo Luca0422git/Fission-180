@@ -135,6 +135,9 @@ test there only checks that the border is asked for.
 - Some app behaviour still runs on real time: a press held for real opens Select Other (a long
   press). A test click must not let real time pass between press and release: handle what is
   waiting with `QApplication.processEvents()`, not `h.settle()` (which can take a second).
+- **`dumpContent()` is a zip file, with the time in it, in steps of two seconds.** (2026-12-31) Two dumps of the same object are only equal when no such step
+  lies between them, so `ahead_check` ("and nothing changed by it") was red once, on the release commit, after many green runs. Compare what is in the zip (`ahead_check._content`).
+  The same holds for a saved design (`.FCStd`).
 - **"In the next turn" comes in the middle of an opening on one computer and after it on another.** (2026-12-31, the first
   final build of 0.1.0-beta.7.2) FreeCAD lets the event loop run while it reads a file, but not in every opening (most likely
   only once some time has passed: that part was not proved, the two orders were). So what Home put off with `QTimer.singleShot(0, ...)` ran inside `App.openDocument` in the sandbox and on GitHub's
@@ -1809,7 +1812,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   computes there is refused ("Recursive calling of recompute") and is lost if nobody asks again: return, the end of the recompute looks once more.
 - **Known: the rim of a hole stays red when nothing tells its two ends apart.** The step that named the face beside the rim was deleted while the hole
   touched the side of its part (the rim was two arcs). Back inside, both ends of the hole have the same origins (the cylinder, and a face without
-  one), so the pick is not guessed: pick it again. Random designs with `see22.py`, seed 42, case 43; a red step, no silent change.
+  one), so the pick is not guessed: pick it again. A red step, no silent change. To see it:
+  `OWN_PATTERN=1 WAYS=stop_first JOBS="suppress unsuppress move delete" ON_AGAIN=1 MORE=2 tools/fission180/random_designs/run.sh timeline_jobs --seed 42 --only 43`.
 - **With a sketch open, the keys wait for the end of a short recompute** (`recompute_keys.py`): a test of Esc in a recompute has to close the sketch.
 - **`pgrep -f NAME` inside `bash -c "... NAME ..."` finds itself.** Wait for a line in the output file.
 - **A pick FreeCAD lost ("?Face9") still has its old number, and that number is a guess** (2026-12-31). Our own shell and draft computed with it: another face
