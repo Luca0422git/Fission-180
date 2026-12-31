@@ -438,16 +438,23 @@ def stepped(shapes, type_id, numbers, props):
 
 
 class _Watch:
-    """Document observer, after picks.Keeper: what a step has picked is put right already."""
+    """Document observer, after picks.Keeper: what a step has picked is put right already.
+
+    A step that is not to be computed has no edges from look() until FreeCAD is through with it (`held`): then it fails
+    at once. Nobody may see it so. FreeCAD computes nothing else, no timer runs (_Still: the recovery copy), a save
+    has the edges (slotStartSaveDocument), and all that reads the picks once a recompute is over comes after
+    give_back()."""
 
     def __init__(self):
         self.held = {}  # (design, step) -> (what it stands on, its picks, UseAllEdges)
+        self.saved = {}  # design -> the steps that were held when a save of it began
+        self.still = _Still()
 
     def look(self, step):
         """FreeCAD's own `step` is about to be computed."""
         key = (step.Document.Name, step.Name)
         if key in self.held:
-            return
+            self.put_back(key)
         try:
             failed_steps.not_tried(step, "")
             why = comes_back(step)
@@ -460,28 +467,46 @@ class _Watch:
             log("%s: not looked at before it is computed: %s" % (step.Label, exc))
             return
         if why:
-            # (without an edge FreeCAD refuses it at once, and tries it again like any step in error)
-            self.held[key] = (step.Base[0], list(step.Base[1]), step.UseAllEdges)
-            with _unnoticed():
-                step.UseAllEdges = False
-                step.Base = (step.Base[0], [])
+            self.hold(step)
+
+    def hold(self, step):
+        # (without an edge FreeCAD refuses it at once, and tries it again like any step in error)
+        self.still.begin()
+        self.held[(step.Document.Name, step.Name)] = (step.Base[0], list(step.Base[1]), step.UseAllEdges)
+        with _unnoticed():
+            step.UseAllEdges = False
+            step.Base = (step.Base[0], [])
 
     def put_back(self, key):
         doc = App.listDocuments().get(key[0])
         step = doc.getObject(key[1]) if doc is not None else None
-        if step is not None:
-            base, picks, every = self.held[key]
-            with _unnoticed():
-                step.Base = (base, picks)
-                step.UseAllEdges = every
-        del self.held[key]
+        try:
+            if step is not None:
+                base, picks, every = self.held[key]
+                with _unnoticed():
+                    step.Base = (base, picks)
+                    step.UseAllEdges = every
+        finally:
+            del self.held[key]
+            if not self.held:
+                self.still.end()
+
+    def give_back(self, name):
+        """All steps of the design have their edges again. Which ones had not."""
+        keys = [key for key in self.held if key[0] == name]
+        for key in keys:
+            try:
+                self.put_back(key)
+            except Exception as exc:
+                log("%s: its picks could not be put back: %s" % (key[1], exc))
+        return keys
 
     def slotBeforeRecomputeDocument(self, doc):
         try:
             steps = [step for type_id in STEPS for step in doc.findObjects(type_id) if "Touched" in step.State]
-            seen = {}
+            wait = _behind_touched(steps) if steps else ()
             for step in steps:
-                if not _waits(step, seen):
+                if step.Name not in wait:
                     self.look(step)
         except Exception as exc:
             log("fillets and chamfers: not looked at before they are computed: %s" % exc)
@@ -490,36 +515,82 @@ class _Watch:
         try:
             if obj.TypeId in STEPS and (obj.Document.Name, obj.Name) in self.held:
                 self.put_back((obj.Document.Name, obj.Name))
+            if not obj.Document.Recomputing:
+                return  # (it alone was computed: who is computed next is not known, and nobody says when that is over)
             for user in {user.Name: user for user in obj.InList if user.TypeId in STEPS}.values():
                 self.look(user)
         except Exception as exc:
             log("fillets and chamfers: not looked at before they are computed: %s" % exc)
 
     def slotRecomputedDocument(self, doc):
-        for key in [key for key in self.held if key[0] == doc.Name]:
+        self.give_back(doc.Name)
+
+    def slotStartSaveDocument(self, doc, _name):
+        if self.held:
+            self.saved[doc.Name] = self.give_back(doc.Name)
+
+    def slotFinishSaveDocument(self, doc, _name):
+        for _design, name in self.saved.pop(doc.Name, ()):
             try:
-                self.put_back(key)
+                step = doc.getObject(name)
+                if step is not None and doc.Recomputing:
+                    self.hold(step)
             except Exception as exc:
-                log("%s: its picks could not be put back: %s" % (key[1], exc))
+                log("%s: not held again after the save: %s" % (name, exc))
 
     def slotDeletedDocument(self, doc):
+        self.saved.pop(doc.Name, None)
         for key in [key for key in self.held if key[0] == doc.Name]:
             del self.held[key]
+        if not self.held:
+            self.still.end()
 
 
-def _waits(step, seen):
-    """Is something that `step` is made from computed first? (`seen`: {name: the answer} for this recompute.)"""
-    work = [step]
-    found = False
-    while work and not found:
-        for obj in work.pop().OutList:
-            if obj.Name in seen:
-                found = found or seen[obj.Name]
-                continue
-            seen[obj.Name] = found = "Touched" in obj.State
-            if found:
-                break
-            work.append(obj)
+class _Still:
+    """No timer runs meanwhile: FreeCAD's progress bar lets events through between two steps, and the recovery copy is
+    one that says nothing beforehand."""
+
+    def __init__(self):
+        self.hold = None
+
+    def begin(self):
+        if self.hold is not None or not App.GuiUp:
+            return
+        from . import in_pieces_ui
+        from .compat import QtWidgets
+
+        self.hold = in_pieces_ui._hold_class()()
+        QtWidgets.QApplication.instance().installEventFilter(self.hold)
+
+    def end(self):
+        hold, self.hold = self.hold, None
+        if hold is not None:
+            from .compat import QtWidgets
+
+            QtWidgets.QApplication.instance().removeEventFilter(hold)
+
+
+def _behind_touched(steps):
+    """The names of all that `steps` are made from, and theirs, that something not computed yet comes before."""
+    users, touched, work = {}, [], list(steps)
+    known = {step.Name for step in steps}
+    while work:
+        obj = work.pop()
+        if "Touched" in obj.State:
+            touched.append(obj.Name)
+        for below in obj.OutList:
+            if below.Document != obj.Document:
+                continue  # (another design is not computed now)
+            users.setdefault(below.Name, []).append(obj.Name)
+            if below.Name not in known:
+                known.add(below.Name)
+                work.append(below)
+    found = set()
+    while touched:
+        for name in users.get(touched.pop(), ()):
+            if name not in found:
+                found.add(name)
+                touched.append(name)
     return found
 
 
@@ -540,6 +611,12 @@ def install():
     if _watch["observer"] is None:
         _watch["observer"] = _Watch()
         App.addDocumentObserver(_watch["observer"])
+
+
+def give_back(doc):
+    """A recompute of `doc` is over (picks.Keeper, before it notes what the steps have picked)."""
+    if _watch["observer"] is not None:
+        _watch["observer"].give_back(doc.Name)
 
 
 @contextlib.contextmanager

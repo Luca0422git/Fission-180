@@ -186,6 +186,14 @@ def _button(text):
     return next(button for button in found if button.text().replace("&", "") == text)
 
 
+class _Events:
+    """Events between two steps of a recompute, as FreeCAD's progress bar lets them through."""
+
+    def slotRecomputedObject(self, _obj):
+        S["between"].append(len(b.blends()[0].Base[1]))
+        QtWidgets.QApplication.processEvents()
+
+
 def round_smaller():
     step = b.blends()[0]
     h.check("Round 3 mm: made", step.isValid() and h.solid_volume() > S["whole"], (step.State, h.solid_volume()))
@@ -194,7 +202,15 @@ def round_smaller():
     doc = App.ActiveDocument
     doc.openTransaction("Round")
     doc.Parameters.Round = 4.0001
-    doc.recompute()
+    S["between"], S["timer"], S["clock"], events = [], [], QtCore.QTimer(), _Events()
+    S["clock"].setSingleShot(True)
+    S["clock"].timeout.connect(lambda: S["timer"].append(len(b.blends()[0].Base[1])))
+    S["clock"].start(0)  # (as FreeCAD's recovery copy: a timer)
+    App.addDocumentObserver(events)
+    try:
+        doc.recompute()
+    finally:
+        App.removeDocumentObserver(events)
     doc.commitTransaction()
 
 
@@ -202,6 +218,7 @@ def in_error():
     from fission180 import failed_steps
 
     step = b.blends()[0]
+    h.check("a timer waits until the step has its edge again", 0 in S["between"] and S["timer"] == [1], (S["between"], S["timer"]))
     why = failed_steps.why(step)
     h.check("in error, with the reason", "Invalid" in step.State and "never finishes" in why, (step.State, why))
     tip = t.button(t.titles()[-1]).toolTip()

@@ -1791,6 +1791,9 @@ class Keeper:
         return found
 
     def slotRecomputedDocument(self, doc):
+        from . import blend_beside
+
+        blend_beside.give_back(doc)  # (the edges of steps it did not let FreeCAD compute)
         self.recomputed(doc)
 
     def recomputed(self, doc, passed=False, pieces=False):

@@ -5,7 +5,11 @@ beside done <n> checks, <m> bad"."""
 
 import contextlib
 import math
+import os
+import shutil
+import tempfile
 import time
+import zipfile
 
 import FreeCAD as App
 import Part
@@ -250,6 +254,182 @@ def steps():
         App.closeDocument(doc.Name)
 
 
+def behind():
+    """Two fillets on a step that is computed only because of the rod before it: both are looked at on what it becomes."""
+    from fission180 import blend_beside, failed_steps
+
+    doc, body, base = _design("Behind")
+    try:
+        body = doc.addObject("PartDesign::Body", "Copy")
+        between = body.newObject("PartDesign::FeatureBase", "Between")
+        between.BaseFeature = base
+        _recompute(doc)
+        both = [body.newObject("PartDesign::Fillet", name) for name in ("One", "Other")]
+        for step in both:
+            step.Base, step.Radius = (between, ["Edge%d" % end(between.Shape)]), 4.0001
+        with short():
+            _recompute(doc)
+            why = [failed_steps.why(step) for step in both]
+            _print(all("never finishes" in text for text in why), "two on one step: %s" % why)
+            base.Shape = shaft(5.0)
+            _recompute(doc)
+            _print(all(step.isValid() for step in both), "a thicker rod: %s" % [failed_steps.why(step) for step in both])
+            base.Shape = shaft()
+            _recompute(doc)
+            _print(all("Invalid" in step.State for step in both), "and back: %s" % [step.State for step in both])
+        _print(not blend_beside._watch["observer"].held, "nothing is held")
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def rolled(shape, by):
+    """The same solid with its faces, and so its edges, in another order."""
+    return Part.Solid(Part.Shell(shape.Faces[by:] + shape.Faces[:by]))
+
+
+def renumbered():
+    """Its edge gets another number in the very recompute that does not compute it, and then again another."""
+    from fission180 import picks
+
+    doc, body, base = _design("Renumbered")
+    keeper, noted = picks._keeper["observer"], []
+
+    def recomputed(of, **how):
+        noted.append(len(step.Base[1]))
+        return type(keeper).recomputed(keeper, of, **how)
+
+    try:
+        step = body.newObject("PartDesign::Fillet", "Fillet")
+        step.Base, step.Radius = (base, ["Edge%d" % end(base.Shape)]), 3
+        _recompute(doc)
+        volume, rod = step.Shape.Volume, base.Shape
+        keeper.recomputed = recomputed
+        with short():
+            for by, radius in ((2, 4.0001), (5, 4.0001), (0, 3), (3, 3)):
+                base.Shape, step.Radius = rolled(rod, by), radius
+                _recompute(doc)
+                there = "Edge%d" % end(base.Shape)
+                _print(list(step.Base[1]) == [there], "%s mm, its edge is %s now: %s" % (radius, there, step.Base[1]))
+                if radius == 3:
+                    _print(step.isValid() and abs(step.Shape.Volume - volume) < 1e-6, "made as before")
+                else:
+                    _print("Invalid" in step.State, "in error")
+        _print(noted == [1] * 4, "it has its edge whenever a recompute is noted: %s" % noted)
+    finally:
+        vars(keeper).pop("recomputed", None)
+        App.closeDocument(doc.Name)
+
+
+def stopped():
+    """A person stops a recompute after the step that is not to be computed: its edge is still noted, and found again
+    where that has another number."""
+    from fission180 import in_pieces, in_pieces_ui
+    from Fission180Tests.headless.operation_pieces_check import Job
+
+    doc, body, base = _design("Stopped")
+    kept = in_pieces_ui._can, in_pieces_ui._window, in_pieces.PIECE_S, in_pieces.FEWEST
+    try:
+        step = body.newObject("PartDesign::Fillet", "Fillet")
+        step.Base, step.Radius = (base, ["Edge%d" % end(base.Shape)]), 3
+        other = doc.addObject("PartDesign::Body", "Other")
+        for number in range(8):
+            box = other.newObject("PartDesign::AdditiveBox", "Box%d" % number)
+            box.Length = 10 + number
+        _recompute(doc)
+        volume = step.Shape.Volume
+        in_pieces_ui._can = lambda _doc: not in_pieces.going()  # (as with a window)
+        in_pieces_ui._window, in_pieces.PIECE_S, in_pieces.FEWEST = Job, 0.0, 3
+        Job.made = Job.runs = Job.asked_for = 0
+        for obj in doc.Objects:
+            obj.touch()
+        rod = base.Shape
+        base.Shape, step.Radius = rolled(rod, 2), 4.0001
+        there = "Edge%d" % end(base.Shape)
+        order = in_pieces.many(doc)
+        Job.end_at, Job.end_asked, Job.at = (1, order.index(step.Name) + 2), None, []
+        with short():
+            in_pieces_ui.recompute(doc, "Working")
+        waits = in_pieces.waiting(doc)
+        _print(in_pieces.stopped(doc) and "Box7" in waits, "stopped after it: %s wait" % waits)
+        found = "Invalid" in step.State and list(step.Base[1]) == [there]
+        _print(found, "it is in error and its edge is %s now: %s" % (there, step.Base[1]))
+        in_pieces_ui._can = lambda _doc: False
+        for words, shape in (("3 mm", base.Shape), ("and with other numbers", rolled(rod, 5))):
+            base.Shape, step.Radius = shape, 3
+            _recompute(doc)
+            right = step.isValid() and abs(step.Shape.Volume - volume) < 1e-6
+            _print(right and list(step.Base[1]) == ["Edge%d" % end(shape)], "%s: %s" % (words, step.Base[1]))
+    finally:
+        in_pieces_ui._can, in_pieces_ui._window, in_pieces.PIECE_S, in_pieces.FEWEST = kept
+        App.closeDocument(doc.Name)
+
+
+class _Looks:
+    """What another observer sees of `step` whenever something else is computed, and in a save it makes then."""
+
+    def __init__(self, step, path):
+        self.step, self.path, self.seen, self.saved = step, path, [], []
+
+    def slotRecomputedObject(self, obj):
+        if obj is not self.step and obj.Document is self.step.Document:
+            obj.Document.saveCopy(self.path)
+            with zipfile.ZipFile(self.path) as file:
+                text = file.read("Document.xml").decode()
+            self.saved.append('<LinkSub value="%s" count="1">' % self.step.Base[0].Name in text)
+            self.seen.append(len(self.step.Base[1]))
+
+
+def seen():
+    """Nothing is saved without its edges, and nothing is left without them."""
+    from fission180 import blend_beside, timeline_ops
+
+    doc, body, base = _design("Seen")
+    path = os.path.join(tempfile.mkdtemp(), "copy.FCStd")
+    looks = None
+    try:
+        step = body.newObject("PartDesign::Fillet", "Fillet")
+        step.Base, step.Radius = (base, ["Edge%d" % end(base.Shape)]), 4.0001
+        other = doc.addObject("PartDesign::Body", "Other").newObject("PartDesign::AdditiveBox", "Box")
+        with short():
+            _recompute(doc)
+            for obj in doc.Objects:
+                obj.touch()
+            looks = _Looks(step, path)
+            App.addDocumentObserver(looks)
+            _recompute(doc)
+            _print(0 in looks.seen, "held back while others are computed: %s" % looks.seen)
+            _print(looks.saved and all(looks.saved), "a copy saved meanwhile has its edge: %s" % looks.saved)
+            _print("Invalid" in step.State and len(step.Base[1]) == 1, "and so has the step then")
+            App.removeDocumentObserver(looks)
+            looks = None
+            _print(other.isValid(), "the others are made")
+            timeline_ops._computed_again(base)  # (it alone)
+            _print(len(step.Base[1]) == 1, "what it stands on computed by itself: the step has its edge")
+            watch, unnoticed, times = blend_beside._watch["observer"], blend_beside._unnoticed, [0]
+
+            @contextlib.contextmanager
+            def broken():
+                times[0] += 1
+                with unnoticed():
+                    yield
+                if times[0] == 1:
+                    raise RuntimeError("made up")
+
+            blend_beside._unnoticed = broken
+            try:
+                base.touch()
+                _recompute(doc)
+            finally:
+                blend_beside._unnoticed = unnoticed
+            right = times[0] == 2 and len(step.Base[1]) == 1 and not watch.held
+            _print(right, "an error once it is held back: it has its edge (%d)" % times[0])
+    finally:
+        if looks is not None:
+            App.removeDocumentObserver(looks)
+        shutil.rmtree(os.path.dirname(path), ignore_errors=True)
+        App.closeDocument(doc.Name)
+
+
 def angles():
     """Distance and Angle, and a flipped one: only the step itself can say."""
     from fission180 import blend_beside
@@ -381,7 +561,7 @@ def main():
     if tries_outside.warm() is None:
         _print(False, "no command-line FreeCAD found beside this one")
     else:
-        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, angles, by_itself, own_step, surfaces, alone):
+        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, alone):
             try:
                 check()
             except Exception as exc:
