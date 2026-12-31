@@ -223,6 +223,7 @@ set -e
 # The APK's own command line (libfission180_cmd.so, native/fission_cmd.cpp), started as Fission starts it: the library
 # folder on LD_LIBRARY_PATH, no Java, one script. It makes the toolpaths of a plate (python/f180_cam_qemu.py).
 cp "${HERE}/python/f180_cam_qemu.py" "${W}/f180_cam_qemu.py"
+chmod +x "${W}/nativelibs/libfission180_cmd.so"  # (Android's installer does; without it qemu 6.2 ends with 1, and its word on it is lost)
 f180_log "qemu: the APK's command line makes toolpaths on ${F180_ROOT_NAME} (log ${W}/cam.log)"
 set +e
 (cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/cam-results.json" \
