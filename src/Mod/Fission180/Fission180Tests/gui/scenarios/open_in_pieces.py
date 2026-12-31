@@ -5,7 +5,11 @@ On a big design each of these held the window a third of a second to a second: a
 and styled, the seam lines of the parts with many edges looked for, and, on a computer that has not got them, the
 materials of one's own made again. Counted here, not timed: how much of each comes in one turn of the event loop,
 with no time given to a turn but for the one piece it always does. And that all of it is there in the end, the
-timeline's row as one made in one go, the design as it was saved."""
+timeline's row as one made in one go, the design as it was saved.
+
+Twice, as Home, which has no timeline, goes from the front in the next turn: on a slow computer that comes while the
+file is read still, on a quick one after it (the timeline then made its whole row in one go, of the buttons of the design
+closed before it; the first build of 0.1.0-beta.7.2, 2026-12-31)."""
 
 import os
 import shutil
@@ -13,6 +17,7 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import timeline_input as t
@@ -103,6 +108,66 @@ def opened():
     App.openDocument(S["path"])
 
 
+def closed():
+    """Home comes to the front, and the row of the design stays as it was behind it (no look at it in between)."""
+    from fission180 import timeline_ui
+
+    polled = timeline_ui.TimelineWidget._poll
+
+    def not_without(widget):
+        if App.ActiveDocument is not None:
+            polled(widget)
+
+    _put(timeline_ui.TimelineWidget, "_poll", not_without)
+    Gui.ActiveDocument.Modified = False
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+def _home_in_front():
+    from fission180 import timeline_ui
+
+    return "home" in timeline_ui.held()
+
+
+closed.done = _home_in_front
+
+
+def read_quickly():
+    """The same design under another name, and Home goes from the front only once it is read."""
+    from fission180 import doc_epoch, home_ui, timeline_ui
+
+    follow = home_ui._follow_active
+    h.check("the row of the closed design is there still", len(timeline_ui.widget()._buttons) >= STEPS)
+
+    def once_read(*args):
+        if doc_epoch.opening():
+            QtCore.QTimer.singleShot(0, once_read)
+            return
+        S["after"] = True
+        follow(*args)
+
+    _put(home_ui, "_follow_active", once_read)
+    S["buttons"].clear()
+    other = os.path.join(S["folder"], "b.FCStd")
+    shutil.copy(S["path"], other)
+    App.openDocument(other)
+
+
+read_quickly.done = lambda: S.get("after") and not _home_in_front()
+
+
+def looked_again():
+    from fission180 import timeline_ui
+
+    widget = t.tl()
+    count = len(S["buttons"]), len(widget._buttons)
+    h.check("read quickly: each step has a button of its own", len(set(count)) == 1 and count[0] >= STEPS, count)
+    h.check("a few of them in a turn", _most(S["buttons"]) < timeline_ui.MANY, _most(S["buttons"]))
+    steps = [b.item.name for b in widget._buttons]
+    h.check("in the steps' order", steps == [item.name for item in widget.items()], steps)
+    h.check("and seen", widget.isVisible() and not [b.item.name for b in widget._buttons if b.isHidden()])
+
+
 def _most(told):
     turns = [turn for turn, _name in told]
     return max((turns.count(turn) for turn in turns), default=0)
@@ -172,4 +237,4 @@ def cleanup():
     shutil.rmtree(S["folder"], ignore_errors=True)
 
 
-h.run("open_in_pieces", [saved, opened, looked, in_a_dialog, after_it, cleanup], paced_by="state")
+h.run("open_in_pieces", [saved, opened, looked, in_a_dialog, after_it, closed, read_quickly, looked_again, cleanup], paced_by="state")

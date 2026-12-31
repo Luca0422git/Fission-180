@@ -890,9 +890,19 @@ class TimelineWidget(QtWidgets.QWidget):
         self.watch()
         if doc_epoch.opening():  # (read once the design is on the screen: all of it was read again then)
             self._show_none()
+        elif self._much_to_make():
+            self._show_none()
+            self._gate.forget()
+            self._tick()
         else:
             self.refresh()
         self._timer.start()
+
+    def _much_to_make(self):
+        """Another design than the one before is there, a large one: its row is made in pieces, as after it was opened
+        (_poll). A design read quicker than Home went from the front had all of it made in one go; 2026-12-31."""
+        doc = _doc()
+        return doc is not None and not self._resting and doc.Name != self._doc_name and len(doc.Objects) >= MANY
 
     def watch(self):
         """The settle after every recompute and the recompute after Undo, also while the timeline is away."""

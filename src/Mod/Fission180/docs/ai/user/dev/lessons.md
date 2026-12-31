@@ -135,6 +135,13 @@ test there only checks that the border is asked for.
 - Some app behaviour still runs on real time: a press held for real opens Select Other (a long
   press). A test click must not let real time pass between press and release: handle what is
   waiting with `QApplication.processEvents()`, not `h.settle()` (which can take a second).
+- **"In the next turn" comes in the middle of an opening on one computer and after it on another.** (2026-12-31, the first
+  final build of 0.1.0-beta.7.2) FreeCAD lets the event loop run while it reads a file, but not in every opening (most likely
+  only once some time has passed: that part was not proved, the two orders were). So what Home put off with `QTimer.singleShot(0, ...)` ran inside `App.openDocument` in the sandbox and on GitHub's
+  plain FreeCAD, and after it in the built program on a quick machine: the timeline then took another way, made its whole row in one
+  go, and `open_in_pieces` was red twice there and green everywhere else. Whatever hangs on `doc_epoch.opening()` is tested in both orders:
+  `read_quickly` in that scenario holds Home back until the file is read. To see an order nobody sees here, log every call with the
+  state it found (the row's design, the active one, `opening()`, the timer), then force the other one.
 - **A flaky test has a cause: find it before retrying.** Example: a VR panels check failed only
   while another helper ran heavy tests on the 4-core sandbox: the panels deliberately grab a
   slow-to-capture panel less often, and the check assumed captures are always fast.
