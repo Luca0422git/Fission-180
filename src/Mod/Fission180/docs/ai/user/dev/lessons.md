@@ -1730,7 +1730,19 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   those rims, none took longer than 0.4 s (2026-12-31), so it stays.
 - **`isValid()` says nothing about corners.** OpenCASCADE's sharp offset puts one corner half way between two ends that do not meet and widens its
   tolerance over the gap (half a millimetre and more on a hexagon's side and bottom). The edges are right, only the corner is not: look at
-  `Vertex.Tolerance`, and at `shape.check(True)` for faces that run through each other.
+  `Vertex.Tolerance`, and at `shape.check(True)` for faces that run through each other. Since 2026-12-31 Thicken and Offset look at both themselves
+  (`surface_geom._sound`, `_corners_right`; `runs_through.place` for the faces: `check(True)` takes several times as long on larger or free-form
+  parts, and calls faces that only touch wrong too): refused in words, a yellow note on a
+  step from before. A large tolerance alone proves nothing: booleans leave corners with one as wide as the thickness whose edges do meet there, and
+  `limitTolerance` on a copy that stays valid tells the two apart (`surface_geom._tightened`).
+- **A boolean can lose whole walls and call the rest valid.** Of 456 made-up parts thickened with rounded corners 13 had lost up to nearly all of
+  their volume, and 16 more were refused, many of them simple ones (2026-12-31). What `A.common(B)` should be is known without a boolean: ask some
+  hundred places whether they are in A, in B and in the result, by their meshes (`runs_through.common_of`, about 0.2 s). One place per face, or the
+  volume, did not notice a sixth of a wall that was gone. Then another way to say the same mostly works (`surface_geom._ROUNDED`: with a little
+  fuzziness, piece by piece, by cutting).
+- **Slow: a rounded Thicken with free-form or round sides** (one in seven over a second, a few 10 to 27 s; the booleans of `_round_corners`). Its dialog
+  has it made in the program beside this one and gets the solid back (`tries_outside.made`), so the window lives; a recompute without the dialog
+  still makes it here. Quicker, not begun: take away only what is left over at each corner that opens, in place of the whole solid with all bars and balls.
 - **A dialog that asks the program beside this one first** builds inside `tries_outside.no_wait()`: `vetted()` then gives the question back, the dialog
   waits with `value_limits.Heard` and builds again (`surface_ui._HeldNumber._built`). While it waits nothing may look at the step's error text:
   the status line would begin its own search for the largest value.

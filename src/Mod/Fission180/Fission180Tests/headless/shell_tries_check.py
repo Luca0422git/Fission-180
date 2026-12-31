@@ -261,6 +261,84 @@ def vetted():
         tries_outside.RISK_S[0] = kept
 
 
+def two_boxes(shapes, how):
+    """What brought() has made there."""
+    if how:
+        globals()[how](None)
+        raise ValueError("no such luck")
+    return shapes[0].fuse(Part.makeBox(1, 1, 1, V(0.5, 0.5, 0.5)))
+
+
+def brought():
+    """The shape itself comes from the program beside this one while a dialog waits, and is the one made here."""
+    from fission180 import surface_geom, tries_outside
+
+    tries_outside.close()
+    if tries_outside.warm() is None:
+        _print(False, "no command-line FreeCAD found beside this one")
+        return
+    state, here = tries_outside.STATE, "Fission180Tests.headless.shell_tries_check"
+    box = Part.makeBox(1, 1, 1)
+
+    def waited(work):
+        """(what work() gave once all it asked for was heard, how often it was asked)"""
+        for times in range(5):
+            with tries_outside.no_wait() as asked:
+                try:
+                    return work(), times
+                except Exception as exc:
+                    return "%s: %s" % (type(exc).__name__, exc), times
+            tries_outside.heard(asked[-1][0], _wait(asked[-1][1]))
+        return "never", times
+
+    def ask(how="", key="boxes"):
+        return lambda: tries_outside.made(key + how, [here, "two_boxes", [box], [how]])
+
+    asked = state["asked"]
+    _print(ask()() is None and state["asked"] == asked, "no dialog waits: not asked, it is made here")
+    found, times = waited(ask())
+    want = two_boxes([box], "")
+    ok = times == 1 and found.isValid() and found.Volume == want.Volume and len(found.Faces) == len(want.Faces)
+    _print(ok, "made there: the same shape (%s after %d)" % (getattr(found, "Volume", found), times))
+    _print(ok and found.ElementMap.keys() == want.ElementMap.keys(), "with the names of its faces and edges")
+    _print(waited(ask())[1] == 0 and ask()() is not None and state["asked"] == asked + 1, "kept: not asked once more")
+    found, times = waited(ask("comes_back"))
+    _print((found, times) == ("NotMade: no such luck", 1), "refused there: its words (%s)" % found)
+    _print(waited(ask("comes_back")) == (found, 0), "again: known")
+    found, times = waited(ask("ends_at_once"))
+    _print(found.startswith("Fatal") and times == 1, "a crash there is none here (%s)" % found)
+    for n in range(tries_outside.KEPT):
+        waited(ask(key="more %d" % n))
+    _print(len(tries_outside._MADE) == tries_outside.KEPT, "%d are kept" % len(tries_outside._MADE))
+    _print(waited(ask("comes_back")) == ("NotMade: no such luck", 1), "a forgotten refusal is no crash: asked again")
+    tries_outside.heard("a call", tries_outside.Answer(False, "why", 0.0))
+    kept = "a call" not in tries_outside._MADE and tries_outside._FATE["a call"] is False
+    _print(kept, "a call that is only vetted is not among them")
+    files = [name for name in os.listdir(tries_outside._NOW["program"].folder) if name.startswith("made")]
+    _print(not files, "no file is left of them (%s)" % files)
+
+    cone = Part.makeCone(12, 8, 15)
+    faces = [f for f in cone.Faces if f.CenterOfMass.z > 1]
+    want = surface_geom.thicken(faces, 2.0, "one_side", "rounded")
+    with counted(surface_geom, "_round_corners") as rounded:
+        found, times = waited(lambda: surface_geom.thicken(faces, 2.0, "one_side", "rounded"))
+        _print(times == 1 and not rounded, "a rounded Thicken: its corners are never rounded here (%d)" % len(rounded))
+    same = [a.Point == b.Point for a, b in zip(found.Vertexes, want.Vertexes)]
+    ok = found.Volume == want.Volume and len(found.Faces) == len(want.Faces) and all(same)
+    _print(ok, "and it is the one made here (%r, %r)" % (found.Volume, want.Volume))
+
+    kept, surface_geom._ROUNDED = surface_geom._ROUNDED, ()
+    try:
+        box = Part.makeBox(30, 20, 10)
+        flat = [f for f in box.Faces if f.normalAt(0, 0).dot(V(1, 1, 1)) > 0]
+        asked = state["asked"]
+        found, times = waited(lambda: surface_geom.thicken(flat, 2.0, "one_side", "rounded"))
+    finally:
+        surface_geom._ROUNDED = kept
+    ok = "could not be rounded" in found and not times and state["asked"] == asked
+    _print(ok, "a few flat faces: quick enough to be made here (%s)" % found)
+
+
 def crashes():
     """OpenCASCADE crashes on the sharp wall of a rod with a slot, and never comes back from a cone's (both took FreeCAD
     with them): refusals, here and in a search's try."""
@@ -326,7 +404,7 @@ def inside_out():
 
 
 def main():
-    for part in (refusals, boxes, ends, outside, vetted, crashes, torn, inside_out):
+    for part in (refusals, boxes, ends, outside, vetted, brought, crashes, torn, inside_out):
         try:
             part()
         except Exception as exc:
