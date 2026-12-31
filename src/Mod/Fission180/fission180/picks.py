@@ -1817,17 +1817,14 @@ class Keeper:
             if self._since and not passed and _broken_off(doc, computed):
                 self._stopped.waiting.add(doc.Name)
             if self._stopped.goes_on(doc, pieces):
+                # (in the undo step of the picks themselves: an Undo and a Redo bring back the names and what is
+                # remembered under them together. Left out, a chamfer went to another edge after both, 2026-12-31)
+                self._called_as_now(doc)
                 return
             wait = _wait_for_ok(doc) | (_behind_red(doc) if self._since and not passed else set())
             if not wait:
                 self._all_computed(doc.Name)
-            for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
-                obj = doc.getObject(name)
-                if obj is None or not watched(obj, also_off=True):
-                    continue
-                if "Invalid" in obj.State or name in wait or _off(obj):
-                    # (it failed, waits or is suppressed: nothing else notes the new names)
-                    _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
+            self._called_as_now(doc, wait)
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._whole = {key for key in self._whole if key[0] != doc.Name}
@@ -1838,6 +1835,16 @@ class Keeper:
                     _remember_picks(obj, failed=True)
         except Exception:
             pass
+
+    def _called_as_now(self, doc, wait=None):
+        """What is remembered of the picks FreeCAD gave other names is known by these: of the steps that failed, wait
+        (`wait`; None: any may) or are suppressed, nothing else notes them."""
+        for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
+            obj = doc.getObject(name)
+            if obj is None or not watched(obj, also_off=True):
+                continue
+            if wait is None or "Invalid" in obj.State or name in wait or _off(obj):
+                _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
 
     def _all_computed(self, name):
         """No step of the design waits: what was noted for the steps to come is over."""

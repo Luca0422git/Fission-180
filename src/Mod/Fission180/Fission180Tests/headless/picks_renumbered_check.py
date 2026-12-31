@@ -695,12 +695,24 @@ def _built_and_undone(doc):
     doc.undo()
 
 
-def _stopped_with_notches(doc):
-    """The next change of the block is stopped too, an undo step of its own."""
+def _stopped_with_notches(doc, before=None):
+    """The next change of the block is stopped too, an undo step of its own. `before(doc)`: tried first in it, up to
+    the chamfer: FreeCAD gave the picks on that other names, the right ones."""
     doc.openTransaction("Block")
+    if before is not None:
+        before(doc)
+        _stop_after(doc, "Chamfer")
     doc.getObject("Block").Corners = [*NOTCHED, V(45, 0, 0), V(45, 38, 0), V(0, 38, 0)]
     _stop_after(doc, "Pocket")
     doc.commitTransaction()
+
+
+def _pocket_through(doc):
+    doc.getObject("Pocket").Length = 10
+
+
+def _pocket_over_the_side(doc):
+    doc.getObject("Pocket").Profile[0].Geometry = [Part.Circle(V(20, 1, 0), V(0, 0, 1), 4)]
 
 
 def _stopped_twice_built_and_undone(doc):
@@ -709,10 +721,10 @@ def _stopped_twice_built_and_undone(doc):
     _built_and_undone(doc)
 
 
-def _stopped_again(first):
+def _stopped_again(first, before=None):
     """The next change of the block is stopped too, and taken back; as in the window, what waits then is built after
     an Undo (which keeps what the Undo put back). And the change is done again: the steps wait on a block they do not
-    know. `first`: this change is the first one that is stopped, those before it were built."""
+    know. `first`: this change is the first one that is stopped, those before it were built. `before`: see above."""
 
     def built(doc):
         from fission180 import timeline_ops, undo_fast
@@ -723,7 +735,7 @@ def _stopped_again(first):
     def then(doc):
         if first:
             doc.recompute()
-        _stopped_with_notches(doc)
+        _stopped_with_notches(doc, before)
         doc.undo()
         built(doc)
         doc.redo()
@@ -1094,6 +1106,13 @@ def main():
     for what, first in (("stopped twice, Undo, Redo", False), ("stopped, Undo, Redo", True)):
         try:
             in_pieces(what, stopped(_stopped_again(first), whole=True))
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
+    # (nothing notes the new names of a step in error once it is computed: it never is)
+    for what, before in (("through", _pocket_through), ("over the side", _pocket_over_the_side)):
+        what = "a red fillet, the pocket %s, stopped, Undo, Redo" % what
+        try:
+            in_pieces(what, stopped(_stopped_again(True, before), whole=True), 40.0, first_radius=40.0)
         except Exception as exc:
             _print(False, "%s: ran" % what, repr(exc))
     print("\npicks check done %d" % _count[0], flush=True)
