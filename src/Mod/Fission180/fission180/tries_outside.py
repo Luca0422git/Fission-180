@@ -45,6 +45,7 @@ _LOCK = threading.RLock()
 _FATE = {}  # {key: does OpenCASCADE come back from that call?}, newest last
 FATES = 500
 _WAITS = []  # the lists of no_wait(), the innermost last
+_SENT = []  # [(number, shape)] of the parts that program has, newest first
 _THERE = {}  # in the other program: {"say": tells this one, "fatal": the keys of calls not to be made}
 
 Answer = collections.namedtuple("Answer", "fits why seconds")
@@ -53,6 +54,10 @@ NOT_THERE = Answer(None, "", 0.0)  # it has to be tried here
 
 class Fatal(Exception):
     """OpenCASCADE crashes on this call, or never comes back from it: it was not made."""
+
+
+class CannotSay(BaseException):
+    """In the program beside: it lacks what it takes to tell. The question is answered with "nobody could say"."""
 
 
 class Later(BaseException):
@@ -111,7 +116,9 @@ def _know(key, comes_back):
 def _put_off(asked, key, question, limit):
     """A dialog waits: the question of `key` is asked and the block of no_wait() ends. Back when nobody can say."""
     if not asked:
-        whole = asked.instead() if asked.instead is not None else None
+        instead, asked.instead = asked.instead, None
+        # (what that question needs may have to be tried itself first, a round between a thread and this one: on its own)
+        whole = instead() if instead is not None else None
         if whole is not None:
             key, wanted = whole
             waits_for = ask(*wanted)
@@ -167,7 +174,8 @@ class _Program:
             cwd=self.folder,
         )
         STATE["programs"] += 1
-        self.said, self.shapes, self.count = queue.Queue(), [], 0
+        _SENT.clear()
+        self.said, self.shapes, self.count = queue.Queue(), _SENT, 0
         self.ready = self.gone = False
         self.question = self.risk = None  # (risk: (key, what it had worked when that call began, what it may work))
         self.begin()
@@ -450,6 +458,8 @@ def main():
             function([part(n) for n in job["shapes"]], *job["arguments"])
         except Exception as exc:
             said.update(fits=False, why=str(exc) or type(exc).__name__)
+        except tries_outside.CannotSay:
+            said.update(fits=None)
         said["seconds"] = time.process_time() - began
         say(said)
     os._exit(0)

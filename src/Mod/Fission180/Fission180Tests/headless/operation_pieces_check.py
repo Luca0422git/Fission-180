@@ -9,6 +9,7 @@ import contextlib
 
 import FreeCAD as App
 
+from fission180 import edit_rollback
 from Fission180Tests.headless.finish_pieces_check import Seen, differ, state
 
 DONE = [0]
@@ -180,6 +181,56 @@ def _slot_after(doc, name):
 
     items = timeline_ops.timeline(doc, deps=False).items
     return next(i.index for i in items if i.name == name) + 1
+
+
+class _Asks:
+    """A step in whose computing the marker is asked for again, as Qt may do between two steps."""
+
+    asks = None
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        import Part
+
+        base, own = obj.BaseFeature, Part.makeBox(10, 10, 10, App.Vector(12 * int(obj.Name[4:]), 0, 0))
+        obj.Shape = Part.makeCompound([base.Shape, own]) if base is not None else own
+        if _Asks.asks == obj.Name:
+            edit_rollback._TIMERS[-1].timeout.emit()
+
+
+def marker_after_an_edit():
+    """The marker goes back after an edit (edit_rollback.back_later), and not in the middle of a recompute: the one it
+    asks for is refused there."""
+    from fission180 import in_pieces
+
+    doc = App.newDocument("MarkerAfterAnEdit")
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        for number in range(4):
+            step = body.newObject("PartDesign::FeaturePython", "Step%d" % number)
+            _Asks(step)
+            body.Tip = step
+        doc.recompute()
+        timers = len(edit_rollback._TIMERS)
+        edit_rollback.back_later(doc.Name, *edit_rollback.roll_to(doc.Step1))
+        doc.Step0.touch()
+        _Asks.asks = "Step1"
+        doc.recompute()
+        _Asks.asks = None
+        there = body.Tip.Name, len(edit_rollback._TIMERS) - timers
+        check("the marker stays in the middle of a recompute", there == ("Step1", 1), there)
+        in_pieces._now[doc.Name] = True
+        edit_rollback._TIMERS[-1].timeout.emit()
+        in_pieces._now.pop(doc.Name)
+        check("... and between two pieces of one", body.Tip.Name == "Step1", body.Tip.Name)
+        edit_rollback._TIMERS[-1].timeout.emit()
+        there = body.Tip.Name, len(edit_rollback._TIMERS) - timers, len(body.Shape.Solids)
+        check("... and is back after it", there == ("Step3", 0, 4), there)
+    finally:
+        _Asks.asks = None
+        App.closeDocument(doc.Name)
 
 
 def main():
@@ -364,6 +415,7 @@ def main():
             trial.did(fails, few)
             check("an error in the work comes through", False, "")
         check("... and nothing goes on", not in_pieces.going() and not in_pieces_ui._OPERATION, in_pieces_ui._OPERATION)
+        marker_after_an_edit()
     except Exception as exc:
         import traceback
 

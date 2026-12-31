@@ -66,7 +66,7 @@ def pick_bottom():
 
 
 def tried_beside():
-    from fission180 import surface_ui, tries_outside
+    from fission180 import tries_outside, value_limits
 
     p = st.panel()
     h.check("and the bottom", len(p.picks["faces"]) == 3, p.picks["faces"])
@@ -80,7 +80,7 @@ def tried_beside():
     tries_outside.ask = ask
     try:
         st.type_field("distance", "-5")
-        h.wait_for(lambda: note(p) == surface_ui.TRYING, "the dialog to say that it tries this distance")
+        h.wait_for(lambda: note(p) == value_limits.TRYING, "the dialog to say that it tries this distance")
     finally:
         tries_outside.ask = real
     h.check("this distance is asked", S["asked"] == ("fission180.kernel_offset", "sharp_made", [-5.0]), S["asked"])
@@ -89,7 +89,7 @@ def tried_beside():
     clock.start(0)
     h.wait_for(lambda: len(ticks) >= 50, "the window to live while the try runs")
     clock.stop()
-    h.check("it is still tried", note(p) == surface_ui.TRYING, note(p))
+    h.check("it is still tried", note(p) == value_limits.TRYING, note(p))
     h.check("no red text meanwhile", "⚠" not in st.message(), st.message())
     h.shot("1-trying")
     S["dropped"] = tries_outside.STATE["dropped"]

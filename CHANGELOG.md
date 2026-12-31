@@ -55,10 +55,14 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 
 - **A Fillet or Chamfer size that FreeCAD's geometry kernel never finishes** no longer freezes Fission, such as a hair more than the radius of the
   round beside it. It is tried on the side first while you go on, Cancel works at once, and you are told if it does not work.
+- **Fillet and Chamfer on a part with a modeled thread:** picking edges in the dialog is quicker.
 - **Thicken and Offset of several faces at once** no longer freeze Fission. Three sides of a plain box could be enough. Corners that are not square come
   out exact.
 - **A suppressed fillet, chamfer or sketch** keeps its edge or face when the design changes several times before it is switched on again.
-- **After Stop,** a refused or cancelled timeline action, Ctrl+Z and Ctrl+Y leave every later step on its own edge.
+- **After Stop,** a refused or cancelled timeline action, Ctrl+Z and Ctrl+Y leave every later step on its own edge, also a step in error and one that
+  stands behind a step in error. The same goes for a long computation that you end with Esc: a fillet could be on another edge afterwards.
+- **A fillet or chamfer that is switched on again** is on every piece of an edge that was cut meanwhile. It was on one piece only, without a word: a
+  third of a hole's rim, when a slot had been drawn across the hole.
 - **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
 - **Redo:** closing a dialog with Cancel, giving up a half-drawn spline with Esc, or a step that was cancelled no longer empties the Redo list.
 - **After Cancel, a joint again finds its face or corner** when the part changes later.

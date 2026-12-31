@@ -65,8 +65,15 @@ def not_tried(obj, why):
         kept.pop(obj.Name, None)
 
 
+def _status(obj):
+    """What FreeCAD says of a step in error, or in its place why it was not let try it. (One of NO_REASON: it did not
+    come to it this time, so what was not tried once says nothing of what the step holds now.)"""
+    text = (obj.getStatusString() or "").strip()
+    return text if text in NO_REASON else _not_tried.get(obj.Document.Name, {}).get(obj.Name) or text
+
+
 def _said(obj):
-    text = _not_tried.get(obj.Document.Name, {}).get(obj.Name) or (obj.getStatusString() or "").strip()
+    text = _status(obj)
     return "" if text in NO_REASON else text
 
 
@@ -266,7 +273,7 @@ def at_rest(obj):
 def why(obj):
     """obj.getStatusString(), and the reason a step in error failed for when FreeCAD did not try it
     this time (or tried it with a change that was undone since: stood)."""
-    text = _failed(obj) and _not_tried.get(obj.Document.Name, {}).get(obj.Name) or obj.getStatusString() or ""
+    text = _status(obj) if _failed(obj) else obj.getStatusString() or ""
     if at_rest(obj):
         return _reasons.get(obj.Document.Name, {}).get(obj.Name) or text
     if text.strip() in NO_REASON and _failed(obj):
