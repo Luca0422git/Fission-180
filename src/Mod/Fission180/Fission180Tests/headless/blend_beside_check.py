@@ -282,6 +282,42 @@ def behind():
         App.closeDocument(doc.Name)
 
 
+def after_red():
+    """A step before it is in error, so FreeCAD does not come to it when it gets a good size: it is made all the same."""
+    from fission180 import failed_steps, timeline_ops
+    from fission180.ai import headless
+
+    headless.HeadlessHost()  # (its watch computes what comes after a step in error)
+    doc, body, base = _design("Red")
+    doc.UndoMode = 1
+    try:
+        earlier = body.newObject("PartDesign::Chamfer", "Earlier")
+        top = next(n for n, e in enumerate(base.Shape.Edges, 1) if e.Closed and abs(e.CenterOfMass.z - 18) < 1e-9)
+        earlier.Base, earlier.Size = (base, ["Edge%d" % top]), 1
+        body.Tip = earlier
+        doc.recompute()
+        step = body.newObject("PartDesign::Fillet", "Fillet")
+        step.Base, step.Radius = (earlier, ["Edge%d" % end(earlier.Shape)]), 1
+        body.Tip = step
+        doc.recompute()
+        timeline_ops.settle(doc)
+        with short():
+            for obj, prop, value, red in (
+                (earlier, "Size", 45, [True, False]),
+                (step, "Radius", 4.0001, [True, True]),
+                (step, "Radius", 2, [True, False]),
+                (earlier, "Size", 1, [False, False]),
+            ):
+                doc.openTransaction("Change")
+                setattr(obj, prop, value)
+                timeline_ops.recompute(doc)
+                doc.commitTransaction()
+                now = [not one.isValid() for one in (earlier, step)]
+                _print(now == red, "%s %s: in error %s (%s)" % (obj.Label, value, now, failed_steps.why(step)))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def rolled(shape, by):
     """The same solid with its faces, and so its edges, in another order."""
     return Part.Solid(Part.Shell(shape.Faces[by:] + shape.Faces[:by]))
@@ -561,7 +597,7 @@ def main():
     if tries_outside.warm() is None:
         _print(False, "no command-line FreeCAD found beside this one")
     else:
-        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, alone):
+        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, after_red, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, alone):
             try:
                 check()
             except Exception as exc:
