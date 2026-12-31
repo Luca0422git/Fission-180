@@ -941,6 +941,87 @@ def rim(what, kind, way, delete=False, one_arc=False, nameless=False):
         App.closeDocument(doc.Name)
 
 
+def cut_while_off(what, kind, off, one_piece=False, size=0.5, nameless=False):
+    """The rim of a hole is picked, and a slot is drawn across the hole while the steps `off` are switched off: once
+    they are on again the step is on all the pieces, as if they had been on, and on the whole rim when the slot is gone.
+    `one_piece`: the slot was there before and only one piece is picked: it stays that one. `size`: the step can be
+    built on none of the pieces."""
+    from fission180 import timeline_ops
+
+    def rect(x, wide):
+        p = [V(x, 5, 0), V(x + wide, 5, 0), V(x + wide, 25, 0), V(x, 25, 0)]
+        return [Part.LineSegment(a, b) for a, b in zip(p, p[1:] + p[:1])]
+
+    doc = App.newDocument("CutWhileOff")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        corners = [V(0, 0, 0), V(60, 0, 0), V(60, 30, 0), V(0, 30, 0)]
+        if nameless:
+            block = body.newObject("PartDesign::FeaturePython", "Block")
+            Block(block)
+            block.Corners = corners
+            body.Tip = block
+        else:
+            outline = body.newObject("Sketcher::SketchObject", "Outline")
+            outline.Geometry = [Part.LineSegment(a, b) for a, b in zip(corners, corners[1:] + corners[:1])]
+            block = body.newObject("PartDesign::Pad", "Block")
+            block.Profile, block.Length = outline, 10
+        doc.recompute()
+        middle = body.newObject("Sketcher::SketchObject", "Middle")
+        middle.Geometry = [Part.Circle(V(20, 15, 0), V(0, 0, 1), 5)]
+        hole = body.newObject("PartDesign::Pocket", "Hole")
+        hole.Profile, hole.Type, hole.Midplane = middle, "ThroughAll", True
+        doc.recompute()
+        line = body.newObject("Sketcher::SketchObject", "Line")
+        line.Geometry = rect(19 if one_piece else 40, 2)
+        slot = body.newObject("PartDesign::Pocket", "Slot")
+        slot.Profile, slot.Length, slot.Reversed = line, 3, True
+        doc.recompute()
+
+        def rim_now():
+            shape = step.Base[0].Shape
+            return ["Edge%d" % i for i, e in enumerate(shape.Edges, 1)
+                    if type(e.Curve).__name__ == "Circle" and abs(e.CenterOfMass.z) < 1e-6]  # fmt: skip
+
+        step = body.newObject(kind, "Rim")
+        step.Base = (slot, ["Edge1"])
+        step.Base = (slot, rim_now()[:1])
+        setattr(step, "Size" if kind.endswith("Chamfer") else "Radius", 0.5)
+        body.Tip = step
+        timeline_ops.recompute(doc)
+        timeline_ops.remember_references(doc)
+        picked = step.Base[0].Shape.getElement(step.Base[1][0]).CenterOfMass
+
+        def slot_to(x):
+            doc.openTransaction("Move the slot")
+            line.Geometry = rect(x, 2)
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+            timeline_ops.settle(doc)
+
+        for name in off:
+            timeline_ops.suppress(doc, [name])
+        setattr(step, "Size" if kind.endswith("Chamfer") else "Radius", size)
+        if not one_piece:
+            slot_to(19)
+        for name in reversed(off):
+            timeline_ops.unsuppress(doc, [name])
+        timeline_ops.settle(doc)
+        now, there = sorted(step.Base[1]), rim_now()
+        if one_piece:
+            at = step.Base[0].Shape.getElement(now[0].lstrip("?")).CenterOfMass
+            _print(len(now) == 1 and (at - picked).Length < 1e-6, "%s: on the piece that was picked" % what, (now, at))
+            return
+        _print(len(there) == 3 and now == sorted(there), "%s: on every piece" % what, (now, there))
+        _print(("Invalid" in step.State) == (size > 1), "%s: built, or not" % what, step.State)
+        slot_to(40)
+        now, there = list(step.Base[1]), rim_now()
+        _print(len(there) == 1 and now == there, "%s: on the whole rim again" % what, (now, there))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import doc_epoch, picks, timeline_ops, undo_fast
 
@@ -1095,6 +1176,25 @@ def main():
             what = "%s of a hole, %s" % (kind.split("::")[1], what)
             try:
                 rim(what, kind, way, **how)
+            except Exception as exc:
+                _print(False, "%s: ran" % what, repr(exc))
+    for kind in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+        for what, off, how in (
+            ("the hole off", ["Hole"], {}),
+            ("the step off", ["Rim"], {}),
+            ("both off", ["Rim", "Hole"], {}),
+            ("the hole off, no names", ["Hole"], {"nameless": True}),
+            ("the step off, no names", ["Rim"], {"nameless": True}),
+            ("the hole off, too big", ["Hole"], {"size": 12}),
+            ("the step off, too big", ["Rim"], {"size": 12}),
+            ("the slot off", ["Slot"], {}),
+            ("the slot off, too big", ["Slot"], {"size": 12}),
+            ("the hole off, one piece picked", ["Hole"], {"one_piece": True}),
+            ("the step off, one piece picked", ["Rim"], {"one_piece": True}),
+        ):
+            what = "%s of a rim cut meanwhile, %s" % (kind.split("::")[1], what)
+            try:
+                cut_while_off(what, kind, off, **how)
             except Exception as exc:
                 _print(False, "%s: ran" % what, repr(exc))
     for gone in (True, False):

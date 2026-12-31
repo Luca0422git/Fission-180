@@ -630,6 +630,7 @@ def operating(doc):
 
 def operation_ends(doc_name):
     _DURING.pop(doc_name, None)
+    _CUT.difference_update([key for key in _CUT if key[0] == doc_name])
     sketch_sides.forget(doc_name)
 
 
@@ -664,14 +665,14 @@ def _records(obj, memory=PICKS, each=False):
 def remember_now(doc):
     """The operation has settled which elements its steps rest on: remembered now."""
     before, computed, _found = _DURING.get(doc.Name) or ({}, set(), set())
-    names = sorted(computed)
+    names = sorted(computed | {step for design, step in _CUT if design == doc.Name})
     computed.clear()
     for name in names:
         obj = doc.getObject(name)
         if obj is None:
             continue
         if not _own(obj):
-            _remember_picks(obj)
+            _remember_picks(obj, failed=(doc.Name, name) in _CUT)
         elif not {"Invalid", "Error"} & set(obj.State):
             _note_again(obj, curves.MEMORY, now=True)
     for name, props in before.items():
@@ -918,6 +919,12 @@ def switched_on(obj, restored=()):
                 changed = _put_right(obj, prop, records) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
+    if memory == PICKS and some_picks.handles(obj):
+        # (all the pieces of an edge that was cut meanwhile. how_many asks only when the step before is computed: the
+        # rim of a hole that was off while a slot was drawn across it had its chamfer on a third of it, without a word)
+        prop = some_picks.prop(obj)
+        if not _lost(_picks(obj, prop)):
+            changed = _take_pieces(obj, prop) or changed
     return changed
 
 
@@ -1151,6 +1158,22 @@ def _in_order(obj, prop, memory=PICKS):
     return [row[2] for row in rows] if len(rows) == len(_picks(obj, prop)) else None
 
 
+_CUT = set()  # (design, step) that took more pieces in the timeline operation that runs: remember_now
+
+
+def _take_pieces(obj, prop):
+    """All the pieces of what `obj` has picked, when it was cut (some_picks.take_pieces). They are noted also when the
+    step cannot be computed with them: what is remembered of the one edge says nothing about its pieces, and it was red
+    for good, whole again or not. In a timeline operation that is done at its end. True when some were added."""
+    if not some_picks.take_pieces(obj, _in_order(obj, prop)):
+        return False
+    if obj.Document.Name in _DURING:
+        _CUT.add((obj.Document.Name, obj.Name))
+    else:
+        _remember_picks(obj, failed=True)
+    return True
+
+
 def how_many(doc, base, more):
     """`base` was computed: the fillets, chamfers, shells and drafts right behind it take back a
     pick that is there again, and (`more`: it has another number of faces or edges now) all the pieces of one
@@ -1168,10 +1191,8 @@ def how_many(doc, base, more):
         some_picks.bring_back(user)
         if not _lost(_picks(user, prop)):
             some_picks.say_cut(user, _in_order(user, prop))
-            if more and some_picks.take_pieces(user, _in_order(user, prop)) and doc.Name not in _DURING:
-                # (also when it cannot be computed with them: what is remembered of the one edge says nothing
-                # about its pieces, and it was red for good, whole again or not)
-                _remember_picks(user, failed=True)
+            if more:
+                _take_pieces(user, prop)
 
 
 def waiting(doc):
