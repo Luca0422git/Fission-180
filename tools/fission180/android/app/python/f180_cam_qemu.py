@@ -20,7 +20,8 @@ RESULTS = {"android": hasattr(sys, "getandroidapilevel"), "operations": {}, "fai
 
 
 def say(text):
-    print("[Fission 180] qemu-cam: %s" % text, flush=True)
+    # (straight out: FreeCAD's own output is still on its way when os._exit() ends this)
+    os.write(1, ("[Fission 180] qemu-cam: %s\n" % text).encode())
 
 
 def plate():
@@ -68,7 +69,7 @@ def main():
             RESULTS["operations"][kind] = row
             say("OK   %s: %s" % (kind, row))
         except Exception as exc:  # noqa: BLE001 - every kind is tried
-            traceback.print_exc()
+            say(traceback.format_exc())
             RESULTS["failed"].append(kind)
             say("FAIL %s: %s" % (kind, exc))
     try:
@@ -76,7 +77,7 @@ def main():
         RESULTS["program_lines"] = len(posted["gcode"].splitlines())
         say("OK   program: %d lines" % RESULTS["program_lines"])
     except Exception as exc:  # noqa: BLE001
-        traceback.print_exc()
+        say(traceback.format_exc())
         RESULTS["failed"].append("program")
         say("FAIL program: %s" % exc)
 
@@ -84,7 +85,7 @@ def main():
 try:
     main()
 except Exception as exc:  # noqa: BLE001
-    traceback.print_exc()
+    say(traceback.format_exc())
     RESULTS["failed"].append("start: %s" % exc)
     say("FAIL %s" % exc)
 if os.environ.get("F180_QEMU_RESULTS"):
