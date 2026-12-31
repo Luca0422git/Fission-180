@@ -775,6 +775,75 @@ def _all_undone(doc):
     _print(not doc.getObject("Pad").Shape.isNull() and doc.getObject("Pad").Length.Value == 18, "redone", "")
 
 
+def rim(what, kind, way, delete=False, one_arc=False, nameless=False):
+    """The round edge of a hole is picked; the hole moves over the side of its block, or only until it touches it
+    (the step cannot be built then), where the edge is two arcs, and away from there again. `way`: its middles.
+    `delete`: a step before it is deleted while it is in two. `one_arc`: only one of the two arcs is picked.
+    `nameless`: the block draws itself (Block) and has no element names: Fission alone follows the edge."""
+    from fission180 import timeline_ops
+
+    doc = App.newDocument("Rim")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        corners = [V(0, 0, 0), V(60, 0, 0), V(60, 30, 0), V(0, 30, 0)]
+        if nameless:
+            block = body.newObject("PartDesign::FeaturePython", "Block")
+            Block(block)
+            block.Corners = corners
+            body.Tip = block
+        else:
+            outline = body.newObject("Sketcher::SketchObject", "Outline")
+            block = body.newObject("PartDesign::Pad", "Block")
+            outline.Geometry = [Part.LineSegment(a, b) for a, b in zip(corners, corners[1:] + corners[:1])]
+            block.Profile, block.Length = outline, 10
+        doc.recompute()
+        middle = body.newObject("Sketcher::SketchObject", "Middle")
+        middle.Geometry = [Part.Circle(V(way[0], 9, 0), V(0, 0, 1), 3)]
+        hole = body.newObject("PartDesign::Pocket", "Hole")
+        hole.Profile, hole.Type, hole.Midplane = middle, "ThroughAll", True
+        doc.recompute()
+        corner = body.newObject("PartDesign::Chamfer", "Corner")
+        corner.Base, corner.Size = (hole, [_edge(hole.Shape, V(0, 30, 0), V(0, 30, 10))]), 2
+        doc.recompute()
+
+        def round_edges():
+            shape = step.Base[0].Shape
+            return ["Edge%d" % i for i, e in enumerate(shape.Edges, 1)
+                    if type(e.Curve).__name__ == "Circle" and abs(e.CenterOfMass.z) < 1e-6
+                    and (e.Curve.Center - V(middle.Geometry[0].Center.x, 9, 0)).Length < 1e-6]  # fmt: skip
+
+        step = body.newObject(kind, "Rim")
+        step.Base = (corner, ["Edge1"])
+        step.Base = (corner, round_edges()[: 1 if one_arc else None])
+        setattr(step, "Size" if kind.endswith("Chamfer") else "Radius", 0.5)
+        body.Tip = step
+        timeline_ops.recompute(doc)
+        timeline_ops.remember_references(doc)
+        most = 0
+        for x in way[1:]:
+            doc.openTransaction("Move the hole")
+            try:
+                middle.moveGeometry(0, 3, V(x, 9, 0), False)
+            except AttributeError:
+                middle.movePoint(0, 3, V(x, 9, 0), False)
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+            timeline_ops.settle(doc)
+            most = max(most, len(round_edges()))
+            if delete and x == way[1]:
+                timeline_ops.delete(doc, ["Corner"])
+        red, now = "Invalid" in step.State, sorted(step.Base[1])
+        if one_arc:
+            _print(red, "%s: a step on one of two arcs does not take the whole edge" % what, (now, round_edges()))
+            return
+        _print(most == 2, "%s: the edge was in two meanwhile" % what, most)
+        _print(not red, "%s: the step is built" % what, step.getStatusString())
+        _print(now == round_edges() and len(now) == 1, "%s: on the whole edge" % what, (now, round_edges()))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import doc_epoch, picks, timeline_ops, undo_fast
 
@@ -910,6 +979,24 @@ def main():
             in_pieces(what, stopped(then, "Block"), radius, first_radius=40.0)
         except Exception as exc:
             _print(False, "%s: ran" % what, repr(exc))
+    for kind in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+        for what, way, how in (
+            ("over the side and back", (8, 2, 10), {}),
+            ("far over the side and back", (8, 1, 8), {}),
+            ("touching the side and back", (10, 3, 8), {}),
+            ("touching, over the side and back", (8, 3, 2, 10), {}),
+            ("touching the side, a step deleted, and back", (10, 3, 8), {"delete": True}),
+            ("over the side, a step deleted, and back", (8, 2, 10), {"delete": True}),
+            ("one arc picked, and back", (2, 10), {"one_arc": True}),
+            ("no names, over the side and back", (8, 2, 10), {"nameless": True}),
+            ("no names, touching the side and back", (10, 3, 8), {"nameless": True}),
+            ("no names, touching, a step deleted, and back", (10, 3, 8), {"nameless": True, "delete": True}),
+        ):
+            what = "%s of a hole, %s" % (kind.split("::")[1], what)
+            try:
+                rim(what, kind, way, **how)
+            except Exception as exc:
+                _print(False, "%s: ran" % what, repr(exc))
     undo_fast.install()
     for what, first in (("stopped twice, Undo, Redo", False), ("stopped, Undo, Redo", True)):
         try:
