@@ -234,6 +234,12 @@ scudo_errors "${W}/cam.log" || CAM_RC=1
 if [ "${CAM_RC}" != 0 ]; then
     f180_log "qemu: the command line ended with ${CAM_RC}; the end of its log:"
     grep -v "unused DT entry" "${W}/cam.log" | tail -60 | cut -c1-400 | sed 's/^/    /' || true
+    wc -c "${W}/cam.log" | sed 's/^/    bytes: /'
+    [ -f "${W}/cam-results.json" ] && head -c 3000 "${W}/cam-results.json" | sed 's/^/    /'
+    # what it asked the system for last
+    (cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" timeout 1800 qemu-aarch64 -strace -L "${ROOT}" \
+        "${W}/nativelibs/libfission180_cmd.so" "${W}/f180_cam_qemu.py") > "${W}/cam-trace.log" 2>&1 || true
+    grep -v -E "mprotect|mmap|munmap|prctl|madvise|futex|clock_gettime" "${W}/cam-trace.log" | tail -90 | cut -c1-260 | sed 's/^/    /' || true
 fi
 if [ -n "${PC_RESULTS}" ]; then
     (cd "${W}/pc" && F180_QEMU_RESULTS="${W}/pc/cam.json" HOME="${W}/pc" timeout 600 "${PC_FC}" "${W}/f180_cam_qemu.py") \
