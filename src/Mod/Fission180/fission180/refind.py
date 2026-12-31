@@ -1072,8 +1072,9 @@ def pieces(pool, rec, name):
 def _whole_again(pool, kind, rec, scale):
     """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
     cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and
-    where the piece was. (The other piece alone may be left too: that one lies beside it.) Only when the
-    step had every piece of it (some_picks.note_every_piece)."""
+    where the piece was. (The other piece alone may be left too: that one lies beside it.) Or a closed one,
+    wherever it is: a hole that was moved over the side of its part and back has all of its rim again. Only
+    when the step had every piece of it (some_picks.note_every_piece)."""
     import Part
 
     if not rec.get("al") or rec.get("cp") or getattr(pool, "owner", None) is None:
@@ -1085,9 +1086,10 @@ def _whole_again(pool, kind, rec, scale):
         return None
     if pool.place_rec(kind, made[0]).get("s", 0.0) <= rec.get("s", 0.0) * (1.0 + 1e-6):
         return None
-    there = Part.Vertex(*rec["c"])
-    if pool.element(kind, made[0]).distToShape(there)[0] > 1e-6 * scale:
-        return None
+    whole = pool.element(kind, made[0])
+    if not (kind == "Edge" and whole.isClosed()):
+        if whole.distToShape(Part.Vertex(*rec["c"]))[0] > 1e-6 * scale:
+            return None
     return "%s%d" % (kind, made[0]) if _itself(pool, kind, made[0], rec) is not False else None
 
 
