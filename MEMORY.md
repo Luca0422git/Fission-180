@@ -56,7 +56,8 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     change, or say that it is gone (`refind.py`, `some_picks.py`, `pattern_copies.py`); fillet and chamfer sizes OpenCASCADE never comes back from are tried in the
     program beside this one (`blend_beside.py`, `tries_outside.py`); Thicken and Offset are looked at before they are taken (`runs_through.py`).
     How the last faults were found: small made-up designs, changed at random and compared with a clean copy (`tools/fission180/random_designs/`), in plain FreeCAD and in the
-    program with all core patches: some show in one of the two only. Not tried on a real Quest, nor on a real Windows PC.
+    program with all core patches: some show in one of the two only. Released without a try on a real Quest or a real Windows PC;
+    Luca on the Quest, 2026-12-31: "Menus are smooth" (the Create and Edit drop-downs, which had been choppy).
     Its first final build (52941494719) was red in one scenario, `open_in_pieces`: Home's `singleShot(0)` came after the opening on the quick machine and inside
     it here ("In the next turn" in `lessons.md`). The rest of that build was green.
     The final tests (52961146530) needed one job twice: `ahead_check` compared two `dumpContent()`, a zip with the clock in it (cured after the release; `lessons.md`).
