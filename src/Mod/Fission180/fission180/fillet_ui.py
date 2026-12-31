@@ -1155,7 +1155,10 @@ class BlendPanel(Panel):
             self._behind_glyph(info.get("Position"))
             if self._variable_row() is None:
                 return
-            found = self.view.getObjectInfo(tuple(info.get("Position")))
+            from . import joints_ui
+
+            # (as the click takes it: of an edge in an inside corner getObjectInfo says one of the two faces)
+            found = joints_ui.object_info(self.view, tuple(info.get("Position")))
             if not found or found.get("Object") != self.base.Name:
                 return
             name = (found.get("Component") or "").split(".")[-1]

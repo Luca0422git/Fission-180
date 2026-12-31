@@ -220,46 +220,9 @@ set +e
     "${W}/fission-results.json" ${PC_RESULTS:+"${PC_RESULTS}"}
 AN_RC=$?
 set -e
-# The APK's own command line (libfission180_cmd.so, native/fission_cmd.cpp), started as Fission starts it: the library
-# folder on LD_LIBRARY_PATH, no Java, one script. It makes the toolpaths of a plate (python/f180_cam_qemu.py).
-cp "${HERE}/python/f180_cam_qemu.py" "${W}/f180_cam_qemu.py"
-chmod +x "${W}/nativelibs/libfission180_cmd.so"  # (Android's installer does; without it qemu 6.2 ends with 1, and its word on it is lost)
-f180_log "qemu: the APK's command line makes toolpaths on ${F180_ROOT_NAME} (log ${W}/cam.log)"
-set +e
-(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/cam-results.json" \
-    timeout 1800 qemu-aarch64 -L "${ROOT}" "${W}/nativelibs/libfission180_cmd.so" "${W}/f180_cam_qemu.py") > "${W}/cam.log" 2>&1
-CAM_RC=$?
-set -e
-grep -E "qemu-cam:|command line:|Error:|CANNOT LINK" "${W}/cam.log" | sed 's/^/    /' | head -40 || true
-scudo_errors "${W}/cam.log" || CAM_RC=1
-if [ "${CAM_RC}" != 0 ]; then
-    f180_log "qemu: the command line ended with ${CAM_RC}; the end of its log:"
-    grep -v "unused DT entry" "${W}/cam.log" | tail -60 | cut -c1-400 | sed 's/^/    /' || true
-    wc -c "${W}/cam.log" | sed 's/^/    bytes: /'
-    [ -f "${W}/cam-results.json" ] && head -c 3000 "${W}/cam-results.json" | sed 's/^/    /'
-    # what it asked the system for last
-    (cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" timeout 1800 qemu-aarch64 -strace -L "${ROOT}" \
-        "${W}/nativelibs/libfission180_cmd.so" "${W}/f180_cam_qemu.py") > "${W}/cam-trace.log" 2>&1 || true
-    grep -v -E "mprotect|mmap|munmap|prctl|madvise|futex|clock_gettime" "${W}/cam-trace.log" | tail -90 | cut -c1-260 | sed 's/^/    /' || true
-fi
-if [ -n "${PC_RESULTS}" ]; then
-    (cd "${W}/pc" && F180_QEMU_RESULTS="${W}/pc/cam.json" HOME="${W}/pc" timeout 600 "${PC_FC}" "${W}/f180_cam_qemu.py") \
-        > "${W}/pc/cam.log" 2>&1 || true
-    "${PY}" -I - "${W}/cam-results.json" "${W}/pc/cam.json" <<'CAM' || CAM_RC=1
-import json, sys
-try:
-    here, pc = (json.load(open(p, encoding="utf-8"))["operations"] for p in sys.argv[1:3])
-except (OSError, KeyError, ValueError) as exc:
-    print("[Fission 180] qemu: no PC toolpaths to compare with (%s)" % exc)
-    sys.exit(0)
-bad = [k for k in pc if k not in here or abs(here[k]["cut"] - pc[k]["cut"]) > 0.01 * max(1.0, pc[k]["cut"])]
-print("[Fission 180] qemu: toolpaths as long as on the PC: %s" % ("yes, all %d" % len(pc) if not bad else "NO: %s" % ", ".join(bad)))
-sys.exit(1 if bad else 0)
-CAM
-fi
-if [ "${PY_RC}" = 0 ] && [ "${FC_RC}" = 0 ] && [ "${AN_RC}" = 0 ] && [ "${CAM_RC}" = 0 ]; then
-    f180_log "qemu: Fission APK passed (Python probe, FreeCAD + Fission, bindings, toolpaths)"
+if [ "${PY_RC}" = 0 ] && [ "${FC_RC}" = 0 ] && [ "${AN_RC}" = 0 ]; then
+    f180_log "qemu: Fission APK passed (Python probe, FreeCAD + Fission, bindings)"
     exit 0
 fi
-f180_log "qemu: Fission APK FAILED (Python probe ${PY_RC}, FreeCAD ${FC_RC}, checks ${AN_RC}, toolpaths ${CAM_RC})"
+f180_log "qemu: Fission APK FAILED (Python probe ${PY_RC}, FreeCAD ${FC_RC}, checks ${AN_RC})"
 exit 1

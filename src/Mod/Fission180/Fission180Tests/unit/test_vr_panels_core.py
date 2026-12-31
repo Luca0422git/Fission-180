@@ -221,17 +221,6 @@ def plane_point(pose, x, y):
     return m.pose_apply(m.pose_inverse(FRAME), m.pose_apply(pose, (x, y, 0.0)))
 
 
-class HeldStill(unittest.TestCase):
-    """core.held_still: a trigger pull's jerk on a drawing or a schematic is a click, not a drag."""
-
-    def test_when(self):
-        self.assertTrue(core.held_still(0.0, 9.0, 11.5))
-        self.assertTrue(core.held_still(10.0, 0.1, 11.5))
-        self.assertFalse(core.held_still(10.0, 0.5, 11.5))  # (held on: a slow drag)
-        self.assertFalse(core.held_still(15.0, 0.1, 11.5))  # (further: a quick one)
-        self.assertTrue(core.held_still(2.0, 5.0, 11.5))
-
-
 class Placement(unittest.TestCase):
     """Luca: "I would like them to be connected to my left controller. If we could align that box
     to the left side of the left controller ... I want all the dialog boxes and options to be
@@ -306,15 +295,6 @@ class XPanel(unittest.TestCase):
     def test_tall_browser_is_shrunk(self):
         _timeline, browser = core.x_sizes((300, 40), (300, 1400))
         self.assertTrue(near(browser[1], core.BROWSER_MAX_H))
-
-    def test_the_animation_timeline_has_a_size_of_its_own(self):
-        """Its bars, buttons and tabs are smaller than a browser's row: 640 pixels across the whole
-        width there is, whatever the browser under it has."""
-        for browser_px in ((300, 500), (300, 1400)):
-            timeline, browser = core.x_sizes((640, 168), browser_px, core.ANIMATION_PX_PER_M)
-            self.assertTrue(near(timeline, (0.4, 0.105)), timeline)
-            self.assertEqual(browser, core.x_sizes((640, 40), browser_px)[1])
-        self.assertTrue(core.x_sizes((1800, 168), (300, 500), core.ANIMATION_PX_PER_M)[0][0] <= core.X_WIDTH)
 
     def test_layout_is_an_l(self):
         corner = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))

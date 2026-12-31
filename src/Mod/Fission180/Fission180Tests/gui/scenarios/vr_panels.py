@@ -905,15 +905,10 @@ def home_screen():
     # then stayed in front of the design for all that follows)
     s["design_sub"] = next(sub for sub in area.subWindowList() if sub is not home_ui.subwindow())
     screens = s["panels"].windows.screens
-    screen = screens.screen  # (one big screen for every flat page: which one, state() says)
-
-    def home_shown():
-        return screens.state()["home"]
-
-    h.check("no Home screen while the design is in front", not home_shown() and not screen.shown(), screens.state())
+    h.check("no Home screen while the design is in front", not screens.home.shown())
     home_ui.show()
-    h.wait_for(lambda: tick() or home_shown(), "the Home tab in front: the Home screen in VR")
-    panel = screen.panel
+    h.wait_for(lambda: tick() or screens.home.shown(), "the Home tab in front: the Home screen in VR")
+    panel = screens.home.panel
     page = home_ui.view()
     h.check("the Home screen shows the desktop's Home page", panel.widget is page)
     h.check("...in the room (not on a controller)", panel.parent == ctx.room.overlay)
@@ -933,12 +928,12 @@ def home_screen():
     h.wait_for(lambda: tick() or (page.search.hasFocus() and keyboard.visible() and keyboard.field is page.search),
                "the trigger on Home's search box: it has the keyboard, VR's keyboard comes for it")
     h.check("...not the number pad, and no typing note over the screen (VR's keyboard types words)",
-            not (s["keypad"].visible() and s["keypad"].field is page.search) and screen.note is None,
-            (s["keypad"].field, screen.note))
+            not (s["keypad"].visible() and s["keypad"].field is page.search) and screens.home.note is None,
+            (s["keypad"].field, screens.home.note))
     type_on_keyboard(["Enter"])  # (as a person ends it: Enter on the keyboard)
     h.wait_for(lambda: tick() or not keyboard.visible(), "Enter on VR's keyboard: it steps aside")
     area.setActiveSubWindow(s["design_sub"])
-    h.wait_for(lambda: tick() or not screen.shown(), "the design's tab in front: the Home screen goes")
+    h.wait_for(lambda: tick() or not screens.home.shown(), "the design's tab in front: the Home screen goes")
     h.check("...its panel is gone", panel.destroyed)
     h.check("...and it is the design that is in front", s["design_sub"].isMaximized())
     tick()

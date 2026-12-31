@@ -183,10 +183,6 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   the first one is kept as the storyboard's first view. With the playhead in the scratch
   zone the view is only stored once the storyboard has views. Scrubbing and playing turn
   the camera between the views (the point looked at moves in a line, the direction slerps).
-- **In a VR headset** (since 2026-12-31): the timeline's widget is mirrored on the X panel in the design timeline's place
-  (`vr_windows._animation_timeline`) with a layout of its own (`animation_timeline_ui.TimelinePanel.for_headset`: 640 points wide
-  = 40 cm, wider ends of a bar to take hold of, at most six rows in sight). Playing shows every picture of the headset, or as often as
-  leaves it two thirds of its time (`animation_ui._pace`). The headset is the view: View records nothing and plays nothing there.
 - **Publish Video**: frames are rendered from the 3D view off screen, one per 1/fps of each
   storyboard, both ends included. No encoder comes with FreeCAD on Windows: the Windows build
   is made from the conda recipe (`package/rattler-build/recipe.yaml`: `qt6-main`, `vtk`),

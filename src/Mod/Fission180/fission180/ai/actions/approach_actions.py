@@ -488,7 +488,7 @@ def show_workspace(ctx, args):
         from ... import render_ui
 
         if not render_ui.enter_workspace():
-            raise UserError(("Fission 180 could not show RENDER (a dialog is open?). %s" % (render_ui.problem() or "")).strip())
+            raise UserError("Fission 180 could not show RENDER (a dialog is open?).")
         if render_ui.problem():
             note = " " + render_ui.problem()
     elif ws == "generative":

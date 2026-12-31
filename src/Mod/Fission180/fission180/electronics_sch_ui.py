@@ -12,12 +12,11 @@ Here: the page and the commands of the ribbon. The tools: electronics_sch_tools.
 picture: electronics_sch_draw.py."""
 
 import json
-import sys
 import time
 
 import FreeCAD as App
 
-from . import commands, electronics, electronics_probe, electronics_tabs, electronics_ui, log, pointer, warn
+from . import commands, electronics, electronics_probe, electronics_tabs, electronics_ui, log, warn
 from . import electronics_sch_draw as sch_draw
 from . import electronics_sch_tools as tools
 from .compat import QtCore, QtGui, QtWidgets
@@ -1152,11 +1151,7 @@ class SchematicPage(EditorPage):
         entries = [None if one is None else (one[0], lambda side=one[1]: self.align_to(uids, side), ready) for one in sides]
         entries += [None, ("To the Grid", lambda: self.to_grid(self.uids()), True if self.uids() else "Choose something first")]
         fill_menu(menu, entries)
-        spot = pointer.global_pos()
-        vr = sys.modules.get("fission180.vr_view")
-        if vr is not None and vr.running() and not pointer.in_event():  # (chosen on VR's palette: the mouse is anywhere)
-            spot = self.canvas.mapToGlobal(self.canvas.rect().center())
-        menu.popup(spot)
+        menu.popup(QtGui.QCursor.pos())
         return menu
 
     def align_to(self, uids, side):

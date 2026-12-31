@@ -424,20 +424,9 @@ if flavor == "fission":
     else:
         app_defs = subprocess.run([nm, "-D", "--defined-only", os.path.join(tmp, "lib", app_lib)],
                                   capture_output=True, text=True).stdout
-        for sym in ("fission180_app_main", "fission180_app_console", "readlink", "_ZN14QSurfaceFormat16setDefaultFormatERKS_"):
+        for sym in ("fission180_app_main", "readlink", "_ZN14QSurfaceFormat16setDefaultFormatERKS_"):
             if not re.search(r" T %s$" % re.escape(sym), app_defs, re.M):
                 bad("libfission180_app.so does not define %s" % sym)
-    cmd_lib = "libfission180_cmd.so"   # the program that makes toolpaths (native/fission_cmd.cpp)
-    if cmd_lib not in own:
-        bad("no %s (FreeCAD without a window)" % cmd_lib)
-    else:
-        head = subprocess.run([readelf, "-l", os.path.join(tmp, "lib", cmd_lib)], capture_output=True, text=True).stdout
-        if "/system/bin/linker64" not in head:
-            bad("%s is not a program (no interpreter /system/bin/linker64)" % cmd_lib)
-        cmd_defs = subprocess.run([nm, "-D", "--defined-only", os.path.join(tmp, "lib", cmd_lib)],
-                                  capture_output=True, text=True).stdout
-        if "QStandardPaths16writableLocation" not in cmd_defs:
-            bad("%s does not answer Qt's question for the user's folders" % cmd_lib)
     if outside1 or modules_in_g1:
         bad("group 1 (libfission180_app.so): core libraries missing %s, modules in it %s" % (outside1, modules_in_g1))
     if outside2:
@@ -460,8 +449,6 @@ if flavor == "fission":
          and "share/doc/opencascade/LICENSE_LGPL_21.txt" in home_files
          and "share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt" in home_files, ""),
         ("pivy", module_links("/pivy/") > 0 and "lib/python3.11/site-packages/pivy/__init__.pyc" in home_files, ""),
-        ("PyYAML (FreeCAD's CAM reads its cutting tools with it)",
-         "lib/python3.11/site-packages/yaml/__init__.pyc" in home_files, ""),
         ("Fission180XR (VR)", has_link("Fission180XR.so"), ""),
     ]
 missing = [what for what, ok, _ in required if not ok]

@@ -136,15 +136,8 @@ your own folder, and a message says where.
 ## If the commands are greyed
 
 The renderer is a program of its own in the folder `fission180-renderer`. A build of Fission 180 made before the
-renderer was added does not have it; then **Render** and **Scene Settings** are greyed and their tooltips say why.
-
-On a **Quest headset** and an **Android phone** there is no renderer, so the Render workspace is not offered there: the
-workspace menu says that it is on the PC. A design with scene settings and lamps opens there and keeps them.
-
-**In a PC's VR** Render works: **≡ > Render**, then **Y** for its tools. The dialogs and the finished picture are panels in the
-headset. The picture shows the design as the 3D view of Fission's window has it, not as your head sees it, and **In-canvas
-Render** shows its picture in that window only (a message says so). In **Lamps**, point at the design and pull the right
-trigger to aim the lamp there; the lines that show where a lamp stands are in the window only.
+renderer was added does not have it; then **Render** and **Scene Settings** are greyed and their tooltips say why. The
+same on a Quest headset or an Android phone: there is no renderer for them, open the design on a PC.
 
 To add it by hand to a build that lacks it (Windows and Linux):
 

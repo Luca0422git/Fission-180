@@ -869,10 +869,6 @@ def default_folder(doc=None):
     try:
         if doc is not None and doc.FileName:
             return os.path.dirname(doc.FileName)
-        from . import versions_ui
-
-        if os.path.isdir(versions_ui.QUEST_DESIGNS_FOLDER or ""):
-            return versions_ui.QUEST_DESIGNS_FOLDER  # (Android: Documents, where the designs go)
     except Exception:
         pass
     home = os.path.expanduser("~")

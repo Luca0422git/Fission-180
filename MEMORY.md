@@ -66,13 +66,6 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     scroll every time I open the menu". The ≡ menu is 42 x 25 cm instead of 26 x 59 (`vr_menus_core.Menu`: designs side by side, one row for each kind of thing, the draw
     styles on the Display & grid page, `lower` lays a page's groups out in rows or columns, whichever is less tall), and `vr_windows.timeline_region` leaves out the
     empty rest above and below the steps too (the Quest's window stretches the bar). `test_short_and_wide` holds the sizes. Luca has seen pictures, not the headset yet.
-  - **Also waiting for the next update (0.1.0-beta.7.2.1): the Quest's big screens.** Luca, 2026-12-31: "fix home page. add drwaings and electronics. for any of the big flat screen
-    scenarios, have the screen start off in front of you, but allow the user to move and resize the screen just as they would with the objects and workspace".
-    Home shows on the Quest at start and under ≡ > Home (the start card is only there when no page at all is in front; the ≡ menu's Recent page is gone, Home has them);
-    what cannot work there is left out of the page (`home_ui.LEAVE_OUT`). Drawings and electronics are offered again (`quest_shell_core.LEFT_OUT_*` keep printing and DWG).
-    All flat pages, in PC VR too, are one screen (`vr_home.py`, `vr_home_core.ScreenGrab`: the world's own grab, `vr_math.WorldGrab`): 1 m away, at most 1.4 x 0.8 m, 21 cm to
-    8.4 m by the grips, its size kept (`VRScreenSize`). It grows in its own place and not about the hands: about the hands, twice the size would go further away and look only
-    1.25 times as large. Tests: `quest_pages_steps.py` (QP1 to QP6). Not tried on a real Quest: how sharp the text is there, and what a new picture costs (its log says both).
   - **Next (Luca, 2026-12-30, "when all of this is over"):** iterate on the random design generator. So far it varies a block with pocket, boss, pattern, holes, chamfers and
     fillets, and a few brackets and tubes; not sheet metal at large, assemblies, drawings, shells, drafts, surfaces. Wait until Luca comes back to it.
   - **Known, for later:** a rounded Thicken computed without its dialog still blocks (up to 27 s in rare parts); a drawing sheet after an edit blocks 2 to 3 s at a time

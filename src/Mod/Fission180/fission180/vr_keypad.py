@@ -43,7 +43,7 @@ tool's box gets them through the 3D view, as the pad's.
 """
 
 from . import vr_keypad_core as core
-from . import focus_chain, pointer, vr_look, vr_paint
+from . import vr_look, vr_paint
 from . import vr_panels as vp
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -284,40 +284,6 @@ def _end(field):
         edit.end(False)
 
 
-def _over_the_sketch(field):
-    """A sketch tool's size box: one that floats over the 3D view while a sketch is open."""
-    try:
-        import FreeCADGui as Gui
-
-        gdoc = Gui.ActiveDocument
-        edit = gdoc.getInEdit() if gdoc is not None else None
-        if edit is None or not edit.isDerivedFrom("SketcherGui::ViewProviderSketch"):
-            return False
-        above = field.parentWidget()
-        while above is not None and not above.inherits("Gui::View3DInventor"):
-            above = above.parentWidget()
-        return above is not None
-    except Exception:
-        return False
-
-
-def send_key(field, event):
-    """A key to a field, handed over just after the VR frame (the number pad's and vr_keyboard's)."""
-    if _over_the_sketch(field):
-        vp.call_later(lambda: _type_over_sketch(field, event))
-    else:
-        vp.send_later(field, event)
-
-
-def _type_over_sketch(field, event):
-    """A key for such a box. FreeCAD puts the shape's next point at the size typed, picks what lies there in the
-    3D view and ties the point to it: seen with the laser's camera, as the clicks. With the view's own, zoomed out
-    as it may be, a circle 1 cm away was near enough, and it pulled a rectangle typed as 42 x 21 out of its place."""
-    if vp.alive(field):
-        with pointer.looking_as(pointer.last_spot()):
-            QtWidgets.QApplication.sendEvent(field, event)
-
-
 def _sketch_keys(field):
     """Fission's sketch keys on FreeCAD's on-screen field (sketch_mode.watch_field): Qt does
     not tell Fission a field took the keyboard while Fission is not the desktop's active
@@ -359,20 +325,20 @@ def _next_value(field):
             if isinstance(parent, QtWidgets.QAbstractItemView):
                 return None
             parent = parent.parentWidget()
-        passed = []  # (Tab would stop there)
-
-        def look(widget):
-            if field.isAncestorOf(widget) or not widget.isVisible() or not widget.isEnabled():
+        natural, widget = True, field.nextInFocusChain()
+        for _ in range(2000):
+            if widget is None or widget is field:
                 return None
-            found = value_field(widget) if home.isAncestorOf(widget) else None
+            if field.isAncestorOf(widget) or not widget.isVisible() or not widget.isEnabled():
+                widget = widget.nextInFocusChain()
+                continue
+            inside = home.isAncestorOf(widget)
+            found = value_field(widget) if inside else None
             if found is not None and found is not field:
-                return (found if passed else None,)
+                return None if natural else found
             if vp._value(widget.focusPolicy()) & vp._value(QtCore.Qt.TabFocus):
-                passed.append(True)
-            return None
-
-        found = focus_chain.along(field, look)
-        return found[0] if found is not None else None
+                natural = False  # (Tab would stop here)
+            widget = widget.nextInFocusChain()
     except RuntimeError:
         pass
     return None
@@ -698,7 +664,7 @@ class Layer:
     @staticmethod
     def _key(target, key, text, modifiers=QtCore.Qt.NoModifier):
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-            send_key(target, QtGui.QKeyEvent(kind, key, modifiers, text))
+            vp.send_later(target, QtGui.QKeyEvent(kind, key, modifiers, text))
 
     def close(self):
         self._closed = True

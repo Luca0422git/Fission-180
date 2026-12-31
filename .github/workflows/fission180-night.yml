@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fission 180: one night of random parts (tools/fission180/night/README.md): each part is made in Fission 180 and
+# calculated with plain maths, and the two are compared. Three nights after a big update or after the parts are made up
+# another way; a fourth one says so and stops. It finds bugs, so what it finds never turns it red, and no release waits
+# for it: when a build needs the home server, the night steps aside.
+# Started by hand or by Claude (workflow_dispatch) only: docs/fission180/self-hosted-runner.md.
+name: Fission 180 night
+
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "How long (a night shorter than four hours does not count as one of the three)"
+        type: string
+        default: "8"
+      seed:
+        description: "Which parts are made up (empty: the number of this run, so other ones each time)"
+        type: string
+        default: ""
+      workers:
+        description: "So many go through the tools at the same time"
+        type: string
+        default: "5"
+      hands:
+        description: "So many click and type in a window at the same time"
+        type: string
+        default: "2"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: fission180-night
+
+jobs:
+  night:
+    name: Random parts
+    runs-on: [self-hosted, fission180-build]
+    timeout-minutes: 660
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOURS: ${{ inputs.hours }}
+      SEED: ${{ inputs.seed || github.run_number }}
+      WORKERS: ${{ inputs.workers }}
+      HANDS: ${{ inputs.hands }}
+    steps:
+      - name: Checkout (a folder of its own beside the build's)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          path: night
+          fetch-depth: 1
+          submodules: false
+          sparse-checkout: |
+            src/Mod/Fission180
+            tools/fission180
+
+      - name: The night
+        id: night
+        run: |
+          rm -rf night-output
+          night/tools/fission180/night/night.sh night-output
+
+      - name: What came of it
+        if: always() && steps.night.outputs.name
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ${{ steps.night.outputs.name }}
+          path: night-output/
+          retention-days: 90

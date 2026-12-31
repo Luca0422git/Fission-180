@@ -96,13 +96,6 @@ if(F180_FLAVOR STREQUAL "fission")
     target_link_libraries(fission180_app PRIVATE "${F180_CXX_SHARED}" ${_f180_qt_first}
                           python3.11 ${F180_PRELOAD_LIBS} ${F180_FREECAD_EXTRA_LIBS}
                           Qt6::Core Qt6::Gui Qt6::Widgets log dl)
-    # libfission180_cmd.so: a program under a library's name (native/fission_cmd.cpp says why): FreeCAD without a
-    # window, which makes the toolpaths next to Fission. -rdynamic: its answers for Qt come before Qt's own.
-    add_executable(fission180_cmd native/fission_cmd.cpp)
-    set_target_properties(fission180_cmd PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
-                          OUTPUT_NAME "fission180_cmd" PREFIX "lib" SUFFIX ".so" SKIP_BUILD_RPATH ON)
-    target_link_libraries(fission180_cmd PRIVATE Qt6::Core dl)
-    target_link_options(fission180_cmd PRIVATE -rdynamic)
 endif()
 
 set_target_properties(Fission180 PROPERTIES

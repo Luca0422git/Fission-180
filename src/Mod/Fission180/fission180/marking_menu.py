@@ -31,8 +31,8 @@ _last_menu = {"widget": None}
 # Entries for what is under the mouse, added under the list by other areas: fn(global QPoint)
 # -> [ribbon_config items] (rebuild_ui: a body's "Rebuild with Timeline (AI)...", beta 3)
 CONTEXT_ITEMS = []
-# QUEST HOOK (fission180/quest_shell.py sets it; None on a PC): what the ring and the list leave out
-# (what only moves the 3D view's camera: nobody in the headset sees it; what is on the PC)
+# QUEST HOOK (fission180/quest_shell.py sets it; None on a PC): what the list leaves out (what only moves
+# the 3D view's camera: nobody in the headset sees it)
 LEAVE_OUT = None
 
 
@@ -75,8 +75,6 @@ class MarkingMenu(QtWidgets.QWidget):
             ring[OK_SLOT] = cfg.item("OK", "__ok__", "finish_sketch")
             ring[CANCEL_SLOT] = cfg.item("Cancel", "__cancel__", "cancel")
         for i, entry in enumerate(ring):
-            if LEAVE_OUT is not None and LEAVE_OUT.left_out_entry(entry):
-                continue  # (its place on the ring stays free: the others keep theirs)
             angle = math.radians(90 - 45 * i)  # N first, clockwise
             pos = mid + QtCore.QPoint(int(RADIUS * math.cos(angle)), int(-RADIUS * math.sin(angle)))
             self.slots.append(self._slot(entry, pos, available))

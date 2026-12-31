@@ -754,7 +754,9 @@ def _wrong(
         _note_right(obj, prop, records)
     for e, k, linked, short, rec, lost in wrong:
         used = taken.setdefault(linked.Name, set())
-        result = pattern_copies.find_again(linked, finder.pool_of(linked.Shape, linked), rec, used)
+        pool = finder.pool_of(linked.Shape, linked)
+        result = pattern_copies.find_again(linked, pool, rec, used)
+        result = finder.on_its_plane(result, prop, pool, rec)
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
         sure = result.why in finder.SURE + (finder.TOGETHER,)
         if result.name is None or ((strict or (lost and not near)) and not sure):
@@ -940,7 +942,9 @@ def _of_before(obj):
 
 
 def _numbering(shape):
-    """(has element names, faces, edges) of a shape, None for no shape."""
+    """(has element names, faces, edges, outlines) of a shape, None for no shape. (A tunnel through a block that a lower
+    top opens all along: its ceiling is gone and the top is in two, so as many faces and edges as before. The outlines of
+    the two sides are fewer: random parts, 2026-12-31, a Shell that left one half of the top closed.)"""
     if shape is None or shape.isNull():
         return None
     faces = shape.countElement("Face")
@@ -952,7 +956,7 @@ def _numbering(shape):
         if not name or _NUMBERED.match(name):
             named = False
             break
-    return (named, faces, shape.countElement("Edge"))
+    return (named, faces, shape.countElement("Edge"), shape.countElement("Wire"))
 
 
 def _renumbered(obj, before, skip=None, below=None, renamed=()):
@@ -1111,13 +1115,16 @@ def _link_again(obj):
 
 
 def state_of(doc):
-    """Which elements the steps of `doc` have picked now, to tell a state seen before."""
+    """Which elements the steps of `doc` have picked now, to tell a state seen before. (With the sketches that were
+    taken off a face that is gone: the same picks, and yet another state, that wants computing. Without it a hole
+    went off with a step it had nothing to do with; the night runs, 2026-12-31.)"""
+    steps = _steps_of_bodies(doc)
     return tuple(
         (obj.Name, prop, tuple((o.Name, sub) for o, sub in _picks(obj, prop)))
-        for obj in _steps_of_bodies(doc)
+        for obj in steps
         if watched(obj) or (_own(obj) and not _off(obj))
         for prop in _link_props(obj)
-    )
+    ) + tuple(obj.Name for obj in steps if sketch_kept.kept(obj))
 
 
 def refind(obj, props=None, exact=False):
@@ -1289,9 +1296,8 @@ def reattach(doc):
                 if not (sub.startswith("?") or not curves._exists(linked, short)):
                     continue
                 rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
-                found = (
-                    finder.find_again(finder.pool_of(linked.Shape, linked), rec) if rec else None
-                )
+                pool = finder.pool_of(linked.Shape, linked)
+                found = finder.on_its_plane(finder.find_again(pool, rec), prop, pool, rec) if rec else None
                 there = there and found is not None and found.why in finder.SURE
             if there and curves.refind(sketch, [prop], memory=PICKS):
                 changed = True

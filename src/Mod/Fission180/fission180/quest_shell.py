@@ -1,48 +1,45 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The Quest's shell: what Quest mode changes in the program around the design (the rules and
 why: fission180/quest_shell_core.py; Luca's choices for the first Quest version, 2026-12-14: a
-proper modeling program, with Simulation, DWG and video export left on the PC; Home, drawings and
-Electronics are on the Quest since 2026-12-31, as screens in the room (vr_home), and Manufacture too,
-FreeCAD's CAM module being in the APK). quest_mode.at_gui_init calls install(); on a PC nothing here ever runs, and every module it
+proper modeling program, with drawings, Simulation, Manufacture, DWG and video export left on the
+PC). quest_mode.at_gui_init calls install(); on a PC nothing here ever runs, and every module it
 adjusts keeps its PC behaviour (its QUEST HOOK's default).
 
 What it puts in place, each one when its module is imported (quest_mode_core.AfterImport: nothing
 is loaded early for this), or at once when it already is:
 
-- VR (vr_view): the start card is one of VR's layers (vr_start_card: "≡ › Home, New or Open"
-  while nothing at all is in front, Home's tab closed too);
-- the ≡ menu and the Y palette (vr_menus): the workspaces and toolbar tabs the Quest leaves out
-  (quest_shell_core), Publish Video, Print and the palette's VR item not offered; one line says which are on
-  the PC;
-- the Home page (home_ui): without AI control, + Add an AI and + Connect a cloud or NAS (HOME_LEFT_OUT: no
-  other AI app and no cloud program runs in the headset); Open AI panel, its chat with your own key, stays;
-- the marking menus (A) and the command search (a keyboard's S): the same left out; simulation_ui,
-  generative_ui, render_ui: entering one of these workspaces by a route that is left (the AI)
-  only says where they are (quest_shell_core.QUEST_REFUSED), and Ctrl+] passes them by (ribbon_ui);
+- VR (vr_view): the start card is one of VR's layers (vr_start_card: "≡ › New, Open or Recent"
+  while no design is in front); the PC's Home screen in VR (vr_home, the VR round 4) is off
+  (vr_home_core.HOME_SCREEN): the start card and Recent are the Quest's Home, nothing twice;
+- the ≡ menu and the Y palette (vr_menus): Recent in Home's place on the quick-access row, with
+  its page of Home's recent designs; the Simulation, Manufacture and Generative Design workspaces, the drawing,
+  simulation, manufacture and generative toolbar tabs, New Drawing, Publish Video and the palette's VR item
+  not offered; the document rows only the designs (no Home tab, no drawing sheet); one line says
+  "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC";
+- the browser (browser_core): no Drawings folder, no Create Drawing (a design's drawings are kept);
 - updates (update_ui): the check looks for a newer release's .apk instead of the PC's files
   (fission180/android_update.py): at start (once a day) and on Check for Updates a box "Fission 180
   X is out." [Update now] [Later]; Update now has the headset's browser download the .apk, which
   installs over this app; when no browser opens, how to install it by hand (UPDATES_TEXT);
 - folders (export_ui): the "Open the folder" boxes unticked and hidden, 3D Print and Save As Mesh
-  save a file only, no DWG in the Export dialog; Post Process and Setup Sheet without "Open ... when
-  done" (on a phone too: Android has no editor for it); "Show in Folder" (versions_ui, home_ui) and
+  save a file only, no DWG in the Export dialog; "Show in Folder" (versions_ui, home_ui) and
   Scripts and Add-Ins' "Open File Location" (scripts_ui) say where the file is instead of opening
   a folder window (the Quest has none).
 
 On a phone or tablet (flat mode: the same APK, Fission's normal window on the screen) only
 install_phone runs, from flat_mode.at_gui_init: what the phone cannot do is not offered
-(quest_shell_core.PHONE: no FEM in the APK, DWG export needs a PC program):
+(quest_shell_core.PHONE: no FEM and no CAM in the APK, DWG export needs a PC program):
 
-- the ribbon (ribbon_ui): no Simulation, Generative Design or Render in the workspace menu, one line there says
-  "Simulation, Generative Design and Render are on the PC"; their tabs are never made; Export DWG not in the
+- the ribbon (ribbon_ui): no Simulation, Generative Design or Manufacture in the workspace menu, one line there says
+  "Simulation, Generative Design and Manufacture are on the PC"; their tabs are never made; Export DWG not in the
   DRAWING tab's EXPORT menu (nor as a pinned icon);
 - the command search (search_ui) and Preferences' keyboard shortcuts (preferences_ui): none of
   their commands, nor Export DWG; the Export dialog (export_ui): no DWG;
 - updates (update_ui): the same check as on the Quest (a newer .apk offered, the browser downloads
   it; PHONE_UPDATES_TEXT when no browser opens);
-- simulation_ui / generative_ui / render_ui: entering one of these workspaces, by whatever route is left (an old
+- simulation_ui / manufacture_ui / generative_ui: entering one of these workspaces, by whatever route is left (an old
   shortcut, the AI), only says where they are (quest_shell_core.PHONE_REFUSED). A design with a
-  study or scene settings opens and keeps them; drawings stay.
+  study or a setup opens and keeps them; drawings stay.
 
 Every wrapper keeps the original as __wrapped__. Never lets an exception out: one log line, the
 rest still goes in.
@@ -139,18 +136,19 @@ def _vr_view(module):
     _done("vr_view: the start card")
 
 
+def _vr_home_core(module):
+    _hook(module, "HOME_SCREEN", False)
+
+
 # -- the ≡ menu and the palette -------------------------------------------------------------------
 def _vr_menus(module):
+    _hook(module, "QUICK", core.QUICK)
     _hook(module, "LEAVE_OUT", core)
     _hook(module, "LEAVE_OUT_VIEW", core.CAMERA)
 
 
 def _marking(module):
-    _hook(module, "LEAVE_OUT", core.MARKING)
-
-
-def _search(module):
-    _hook(module, "LEAVE_OUT", core.SEARCH)
+    _hook(module, "LEAVE_OUT", core.CAMERA)
 
 
 def _view_fit(module):
@@ -163,6 +161,11 @@ def _fit_in_vr(box):
     ctx = vr_view.context() if vr_view is not None else None
     if ctx is not None:
         ctx.fit_world(((box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)))
+
+
+# -- the browser ----------------------------------------------------------------------------------
+def _browser_core(module):
+    _hook(module, "DRAWINGS", False)
 
 
 # -- updates --------------------------------------------------------------------------------------
@@ -212,10 +215,6 @@ def _export_ui(module):
     _hook(module, "DESKTOP", False)
 
 
-def _post_ui(module):
-    _hook(module, "EDITOR", False)
-
-
 def _where(path, is_folder=False):
     folder = path if is_folder or os.path.isdir(path or "") else os.path.dirname(path or "")
     _tell(core.where_text(folder))
@@ -242,7 +241,6 @@ def _home_ui(module):
         return _open_folder
 
     _wrap(module, "_open_folder", make)
-    _hook(module, "LEAVE_OUT", core.HOME_LEFT_OUT)
 
 
 def _scripts_ui(module):
@@ -256,54 +254,17 @@ def _scripts_ui(module):
     _wrap(module, "open_location", make)
 
 
-# -- workspaces that are on the PC -------------------------------------------------------------------
-def _no_workspace(refused):
-    """enter_workspace of a workspace that is not on this device: says so (`refused`)."""
-
-    def hook(module):
-        def make(original):
-            def enter_workspace(*_args, **_kwargs):
-                """The Quest, a phone or tablet: this workspace is on the PC (the APK has no FEM
-                and no renderer); says so, and the design stays where it is."""
-                try:
-                    from . import commands
-
-                    commands.tell(refused)  # (it logs it too)
-                except Exception as exc:
-                    log(refused)
-                    _once("tell", "%s: a message could not be shown (%s)" % (STATE["who"], exc))
-                return False
-
-            return enter_workspace
-
-        _wrap(module, "enter_workspace", make)
-
-    return hook
-
-
-def _ribbon_ui(module):
-    _hook(module, "ELSEWHERE", core.QUEST)  # (Ctrl+] passes them by)
-
-
-_quest_no_workspace = _no_workspace(core.QUEST_REFUSED)
-_phone_no_workspace = _no_workspace(core.PHONE_REFUSED)
-
-
 # module name -> what goes in when it is imported (or at once if it already is)
 HOOKS = {
     "fission180.vr_view": _vr_view,
+    "fission180.vr_home_core": _vr_home_core,
     "fission180.vr_menus": _vr_menus,
     "fission180.marking_menu": _marking,
     "fission180.sketch_marking": _marking,
-    "fission180.ribbon_ui": _ribbon_ui,
-    "fission180.search_ui": _search,
-    "fission180.simulation_ui": _quest_no_workspace,
-    "fission180.generative_ui": _quest_no_workspace,
-    "fission180.render_ui": _quest_no_workspace,
     "fission180.view_fit": _view_fit,
+    "fission180.browser_core": _browser_core,
     "fission180.update_ui": _update_ui,
     "fission180.export_ui": _export_ui,
-    "fission180.manufacture_post_ui": _post_ui,
     "fission180.versions_ui": _versions_ui,
     "fission180.home_ui": _home_ui,
     "fission180.scripts_ui": _scripts_ui,
@@ -339,13 +300,32 @@ def install():
     quest_mode.at_gui_init, Quest mode only."""
     _put_in(HOOKS, "finder")
     STATE["installed"] = True
-    log("Quest mode: the Quest's shell: %s, DWG and video export too; updates as a new .apk; no folder windows"
-        % core.ON_THE_PC)
+    log("Quest mode: the first Quest version's shell: a start card in VR, Recent on the ≡ menu; drawings, "
+        "Simulation, Generative Design, Manufacture, DWG and video export left on the PC; updates as a new .apk; no folder windows")
 
 
 # -- a phone or tablet (flat mode): what it cannot do is not offered ---------------------------------
 def _phone_leave_out(module):
     _hook(module, "LEAVE_OUT", core.PHONE)  # (a PHONE HOOK the module has: None on a PC)
+
+
+def _phone_no_workspace(module):
+    def make(original):
+        def enter_workspace(*_args, **_kwargs):
+            """A phone or tablet: this workspace is on the PC (the APK has no FEM and no CAM); says
+            so, and the design stays where it is."""
+            try:
+                from . import commands
+
+                commands.tell(core.PHONE_REFUSED)  # (it logs it too)
+            except Exception as exc:
+                log(core.PHONE_REFUSED)
+                _once("tell", "Flat mode: a message could not be shown (%s)" % exc)
+            return False
+
+        return enter_workspace
+
+    _wrap(module, "enter_workspace", make)
 
 
 # module name -> what goes in on a phone or tablet
@@ -354,11 +334,10 @@ PHONE_HOOKS = {
     "fission180.search_ui": _phone_leave_out,
     "fission180.preferences_ui": _phone_leave_out,
     "fission180.export_ui": _phone_leave_out,
-    "fission180.manufacture_post_ui": _post_ui,
     "fission180.update_ui": _android_updates(core.PHONE_UPDATES_TEXT),
     "fission180.simulation_ui": _phone_no_workspace,
+    "fission180.manufacture_ui": _phone_no_workspace,
     "fission180.generative_ui": _phone_no_workspace,
-    "fission180.render_ui": _phone_no_workspace,
 }
 
 
@@ -369,7 +348,7 @@ def install_phone():
     STATE["who"] = "Flat mode"
     _put_in(PHONE_HOOKS, "phone_finder")
     STATE["phone"] = True
-    log("Flat mode: %s (no FEM and no renderer in the app); DWG export too (it needs a program on a PC)"
+    log("Flat mode: %s (no FEM, no CAM in the app); DWG export too (it needs a program on a PC)"
         % core.ON_THE_PHONE)
 
 

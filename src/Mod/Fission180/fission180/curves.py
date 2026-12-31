@@ -434,6 +434,7 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     if rec:
                         pool = finder.pool_of(linked.Shape, linked)
                         result = pattern_copies.find_again(linked, pool, rec, taken)
+                        result = finder.on_its_plane(result, prop, pool, rec)
                         if result.name is None and some_picks.by_number(feature, prop) and short not in taken:
                             if finder.drawn_anew(pool, short, rec):
                                 result = finder.Found(short, finder.ANEW)

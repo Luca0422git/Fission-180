@@ -301,17 +301,6 @@ def double_slop(width_px, width_m):
     return max(Clicks.SLOP, DOUBLE_SLOP_M * float(width_px) / float(width_m))
 
 
-STILL_S = 0.4  # a press this young ...
-STILL_PX = 3.0  # (what a hand on a mouse never does without meaning it, at any age)
-
-
-def held_still(moved_px, held_s, slop_px):
-    """True while a press on a big screen is a click, not a drag yet: a trigger pull jerks the laser (as
-    vr_pointer_core.click_still for the 3D view), and a jerk of a few pixels moved a drawing's view or a part of
-    a schematic that was only clicked. slop_px: what a jerk comes to there (vr_home_core.laser_reach_px)."""
-    return moved_px <= STILL_PX or (0.0 <= held_s < STILL_S and moved_px <= slop_px)
-
-
 class Clicks:
     """Two presses of the same button on the same panel, close together in time and place, are
     a double click (Qt then sends a double-click event after the second press). now: the VR
@@ -400,20 +389,18 @@ X_WIDTH = 0.40  # the timeline across the top, at most this wide (metres)
 X_GAP = 0.008  # between the timeline and the browser
 BROWSER_PX_PER_M = 2000.0  # 13 px text is 6.5 mm: readable at arm's length
 BROWSER_MAX_H = 0.34
-ANIMATION_PX_PER_M = 1600.0  # the ANIMATION workspace's timeline: its bars and buttons are smaller than a browser's row
 X_RIGHT = 0.06  # the L's top-left corner: right of the hand,
 X_ABOVE = 0.03  # the browser's bottom this far up the plane from it
 
 
-def x_sizes(timeline_px, browser_px, timeline_density=None):
+def x_sizes(timeline_px, browser_px):
     """((w, h) of the timeline, (w, h) of the browser) in metres, for their sizes in pixels.
     The browser keeps BROWSER_PX_PER_M (smaller only when it would be taller than
-    BROWSER_MAX_H); the timeline shares that size per pixel (or has its own, timeline_density
-    pixels a metre), but is never wider than X_WIDTH."""
+    BROWSER_MAX_H); the timeline shares that size per pixel, but is never wider than X_WIDTH."""
     bw, bh = max(float(browser_px[0]), 1.0), max(float(browser_px[1]), 1.0)
     density = max(BROWSER_PX_PER_M, bh / BROWSER_MAX_H)
     tw, th = max(float(timeline_px[0]), 1.0), max(float(timeline_px[1]), 1.0)
-    width = min(X_WIDTH, tw / float(timeline_density or density))
+    width = min(X_WIDTH, tw / density)
     return (width, th * width / tw), (bw / density, bh / density)
 
 

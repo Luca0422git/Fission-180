@@ -589,8 +589,8 @@ class WorldGrab:
             middle = mul(add(a, b), 0.5)
             t.scale = scale
             t.orientation = qnormalized(qmul(turn, self._start.orientation))
-            t.position, self._pivot = self._between(middle, turn, scale / start_scale)
-        self._limit(t)
+            t.position = add(middle, qrot(turn, mul(sub(self._start.position, self._start_middle), scale / start_scale)))
+            self._pivot = middle
         w = self.world
         before = w.scale
         follow_world(w, t, self._pivot, follow_part(dt, self.weight))
@@ -598,14 +598,6 @@ class WorldGrab:
             zoom_about(w, self._pivot, 1.0 / w.scale)  # (what you see clicks into true size too)
         self.snapped = w.scale == 1.0 and before != 1.0
         self._left = w.state()
-
-    def _between(self, middle, turn, zoom):
-        """(where the world is, the point it turned and grew about) with both hands holding it: `middle`,
-        the point between them now; the turn and the zoom since they took hold."""
-        return add(middle, qrot(turn, mul(sub(self._start.position, self._start_middle), zoom))), middle
-
-    def _limit(self, target):
-        """(vr_home_core.ScreenGrab: a big screen is never carried out of sight; the world goes anywhere.)"""
 
     def _moved_by_others(self):
         """The world was moved since the last update by something else (the right stick's zoom):

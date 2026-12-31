@@ -627,12 +627,25 @@ class Engine:
             self.notes.append("wide")
         return Path.Path(text)
 
+    def _own(self, path):
+        """A module of Fission 180 that needs no FreeCAD, with the ones it needs itself, from
+        their files (this process may know nothing of the rest of Fission 180)."""
+        import importlib
+        import types
+
+        folder, name = os.path.split(path)
+        package = "fission180_own"
+        if package not in sys.modules:
+            sys.modules[package] = types.ModuleType(package)
+        sys.modules[package].__path__ = [folder]
+        return importlib.import_module("%s.%s" % (package, os.path.splitext(name)[0]))
+
     def _surface(self, part):
         """Scallop, Pencil, Spiral, Radial: Fission 180's own (manufacture_surface.py)."""
         import Path
 
         spec = part["surface"]
-        module = _own(spec["code"])
+        module = self._own(spec["code"])
         points, triangles = [], []
         for model in self.models:
             some, facets = model.Shape.tessellate(max(0.001, 0.4 * float(spec["tolerance"])))
@@ -961,31 +974,6 @@ def engine_info():
     return info
 
 
-def _own(path):
-    """A module of Fission 180 that needs no FreeCAD, with the ones it needs itself, from their files (this process may
-    know nothing of the rest of Fission 180)."""
-    import importlib
-    import types
-
-    folder, name = os.path.split(path)
-    package = "fission180_own"
-    if package not in sys.modules:
-        sys.modules[package] = types.ModuleType(package)
-    sys.modules[package].__path__ = [folder]
-    return importlib.import_module("%s.%s" % (package, os.path.splitext(name)[0]))
-
-
-def _window_module():
-    """FreeCAD's CAM imports FreeCADGui at the top of some modules without a window to use it for (its Custom operation,
-    ShopBot's post). The Quest app's program has no such module: an empty one takes its place there."""
-    try:
-        import FreeCADGui  # noqa: F401
-    except ImportError:
-        import types
-
-        sys.modules["FreeCADGui"] = types.ModuleType("FreeCADGui")
-
-
 def run(folder):
     """Run the job in `folder`; returns (and writes to result.json) {"ok", "error",
     "operations": {id: {"gcode", "error", "messages", "seconds"}}, "post": {...},
@@ -994,12 +982,8 @@ def run(folder):
     before = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     engine = None
     try:
-        _window_module()
         engine = Engine(folder)
-        if engine.job_data.get("drop_cutter") and _own(engine.job_data["drop_cutter"]).install():
-            _log("3D: OpenCAMLib is not here, Fission 180's own drop cutter is used")
         result["info"] = engine_info()
-        _progress(folder, 0, len(engine.job_data.get("operations") or []))  # (it runs: manufacture.Run.poll)
         capture = _Capture()
         with capture:
             engine.build()

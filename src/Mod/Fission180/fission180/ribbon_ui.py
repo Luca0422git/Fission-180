@@ -44,9 +44,6 @@ WORKSPACE_LABELS += ("ELECTRONICS ▾",)
 # where they are: LEAVE_OUT.ON_THE_PC), its tabs are never made, its commands are not in the
 # groups' menus nor big icons, nor in the File menu.
 LEAVE_OUT = None
-# QUEST HOOK (fission180/quest_shell.py sets it to quest_shell_core.QUEST; None on a PC): the workspaces that are on
-# the PC, for refused() alone (Ctrl+] passes them by); the ribbon itself is not seen there, its tabs stay as they are.
-ELSEWHERE = None
 
 
 # The workspaces the workspace button's menu switches to with one choice, in its order (the
@@ -95,10 +92,7 @@ WORKSPACE_STEPS = {
 
 
 def refused(name):
-    """Why the workspace `name` cannot be entered at all (its row in the menu is grey or not there), "" when it can."""
-    away = LEAVE_OUT or ELSEWHERE
-    if away is not None and away.left_out_workspace(name):
-        return away.ON_THE_PC
+    """Why the workspace `name` cannot be entered at all (its row in the menu is grey), "" when it can."""
     if name != "generative":
         return ""
     try:
@@ -1079,8 +1073,7 @@ class RibbonWidget(QtWidgets.QWidget):
         except Exception as exc:
             warn("workspace menu: %s" % exc)
         if LEAVE_OUT is not None:  # (a phone: what it cannot do is not offered, one line says where)
-            for action, name in ((simulation, "simulation"), (manufacture, "manufacture"), (generative, "generative"),
-                                 (rendering, "render"), (animation, "animation"), (electronics, "electronics")):  # fmt: skip
+            for action, name in ((simulation, "simulation"), (manufacture, "manufacture"), (generative, "generative")):
                 if LEAVE_OUT.left_out_workspace(name):
                     menu.removeAction(action)
             menu.addSeparator()

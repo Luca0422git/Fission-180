@@ -313,24 +313,6 @@ class PopUps(unittest.TestCase):
         drv.frame(trigger=1.0, claimed="panels")
         self.assertEqual(popup.closes, 0)
 
-    def test_with_a_flat_page_in_front_a_press_at_nothing_closes_it_too(self):
-        for press in (dict(trigger=1.0), dict(primary=True)):
-            popup = FakePopup()
-            drv = Driver(view=None, popup=popup)
-            drv.frame()
-            self.assertEqual(popup.closes, 0)
-            drv.frame(**press)
-            self.assertEqual(popup.closes, 1)
-            drv.frame(**press)  # (held)
-            self.assertEqual(popup.closes, 1)
-        self.assertEqual(drv.made, [])
-
-    def test_a_press_on_the_page_is_the_pages(self):
-        popup = FakePopup()
-        drv = Driver(view=None, popup=popup)
-        drv.frame(trigger=1.0, claimed="panels")
-        self.assertEqual(popup.closes, 0)
-
     def test_a_popup_that_will_not_close_never_raises(self):
         popup = FakePopup(fail=True)
         drv = Driver(popup=popup)
@@ -731,16 +713,6 @@ class Recent(unittest.TestCase):
 
     def tearDown(self):
         vp.shared.note_recent(None, None)
-        vp.shared.forget_last()
-
-    def test_the_last_camera_stays_while_the_laser_is_on_a_panel(self):
-        self.assertIsNone(vp.shared.last_spot())
-        vp.shared.note_recent(SameView("v"), ("global point", "spot"))
-        vp.shared.note_recent(None, None)  # (on the number pad)
-        self.assertIsNone(vp.shared.recent(SameView("v")))
-        self.assertEqual(vp.shared.last_spot(), "spot")
-        vp.shared.forget_last()
-        self.assertIsNone(vp.shared.last_spot())
 
     def test_none_without_vr(self):
         self.assertIsNone(vp.shared.recent("view-1"))

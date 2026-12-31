@@ -10,9 +10,9 @@ import FreeCADGui as Gui
 from . import log, search_core, search_words, warn
 from .compat import QtCore, QtGui, QtWidgets
 
-# PHONE HOOK, QUEST HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or
-# tablet, flat mode, and to SEARCH on the Quest; None on a PC): what the device cannot do is not found
-# (Simulation's, Manufacture's and Render's commands, Export DWG).
+# PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
+# flat mode; None on a PC): what the phone cannot do is not found (Simulation's and Manufacture's
+# commands, Export DWG).
 LEAVE_OUT = None
 
 
@@ -99,8 +99,6 @@ def _also_called(available, entries):
     listed = {e["text"].lower() for e in entries}
     out = []
     for text, name in ALSO_CALLED:
-        if LEAVE_OUT is not None and LEAVE_OUT.left_out_command(name):
-            continue
         if name in available and text.lower() not in listed:
             spaces, icon = set(), ""
             for entry in entries:

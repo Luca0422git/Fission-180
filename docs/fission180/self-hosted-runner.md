@@ -18,8 +18,12 @@ running then fails; the runner comes back by itself.
 public: pull requests from outside contributors need Luca's approval before any workflow runs.
 Changing this needs a new plan with Luca and the server's sessions.
 
-**What uses it:** only the Linux build job of `fission180-build.yml` (compile, package, its own
-tests). The Windows build and the 9 GUI scenario parts stay on GitHub. Which machine:
+**What uses it:** the Linux build job of `fission180-build.yml` (compile, package, its own tests), and since
+2026-12-31 the night runs of random parts (`fission180-night.yml`, `tools/fission180/night/README.md`; Luca: "I like the
+nightime runs ... cap the testing at 3 nights after we release a big update"): started by `workflow_dispatch` only, never
+by a schedule, and they stop within about two minutes when a build waits for the server. They keep the unpacked program in
+`~/.cache/fission180-night` (about 4 GB). The Windows build and the 9 GUI scenario parts stay on GitHub. Which machine
+builds:
 - the run's `linux_runner` choice: `home-server`, `github`, or `auto` (the default);
 - `auto`: the home server when the repository variable `FISSION180_SELF_HOSTED` is `true`
   (Settings > Secrets and variables > Actions > Variables), else GitHub's. A tag push uses `auto`.

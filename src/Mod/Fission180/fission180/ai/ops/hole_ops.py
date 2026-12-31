@@ -293,17 +293,20 @@ def op_hole_at(self, step):
 
 def op_hole_points(self, step):
     """Fusion's Hole > From Sketch: every point and circle centre of a sketch step."""
-    from fission180 import hole
+    from fission180 import extrude, hole
 
     sketch = self.objects.get(step["sketch"])
     if sketch is None or self.ops.get(step["sketch"]) != "sketch":
         raise BuildError("hole_points %r: 'sketch' must name an earlier sketch" % step["id"])
     self.doc.recompute()
     self.work_in_the_solid("drill into")
+    options = _hole_options(self, step)
+    if "flip" in options and extrude.new_extrude_side(sketch) < 0:
+        # (flip true: the way create_sketch's answer says that an extrude goes. On the Front plane that is against
+        # FreeCAD's normal, and flip false drilled into the air there; random parts, 2026-12-31)
+        options["flip"] = not options["flip"]
     try:
-        feature = hole.make_from_sketch(
-            self.body, sketch, [], _hole_options(self, step), step["id"]
-        )
+        feature = hole.make_from_sketch(self.body, sketch, [], options, step["id"])
     except hole.HoleError as exc:
         raise BuildError("hole_points %r: %s" % (step["id"], exc))
     return _finish(self, step, feature, "hole")

@@ -82,9 +82,6 @@ int main(int argc, char** argv)
         }
     }
 
-    // Python's temporary files (tempfile): Android has no /tmp, and not every version sets TMPDIR for an app.
-    setenv("TMPDIR", f180::env("F180_CACHE", user.c_str()).c_str(), 0);
-
     f180::registerPythonModule();
     f180::progress("app files ready");
 

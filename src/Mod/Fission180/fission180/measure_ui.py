@@ -679,7 +679,9 @@ class MeasurePanel:
                 return
             if self.dots is not None and self.dots.dot_at(self._hover_pos) is not None:
                 return  # the mouse is on a dot: keep them
-            info = self.view.getObjectInfo(self._hover_pos)
+            from . import joints_ui
+
+            info = joints_ui.object_info(self.view, self._hover_pos)  # (as the click takes it, also in an inside corner)
             if not info or not info.get("Object"):
                 return
             obj = self.doc.getObject(info["Object"])

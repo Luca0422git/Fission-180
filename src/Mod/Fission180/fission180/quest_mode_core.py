@@ -26,8 +26,6 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
 - run_steps: the start-up steps of Quest mode, each one on its own (a step that raises is told
   and the others still run; a step that needs an earlier one is skipped when that one did not
   happen: no window goes off the screen unless VR's start is scheduled).
-- window_size(): the size of Fission's window, which nobody sees: its flat pages (Home, a drawing, a
-  circuit) are screens in the room, whose text is this size only when the page is not larger.
 - Parts of the window VR never shows (efficiency/qt-ui.md E8-06): their names (UNSEEN_PARTS)
   and view_frame, the frame a 3D view sits in; Quest mode switches their updates off.
 - One OpenGL context (gl-audit.md risk 2, qt-on-quest.md 5; fission180/quest_gl.py): CoinWatch
@@ -397,15 +395,6 @@ NAV_BAR = "Fission180NavBar"  # the navigation bar on the 3D views' area (navbar
 RESIZE_GRIP = "Fission180ResizeGrip"  # the window's edges (titlebar_ui.py)
 VIEW_FRAME = "QMdiSubWindow"  # what a 3D view sits in inside the main window
 UNSEEN_PARTS = ("the ribbon bar", "the status bar", "the navigation bar", "the resize grips")
-
-
-WINDOW_W, WINDOW_H = 1540, 920  # (a page of 1540 x 880: vr_home_core's normal size, 1.4 x 0.8 m, to the pixel)
-
-
-def window_size(screen_w, screen_h):
-    """(width, height) of Fission's window on a screen of this many (logical) pixels: never larger than
-    the screen (Qt keeps menus and drop-downs on it)."""
-    return min(WINDOW_W, max(int(screen_w), 1)), min(WINDOW_H, max(int(screen_h), 1))
 
 
 def view_frame(widget):

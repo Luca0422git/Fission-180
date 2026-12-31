@@ -29,9 +29,6 @@ from .simulation_dialogs import FocusBack
 OPEN = {"dialog": None}
 LAST = {"posted": None, "sheet": None, "opened": []}  # what was written last (tests read it)
 OPEN_FILES = True  # False: "open after" only records the file (tests)
-# QUEST HOOK, PHONE HOOK (fission180/quest_shell.py sets it False there; True on a PC): Android has no editor to open
-# the written file in; the box for it is unticked and hidden, the dialog says where the file is.
-EDITOR = True
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Manufacture"
 
 
@@ -233,7 +230,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
             "Open the file when done" if sheet else "Open NC file in editor"
         )
         self.open_after.setObjectName("Fission180CamPost_open")
-        self.open_after.setChecked(EDITOR and prefs.GetBool("OpenAfter", True))
+        self.open_after.setChecked(prefs.GetBool("OpenAfter", True))
         if not sheet:
             form.addRow("Post", self.post)
         form.addRow("Output Folder", line)
@@ -247,7 +244,6 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         self.file_label.setObjectName("Fission180CamPost_file")
         form.addRow("File", self.file_label)
         form.addRow(self.open_after)
-        form.setRowVisible(self.open_after, EDITOR)
         self.result = QtWidgets.QLabel("")
         self.result.setObjectName("Fission180CamPost_result")
         self.result.setWordWrap(True)
@@ -308,8 +304,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         path = os.path.join(folder, self.file_name())
         prefs = App.ParamGet(PREFS)
         prefs.SetString("Folder", folder)
-        if EDITOR:
-            prefs.SetBool("OpenAfter", self.open_after.isChecked())
+        prefs.SetBool("OpenAfter", self.open_after.isChecked())
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             ui = _ui()

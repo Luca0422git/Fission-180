@@ -27,8 +27,6 @@ row), and the storyboards as tabs. Spec: docs/fission180/parity/animation.md.
 Times snap to tenths of a second. Every change is one undo step (animation_ui.edit).
 """
 
-import sys
-
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -45,18 +43,7 @@ ROW_H = 22
 BAR_PAD = 4
 EDGE = 6  # pixels at a bar's end that take a resize
 DRAG_START = 3  # pixels a press must move to be a drag
-MARGINS = (6, 3, 6, 3)  # round the panel's parts (left, top, right, bottom)
 MIN_ROWS = 3
-ICON = 18
-# In a VR headset the timeline is a picture on the X panel (vr_windows), clicked with a laser: laid
-# out this wide, whatever the window's width (for_headset; vr_panels_core.ANIMATION_PX_PER_M pixels
-# a metre: 40 cm), with more room at a bar's ends and for a hand that jerks at the trigger
-VR_W = 640
-VR_EDGE = 12
-VR_DRAG_START = 9
-VR_ROWS = 6  # at most this many rows of bars in sight (the right stick scrolls the rest)
-VR_ICON = 26  # its buttons' pictures (18 in the window)
-VR_H = 256  # the bar's height then: all it may need, so the 3D view above keeps its size
 COLOURS = {
     "transform": "#3fa9f5",
     "visibility": "#f2c440",
@@ -77,15 +64,6 @@ def _palette():
     if theme.is_neon():
         return theme.palette()  # Neon Lights: DARK's keys in the look's colours
     return theme.LIGHT if theme.is_light() else theme.DARK
-
-
-def _style():
-    """The buttons under the pointer and what is on, in the look's own colours: without it Qt's
-    white stood behind their white pictures."""
-    p, one = _palette(), "#Fission180AnimationTimeline QToolButton"
-    rule = "%s { background: %s; border: none; border-radius: 2px; }"
-    return "\n".join((rule % (one + ":hover", p["hover"]),
-                      rule % ("%s:pressed, %s:checked" % (one, one), p["active"])))
 
 
 def _neon_on():
@@ -141,7 +119,6 @@ class Canvas(QtWidgets.QWidget):
         self._box = None  # a selection box being dragged over empty rows
         self._drag = None  # {"id", "part", "x", "start", "end", "moved", "now": (start, end)}
         self._scrub = False
-        self.edge, self.drag_start = EDGE, DRAG_START  # (wider for a laser: TimelinePanel.for_headset)
         self.setMinimumHeight(RULER_H + MIN_ROWS * ROW_H + 2)
 
     # -- what it shows ----------------------------------------------------------------------
@@ -274,17 +251,16 @@ class Canvas(QtWidgets.QWidget):
             if rect is None or not rect.adjusted(-2, -2, 2, 2).contains(pos):
                 continue
             instant = act.get("end") is not None and float(act["end"]) - float(act["start"]) < 1e-9
-            edge = self.edge
-            if instant or rect.width() < 3 * edge:
+            if instant or rect.width() < 3 * EDGE:
                 part = "body"
-                if not instant and rect.width() >= 2 * edge:
+                if not instant and rect.width() >= 2 * EDGE:
                     part = "start" if pos.x() < rect.center().x() else "end"
                 if act.get("end") is None and part == "end":
                     part = "body"
                 return act["id"], part
-            if pos.x() <= rect.left() + edge:
+            if pos.x() <= rect.left() + EDGE:
                 return act["id"], "start"
-            if pos.x() >= rect.right() - edge and act.get("end") is not None:
+            if pos.x() >= rect.right() - EDGE and act.get("end") is not None:
                 return act["id"], "end"
             return act["id"], "body"
         return None
@@ -343,7 +319,7 @@ class Canvas(QtWidgets.QWidget):
             painter.setPen(dim)
             painter.drawText(
                 QtCore.QRect(zero + 10, RULER_H, w - zero - 20, ROW_H * 2),
-                int(QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft | QtCore.Qt.TextWordWrap),
+                int(QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft),
                 "Drag the playhead past 0, then transform or explode components: each change "
                 "becomes a bar here.",
             )
@@ -545,7 +521,7 @@ class Canvas(QtWidgets.QWidget):
             return
         box = self._box
         if box is not None:
-            if not box["moved"] and abs(pos.x() - box["x0"]) + abs(pos.y() - box["y0"]) < self.drag_start:
+            if not box["moved"] and abs(pos.x() - box["x0"]) + abs(pos.y() - box["y0"]) < DRAG_START:
                 return
             box["moved"] = True
             box["x1"], box["y1"] = pos.x(), pos.y()
@@ -563,7 +539,7 @@ class Canvas(QtWidgets.QWidget):
                 self.unsetCursor()
             self._tip(hit)
             return
-        if not drag["moved"] and abs(pos.x() - drag["x"]) < self.drag_start:
+        if not drag["moved"] and abs(pos.x() - drag["x"]) < DRAG_START:
             return
         drag["moved"] = True
         drag["now"] = self._dragged_span(drag, pos.x())
@@ -966,14 +942,11 @@ class TimelinePanel(QtWidgets.QWidget):
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self._filling = False
         self._editor = None
-        self._icons = {}  # button -> its icon's name (_show_icons)
-        self.headset = False  # laid out for the X panel (for_headset)
-        self.resting = False  # nobody sees it (rest)
-        outer = self.outer = QtWidgets.QVBoxLayout(self)
-        outer.setContentsMargins(*MARGINS)
+        outer = QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(6, 3, 6, 3)
         outer.setSpacing(2)
 
-        top = self.top = QtWidgets.QHBoxLayout()
+        top = QtWidgets.QHBoxLayout()
         top.setSpacing(2)
         self.buttons = {}
         for key, icon, tip, fn in (
@@ -1017,11 +990,7 @@ class TimelinePanel(QtWidgets.QWidget):
         self.note.setStyleSheet("color: #c3cad4;")
         self.note.setTextInteractionFlags(QtCore.Qt.NoTextInteraction)
         top.addWidget(self.note, 1)
-        self.filler = QtWidgets.QWidget()  # (the note's place while it has a line of its own)
-        self.filler.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
-        self.filler.setVisible(False)
-        top.addWidget(self.filler)
-        title = self.title = QtWidgets.QLabel("ANIMATION TIMELINE")
+        title = QtWidgets.QLabel("ANIMATION TIMELINE")
         from . import neon_qss_panels
 
         neon_qss_panels.style(title, "color: #9aa4b1; font-weight: bold;", "caption")
@@ -1056,7 +1025,7 @@ class TimelinePanel(QtWidgets.QWidget):
         self.scroll.setFixedHeight(RULER_H + 5 * ROW_H + 4)
         outer.addWidget(self.scroll)
 
-        bottom = self.bottom = QtWidgets.QHBoxLayout()
+        bottom = QtWidgets.QHBoxLayout()
         bottom.setSpacing(4)
         self.tabs = QtWidgets.QTabBar()
         self.tabs.setObjectName("Fission180AnimationStoryboards")
@@ -1082,85 +1051,6 @@ class TimelinePanel(QtWidgets.QWidget):
         self.canvas.zoomed = self._zoomed
         bottom.addWidget(self.along, 1)
         layout_items.add_layout(outer, bottom)
-        outer.addStretch(1)  # (a bar taller than this: the room is left below, not between the rows)
-
-    def paintEvent(self, event):
-        """Its own background: the look's, as the window behind it has it (in the headset there is
-        no window behind it, and white buttons and words stood on white)."""
-        try:
-            painter = QtGui.QPainter(self)
-            painter.fillRect(self.rect(), QtGui.QColor(_palette()["chrome"]))
-            painter.end()
-        except Exception as exc:
-            warn("animation timeline: %s" % exc)
-
-    # -- in a VR headset ----------------------------------------------------------------------
-    def for_headset(self, on):
-        """Laid out for VR's X panel (on), or for the window's bottom again: VR_W wide at the
-        left end, the note on a line of its own, no title, no "View: recording" (nothing of the
-        view is recorded there), and a laser's room on the bars."""
-        on = bool(on)
-        if on == self.headset:
-            return
-        self.headset = on
-        self.canvas.edge, self.canvas.drag_start = (VR_EDGE, VR_DRAG_START) if on else (EDGE, DRAG_START)
-        self.title.setVisible(not on)
-        self.view_state.setVisible(not on)
-        self.filler.setVisible(on)
-        size = VR_ICON if on else ICON
-        for button in list(self.buttons.values()) + [self.loop, self.add]:
-            button.setIconSize(QtCore.QSize(size, size))
-        self.setMinimumHeight(VR_H if on else 0)
-        if on:
-            self.top.removeWidget(self.note)
-            self.outer.insertWidget(self.outer.indexOf(self.scroll) + 1, self.note)
-        else:
-            self.outer.removeWidget(self.note)
-            self.top.insertWidget(self.top.indexOf(self.filler), self.note, 1)
-        self.note.setWordWrap(on)
-        self._fit()
-        self.refresh()
-
-    def _fit(self):
-        """The room its parts have, for the headset or the window."""
-        left, top, right, bottom = MARGINS
-        rows = 5
-        if self.headset:
-            right += max(0, self.width() - VR_W)
-            rows = min(max(MIN_ROWS, len(self.canvas.rows)), VR_ROWS)
-            self.note.setVisible(bool(self.note.text()))
-        else:
-            self.note.setVisible(True)
-        if self.outer.contentsMargins().right() != right:
-            self.outer.setContentsMargins(left, top, right, bottom)
-        height = RULER_H + rows * ROW_H + 4
-        if self.scroll.height() != height or self.scroll.minimumHeight() != height:
-            self.scroll.setFixedHeight(height)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        try:
-            if self.headset:
-                self._fit()
-        except Exception as exc:
-            warn("animation timeline: %s" % exc)
-
-    def shown_rect(self):
-        """What VR's X panel shows of it: its parts, not the empty rest of the window's bar."""
-        self.outer.activate()
-        bottom = self.bottom.geometry().bottom() + 1 + MARGINS[3]
-        width = self.width() - self.outer.contentsMargins().right() + MARGINS[2]
-        return QtCore.QRect(0, 0, min(width, self.width()), min(bottom, self.height()))
-
-    def rest(self, on):
-        """Quest (vr_windows.REST_WHILE_X_CLOSED): while the X panel is closed nobody sees it: it
-        is not filled; it is once when the panel opens."""
-        on = bool(on)
-        if on == self.resting:
-            return
-        self.resting = on
-        if not on:
-            self.refresh()
 
     def _zoomed(self):
         """The scroll bar shows the part of the ruler in sight (hundredths of a second)."""
@@ -1183,8 +1073,7 @@ class TimelinePanel(QtWidgets.QWidget):
     def _tool(self, icon, tip, fn):
         button = QtWidgets.QToolButton()
         button.setIcon(ui_icon(icon))
-        self._icons[button] = icon
-        button.setIconSize(QtCore.QSize(ICON, ICON))
+        button.setIconSize(QtCore.QSize(18, 18))
         button.setToolTip(tip)
         button.setAutoRaise(True)
         button.setFocusPolicy(QtCore.Qt.NoFocus)
@@ -1195,7 +1084,7 @@ class TimelinePanel(QtWidgets.QWidget):
     # -- following the workspace ------------------------------------------------------------
     def refresh(self):
         doc = _doc()
-        if self.resting or doc is None or not ui.in_workspace(doc):
+        if doc is None or not ui.in_workspace(doc):
             return
         board = ui.board(doc)
         labels = {core.VIEW_ROW: "View", core.CALLOUT_ROW: "Callouts"}
@@ -1215,10 +1104,9 @@ class TimelinePanel(QtWidgets.QWidget):
             self.view_state.setStyleSheet(style)
         self.note.setText(ui.note())
         self._components_note(doc)
-        if self.headset:
-            self._fit()
-        self._icons[self.buttons["play"]] = "anim_pause" if ui.playing() else "anim_play"
-        self._show_icons()
+        icon = ui_icon("anim_pause" if ui.playing() else "anim_play")
+        if self.buttons["play"].icon().cacheKey() != icon.cacheKey():
+            self.buttons["play"].setIcon(icon)
         want = core.PLAY_SPEEDS.index(ui.STATE["speed"]) if ui.STATE["speed"] in core.PLAY_SPEEDS else 2
         if self.speed.currentIndex() != want:
             self.speed.blockSignals(True)
@@ -1229,25 +1117,6 @@ class TimelinePanel(QtWidgets.QWidget):
             self.loop.setChecked(bool(ui.STATE["loop"]))
             self.loop.blockSignals(False)
         self._fill_tabs(doc)
-
-    def _show_icons(self):
-        from . import theme
-
-        theme.set_style(self, _style())  # (nothing when it is the same)
-        for button, name in self._icons.items():
-            icon = ui_icon(name)
-            if button.icon().cacheKey() != icon.cacheKey():
-                button.setIcon(icon)
-
-    def changeEvent(self, event):
-        """Another look (Dark, Light, Neon Lights): its icons (white ones stayed on the light bar) and
-        the colours behind them."""
-        try:
-            if event.type() == QtCore.QEvent.StyleChange:
-                _later(self._show_icons)
-        except Exception as exc:
-            warn("animation timeline: %s" % exc)
-        super().changeEvent(event)
 
     def _components_note(self, doc):
         """The note of a design of plain bodies: shown while it has no component, gone once it
@@ -1423,9 +1292,7 @@ def _ensure_dock():
         _dock.setObjectName("Fission180AnimationDock")
         _dock.setTitleBarWidget(QtWidgets.QWidget())  # no title bar, like the design timeline
         _dock.setFeatures(QtWidgets.QDockWidget.NoDockWidgetFeatures)
-        panel = TimelinePanel()
-        panel.resting = _x_panel_rests()
-        _dock.setWidget(panel)
+        _dock.setWidget(TimelinePanel())
         main.addDockWidget(QtCore.Qt.BottomDockWidgetArea, _dock)
         _dock.hide()
     return _dock
@@ -1433,36 +1300,6 @@ def _ensure_dock():
 
 def widget():
     return _dock.widget() if _dock is not None else None
-
-
-def _x_panel_rests():
-    """Quest: what the X panel shows rests now (vr_windows.RESTING): a timeline made meanwhile too."""
-    module = sys.modules.get(__package__ + ".vr_windows")
-    return bool(module is not None and module.RESTING["on"])
-
-
-def rest(on):
-    """TimelinePanel.rest. Never raises."""
-    try:
-        panel = widget()
-        if panel is not None:
-            panel.rest(on)
-    except RuntimeError:
-        pass  # (the window is closing)
-    except Exception as exc:
-        warn("animation timeline: %s" % exc)
-
-
-def for_headset(on):
-    """TimelinePanel.for_headset. Never raises."""
-    try:
-        panel = widget()
-        if panel is not None:
-            panel.for_headset(on)
-    except RuntimeError:
-        pass  # (the window is closing)
-    except Exception as exc:
-        warn("animation timeline: %s" % exc)
 
 
 def canvas():

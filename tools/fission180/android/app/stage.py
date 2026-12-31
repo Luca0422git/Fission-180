@@ -19,7 +19,7 @@ The layout under F180_HOME (= <app files>/f180) is FreeCAD's own install layout 
   bin/Fission180                      empty; argv[0] (FreeCAD's home = bin/..; Python's landmark)
   lib/python311.zip                   the standard library, compiled, stored (no zlib needed)
   lib/python3.11/lib-dynload/*.so     links to the installed native libraries
-  lib/python3.11/site-packages/       PySide6, shiboken6, numpy, pivy, yaml (compiled, no sources),
+  lib/python3.11/site-packages/       PySide6, shiboken6, numpy, pivy (compiled, no sources),
                                       sitecustomize (Python's ssl uses the CA bundle below)
   ssl/cacert.pem                      CA certificates (certifi's bundle; SSL_CERT_FILE points here)
   lib/, Mod/, Ext/, share/ ...        FreeCAD's install (fission flavour), Mod/Fission180 in its own zip
@@ -337,12 +337,11 @@ class Stage:
         # site-packages: the packages Fission needs, nothing else.
         site_rel = "lib/python3.11/site-packages"
         for pkg, required in (("shiboken6", True), ("PySide6", True), ("numpy", True),
-                              ("pivy", a.flavor == "fission"), ("yaml", a.flavor == "fission")):
-            site = a.yaml or a.site if pkg == "yaml" else a.site
-            src = os.path.join(site, pkg)
+                              ("pivy", a.flavor == "fission")):
+            src = os.path.join(a.site, pkg)
             if not os.path.isdir(src):
                 self.report["packages"][pkg] = "not in the prefix"
-                msg = "%s: not in %s" % (pkg, site)
+                msg = "%s: not in %s" % (pkg, a.site)
                 if required:
                     self.report["missing"].append({"what": pkg, "why": msg})
                 self.note(msg + (" (REQUIRED)" if required else " (optional: left out)"))
@@ -367,10 +366,10 @@ class Stage:
             n = self.add_tree(src, site_rel + "/" + pkg, "python", "sourceless", skip)
             self.preloading = False
             version = "?"
-            for info in os.listdir(site):
+            for info in os.listdir(a.site):
                 if info.startswith(pkg + "-") and info.endswith(".dist-info"):
                     version = info[len(pkg) + 1:-len(".dist-info")]
-                    meta = os.path.join(site, info, "METADATA")
+                    meta = os.path.join(a.site, info, "METADATA")
                     if os.path.isfile(meta):   # importlib.metadata.version() keeps working
                         self.put_file(site_rel + "/" + info + "/METADATA", meta, "python")
             self.report["packages"][pkg] = version
@@ -638,7 +637,6 @@ def main():
     p.add_argument("--stdlib-dir", default="")
     p.add_argument("--dynload", required=True)
     p.add_argument("--site", required=True)
-    p.add_argument("--yaml", default="", help="folder that holds PyYAML's yaml/ (pyyaml.sh)")
     p.add_argument("--cacert", default="", help="CA bundle (certifi's cacert.pem) -> <F180_HOME>/ssl/cacert.pem")
     p.add_argument("--freecad-install", default="")
     p.add_argument("--extra-module", action="append", default=[],

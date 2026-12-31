@@ -23,8 +23,6 @@ Otherwise the Esc goes, just after the VR frame, where a real keyboard's Esc wou
   value or a name in a dialog): the field leaves, or its dialog's Esc does what it does;
 - to the dialog waiting for an answer (a modal one: Esc is its Cancel), or the window in front
   when it is not the main one (Properties, the Material Browser);
-- to the flat page in front (a schematic, a board, a drawing's sheet: vr_home.key_target): it ends or
-  drops the tool there, as on the desktop;
 - else to the 3D view: it ends a constraint tool, cancels a half-drawn line, and Fusion's "Esc
   cancels the command" (preview.EscapeCancels) cancels the open command. Not in the View
   workspace on a PC: Esc there ends VR (view_ui._escape), and a tap of B must never throw you out
@@ -105,11 +103,7 @@ def escape_target(ctx):
         focus = modal.focusWidget()
         return focus if focus is not None else modal
     view = getattr(ctx, "view", None)
-    if view is None:
-        from . import vr_home
-
-        return vr_home.key_target()  # (None: no page either)
-    if route != "view":
+    if route != "view" or view is None:
         return None
     try:
         viewer = view.graphicsView()  # (where a real keyboard sends its keys in the 3D view)

@@ -400,7 +400,7 @@ imports, from an AST scan of `fission180/`:
 | FreeCAD's and Fission's own extension modules (`FreeCAD`, `Part`, `Fission180XR`…) | (built from this repo) | | | W3 / W4 |
 | PyYAML | 6.0.3 (`:353`) | Material (`src/Mod/Material/materialtools/MaterialModels.py:31`, lazy). *Verifier: `MaterialModels.py:31` is a top-level import, not lazy, but nothing in `src/` imports `MaterialModels` (grep: only `Material/CMakeLists.txt:23` installs it); the lazy one is `materialtools/cardutils.py:370`, inside a function* | pure-Python mode works without its C extension. *Verified: `yaml/__init__.py:12-15` in the AppImage's PyYAML wraps `from .cyaml import *` in `try ... except ImportError`* | **pure Python** (no `_yaml`) |
 | Pillow | 12.0.0 (`:323`) | Fission `simulation_results_panels.py` (simulation only) | Chaquopy recipe exists (not checked) | **leave out** with simulation |
-| opencamlib (`ocl`) | 2023.01.11 (`:309`) | Fission `manufacture_engine.py` (CAM) | | **left out**: `manufacture_ocl.py` answers in its place (2026-12-31) |
+| opencamlib (`ocl`) | 2023.01.11 (`:309`) | Fission `manufacture_engine.py` (CAM) | | **leave out** at first |
 | keyring / secretstorage → cryptography | cryptography 46.0.3 (`:64`) | Fission `secrets_store.py` (desktop keyrings) | | **replace** with Android Keystore (W6) |
 | lxml, shapely, scipy, matplotlib, pandas, vtk, ifcopenshell, gmpy2 | in lock | BIM, Plot, FEM, others; not imported by Fission (AST scan) | | **leave out** |
 
@@ -410,7 +410,7 @@ imports, from an AST scan of `fission180/`:
 |-|-|-|
 | FEM (`BUILD_FEM=OFF`) | SMESH, VTK, HDF5, MEDFile, NETGEN, OpenMP, CalculiX (a child process, not possible on the Quest as is) | `simulation.py` (imports Fem, ObjectsFem, femmesh…), `simulation_results_panels.py` (PIL) |
 | SMESH under MeshPart (CMake patch) | as above | `mesh.py:814-815`: "Uniform" fill of a cut cap with <= 6 loops and <= 120 corners (`mesh.py:679-680`) calls `MeshPart.meshFromShape(Shape=…, MaxLength=…)`, which is the **Mefisto** (SMESH) mesher (`AppMeshPartPy.cpp:523-530`). Without SMESH it raises "SMESH is not available on this platform". Wave 2: fall back to the existing `core.split_long_edges` path (`mesh.py:816-826`). All other Fission `meshFromShape` calls use `LinearDeflection`, the OCC "Standard" mesher (`AppMeshPartPy.cpp:485-498`; `export.py:273`, `mesh.py:1235`, `plastic_advice.py:362`, `ai/actions/analysis_actions.py:528`, `ai/actions/verify_actions.py:795`) and keep working |
-| CAM (`BUILD_CAM=OFF`) | libarea, pybind11, opencamlib | `manufacture_engine.py` (in the APK since 2026-12-31: `BUILD_CAM=ON`, without opencamlib) |
+| CAM (`BUILD_CAM=OFF`) | libarea, pybind11, opencamlib | `manufacture_engine.py` |
 | FlatMesh, Points, ReverseEngineering, Inspection, BIM, OpenSCAD, Robot, Web, Cloud, Test | pybind11, E57 (Points), PCL, VTK | none found in Fission's imports |
 | OpenBLAS | a large math library | numpy linear algebra speed (W7 to measure) |
 | ICU data | 30.7 MB | none (section 2, ICU row; since wave 2, all of ICU is left out on Android) |

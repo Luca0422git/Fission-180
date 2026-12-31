@@ -2,15 +2,15 @@
 """The start card: a VR layer of the Quest's (Quest mode: fission180/quest_shell.py adds it to
 VR's layers; on a PC it is never loaded).
 
-With nothing in front at all (no design, and Home's tab closed too) the world is empty, with no hint of
-what to do (the finish audit's "Start screen"): then a small card stands about a metre in front of you, a
-little low, facing you, level:
+On the Quest VR starts with no design in front, and then the world was empty, with no hint of
+what to do (the finish audit's "Start screen"). While no design is in front (at the start, after
+the last design is closed), a small card stands about a metre in front of you, a little low,
+facing you, level:
 
-    ≡  ›  Home, New or Open
+    ≡  ›  New, Open or Recent
     ≡ is the menu button on your left controller
 
-It goes as soon as a design or a page (Home, a drawing: vr_home's screen) is in front, and comes back when
-none is. When you have looked
+It goes as soon as a design is in front, and comes back when none is. When you have looked
 away from it for a moment (you turned round), it comes back in front of you
 (quest_shell_core.CardPlace). Its words and its place are quest_shell_core's (unit tested); it is
 painted with QPainter on a panel (vr_panels.Panel) in the look's colours, once (again when the
@@ -34,14 +34,10 @@ def _colour(role, alpha=255, fallback=(38, 40, 46)):
         return QtGui.QColor(*(tuple(fallback) + (alpha,)))
 
 
-def _font(px, text, width, bold=False):
-    """The font for a line of the card, px tall, smaller when the line would be wider than width."""
+def _font(px, bold=False):
     font = QtGui.QFont()
     font.setPixelSize(int(px))
     font.setBold(bold)
-    wide = QtGui.QFontMetricsF(font).horizontalAdvance(text)
-    if wide > width:
-        font.setPixelSize(max(int(px * width / wide), 1))
     return font
 
 
@@ -77,7 +73,7 @@ class Layer:
     def _update(self, ctx):
         frame = getattr(ctx, "frame", None)
         head = getattr(frame, "head", None) if frame is not None else None
-        if not core.card_shown(getattr(ctx, "view", None), getattr(ctx, "screen", None)) or head is None:
+        if not core.card_shown(getattr(ctx, "view", None)) or head is None:
             self._hide()
             return
         if self.panel is None or self.panel.destroyed:
@@ -124,12 +120,11 @@ class Layer:
         painter.setBrush(_colour("panel", 238))
         painter.drawRoundedRect(QtCore.QRectF(edge, edge, w - 2 * edge, h - 2 * edge), h * 0.14, h * 0.14)
         first, second = core.START_CARD
-        room = w - 2 * h * 0.12  # (inside the edge)
         painter.setPen(_colour("panel_text", 255, (245, 246, 248)))
-        painter.setFont(_font(h * 0.30, first, room, bold=True))
+        painter.setFont(_font(h * 0.30, bold=True))
         painter.drawText(QtCore.QRectF(0, h * 0.10, w, h * 0.50), QtCore.Qt.AlignCenter, first)
         painter.setPen(_colour("text_dim", 255, (160, 168, 180)))
-        painter.setFont(_font(h * 0.17, second, room))
+        painter.setFont(_font(h * 0.17))
         painter.drawText(QtCore.QRectF(0, h * 0.56, w, h * 0.32), QtCore.Qt.AlignCenter, second)
 
     def close(self):

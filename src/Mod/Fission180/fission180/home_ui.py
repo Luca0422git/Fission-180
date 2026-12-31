@@ -48,9 +48,6 @@ TITLE = "Home"
 THUMB = 132  # tile picture (px)
 TILE_W, TILE_H = THUMB + 76, THUMB + 54  # (two lines of text under it)
 LOCATE_PICKER = None  # tests: a function returning the path Locate... picks
-# QUEST HOOK (fission180/quest_shell.py sets it on the Quest; empty on a PC): the object names of the page's
-# parts that cannot work there (quest_shell_core.HOME_LEFT_OUT), not shown.
-LEAVE_OUT = ()
 
 _state = {"sub": None, "watch": None, "on": False, "loader": None, "refresh": None}
 
@@ -527,10 +524,6 @@ class HomeView(QtWidgets.QWidget):
         row.setSpacing(0)
         row.addWidget(self._main(), 1)
         row.addWidget(self._ai())
-        for name in LEAVE_OUT:
-            part = self.findChild(QtWidgets.QWidget, name)
-            if part is not None:
-                part.hide()
         self.poll = QtCore.QTimer(self)
         self.poll.setInterval(50)
         self.poll.timeout.connect(self._answers)
@@ -1575,17 +1568,14 @@ def _area():
 
 
 def subwindow():
-    """The Home tab's window while it is open, else None. (Known by its page too: PySide may give the window
-    a new Python object while it stays open, after someone looked through the main window's children. Home was then
-    taken for closed, and the next Home was a second tab.)"""
+    """The Home tab's window while it is open, else None."""
     sub, area = _state["sub"], _area()
     if sub is None or area is None:
         return None
     try:
         for open_sub in area.subWindowList():
-            if open_sub is sub or isinstance(open_sub.widget(), HomeView):
-                _state["sub"] = open_sub
-                return open_sub
+            if open_sub is sub:
+                return sub
     except RuntimeError:
         pass
     _state["sub"] = None
@@ -1602,9 +1592,8 @@ def view():
 
 
 def is_active():
-    area = _area()
-    active = area.activeSubWindow() if area is not None else None
-    return active is not None and _state["sub"] is not None and active is subwindow()
+    sub, area = _state["sub"], _area()  # (closed: it is not the active one either)
+    return sub is not None and area is not None and area.activeSubWindow() is sub
 
 
 def show(activate=True):
@@ -1683,8 +1672,7 @@ def _design_views():
     area = _area()
     if area is None:
         return False
-    home = subwindow()
-    return any(sub is not home for sub in area.subWindowList())
+    return any(sub is not _state["sub"] for sub in area.subWindowList())
 
 
 def at_start():

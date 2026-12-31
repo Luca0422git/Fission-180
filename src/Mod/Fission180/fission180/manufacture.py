@@ -40,7 +40,7 @@ from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
 from . import manufacture_thread as thread_mill
-from . import manufacture_ocl, manufacture_surface
+from . import manufacture_surface
 from . import manufacture_vcarve
 from . import merge_faces
 
@@ -770,8 +770,6 @@ def engine_info():
             from . import manufacture_engine
 
             _INFO.update(manufacture_engine.engine_info())
-            if not _INFO["ocl"]:  # (the Quest's app: manufacture_ocl stands in for it)
-                _INFO["ocl"] = manufacture_ocl.np is not None
         except Exception as exc:
             _INFO.update({"ocl": False, "posts": [], "error": str(exc)})
     return _INFO
@@ -2471,20 +2469,8 @@ def _engine_tool(options):
 
 
 # -- generating --------------------------------------------------------------------------------
-_APP_CMD = "libfission180_cmd.so"  # (the Quest app's; its name: only lib*.so files are installed)
-_app_cmd_stopped = []  # (why the app's own program could not start: from then on the engine runs here)
-
-
-def _app_libraries():
-    """The app's library folder on the Quest, None on a PC."""
-    return os.environ.get("F180_NATIVE_LIBS") or None
-
-
 def _freecad_cmd():
     """The command-line FreeCAD next to this one (the engine runs in it), or None."""
-    if _app_libraries():
-        own = os.path.join(_app_libraries(), _APP_CMD)
-        return own if os.path.isfile(own) and not _app_cmd_stopped else None
     home = App.getHomePath()
     names = ("Fission180Cmd", "fission180cmd", "FreeCADCmd", "freecadcmd")
     for folder in ("bin", "", os.path.join("..", "MacOS")):
@@ -2531,7 +2517,6 @@ class Run:
     def _write(self):
         fr = self._frame = Frame(self.setup)
         job = {"version": 1, "models": [], "tools": {}, "operations": [], "post": None}
-        job["drop_cutter"] = manufacture_ocl.__file__  # (for a FreeCAD without OpenCAMLib)
         for index, shape in enumerate(fr.shapes):
             name = "model_%d.brep" % index
             shape.exportBrep(os.path.join(self.folder, name))
@@ -2611,9 +2596,12 @@ class Run:
             self._finish({"ok": True, "operations": {}})
             return self
         self.message = "Generating"
-        command = _freecad_cmd() if self.background else None
-        if not self.background or (command is None and _app_libraries()):
-            return self._run_here()
+        if not self.background:
+            from . import manufacture_engine
+
+            self._finish(manufacture_engine.run(self.folder))
+            return self
+        command = _freecad_cmd()
         if command is None:
             self._fail(
                 "Fission 180 could not find its command-line program (FreeCADCmd), which makes the "
@@ -2622,8 +2610,6 @@ class Run:
             return self
         env = dict(os.environ)
         env["FISSION180_CAM_JOB"] = self.folder
-        if _app_libraries():
-            env["LD_LIBRARY_PATH"] = _app_libraries()
         try:
             self._log = open(os.path.join(self.folder, "engine.log"), "w")
             self._process = subprocess.Popen(
@@ -2636,23 +2622,8 @@ class Run:
                 **os_files.no_window(),
             )
         except Exception as exc:
-            if _app_libraries():
-                return self._app_cmd_failed(exc)
             self._fail("The toolpath engine could not start: %s" % exc)
         return self
-
-    def _run_here(self):
-        """The engine in this program: Fission waits for it."""
-        from . import manufacture_engine
-
-        self._finish(manufacture_engine.run(self.folder))
-        return self
-
-    def _app_cmd_failed(self, why):
-        """The Quest's own program did not start: this toolpath and the next ones are made here."""
-        _app_cmd_stopped.append(str(why))
-        warn("manufacture: the app's own program did not start, toolpaths are made in Fission 180 itself: %s" % why)
-        return self._run_here()
 
     def progress(self):
         """(operations done, of how many) while it runs."""
@@ -2686,9 +2657,6 @@ class Run:
                     tail = handle.read()[-600:].strip()
             except Exception:
                 pass
-            if _app_libraries() and not os.path.isfile(os.path.join(self.folder, "progress.txt")):
-                self._app_cmd_failed("code %s: %s" % (code, tail))  # (it never got to the first operation)
-                return self.state
             log("manufacture engine ended without a result (code %s): %s" % (code, tail))
             self._fail(
                 "FreeCAD's toolpath engine stopped without a result (it may have crashed on this "

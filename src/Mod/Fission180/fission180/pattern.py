@@ -2238,6 +2238,10 @@ def apply_tools(base_shape, tools, moves, kind, refine=True, title=""):
         )
     if result is None:
         result = combine(base_shape, adds, cuts, refine, heavy=heavy)
+        if not heavy:
+            from . import pattern_guard
+
+            result = pattern_guard.whole(base_shape, result, tools, moves, title or TITLES.get(kind, "Pattern"), refine)
     if result.isNull() or not result.Solids:
         raise PatternError("The pattern leaves no solid.")
     solids = result.Solids

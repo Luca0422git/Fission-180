@@ -46,7 +46,6 @@ _CACHE = {}
 # redo); without the watch every call reads the design, as before.
 _STORES = {}
 _MOVABLES = {}
-_EYES = {}  # document name -> (count, {component name: its own eye}) (design_eyes)
 # The names of the undo steps the workspace made in this session: Undo in the workspace
 # stops at a step that is not one of these (it is the design's: animation_ui).
 STEPS = set()
@@ -311,12 +310,6 @@ def forget(doc_name):
     _CACHE.pop(doc_name, None)
     _STORES.pop(doc_name, None)
     _MOVABLES.pop(doc_name, None)
-    _EYES.pop(doc_name, None)
-
-
-def forget_eyes(doc_name):
-    """design_eyes is read again at the next question (animation_view.invalidate)."""
-    _EYES.pop(doc_name, None)
 
 
 def storyboards(doc):
@@ -344,20 +337,19 @@ def _placement(pose):
     return App.Placement(V(*pose[0]), App.Rotation(*pose[1]))
 
 
-def placed(comp, offset):
-    """Where a component is with the storyboard's `offset` (core.offsets_at; None: at home), in
-    its parent's frame."""
-    if offset is None or core.pose_is_identity(offset, 1e-12):
-        return App.Placement(comp.Placement)
-    return _placement(core.pose_mul(offset, _pose(comp.Placement)))
-
-
 def placements_of(doc, board, t=None):
     """{component name: App.Placement} at time t of a storyboard given as data."""
     if t is None:
         t = core.duration(board)
     offsets = core.offsets_at(board, float(t))
-    return {comp.Name: placed(comp, offsets.get(comp.Name)) for comp in movables(doc)}
+    out = {}
+    for comp in movables(doc):
+        offset = offsets.get(comp.Name)
+        if offset is None or core.pose_is_identity(offset, 1e-12):
+            out[comp.Name] = App.Placement(comp.Placement)
+        else:
+            out[comp.Name] = _placement(core.pose_mul(offset, _pose(comp.Placement)))
+    return out
 
 
 def placements_at(doc, name, t=None):
@@ -408,16 +400,8 @@ def hidden_of(doc, board, t):
 
 
 def design_eyes(doc):
-    """{component name: shown by its own eye in the design} (where every storyboard starts).
-    Kept while the design is unchanged: every frame of a playback asks it of every component."""
-    epoch = _epoch() if doc is not None else None
-    kept = _EYES.get(doc.Name) if epoch is not None else None
-    if kept is not None and kept[0] == epoch:
-        return dict(kept[1])
-    found = {comp.Name: design_visible(comp) for comp in movables(doc)}
-    if epoch is not None:
-        _EYES[doc.Name] = (epoch, found)
-    return dict(found)
+    """{component name: shown by its own eye in the design} (where every storyboard starts)."""
+    return {comp.Name: design_visible(comp) for comp in movables(doc)}
 
 
 def opacity_of(doc, board, t):

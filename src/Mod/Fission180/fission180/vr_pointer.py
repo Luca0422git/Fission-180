@@ -1050,7 +1050,6 @@ class Layer:
         finally:
             shared.set_held(None)
             shared.note_recent(None, None)
-            shared.forget_last()
             guard = getattr(self.pointer, "guard", None)
             if guard is not None:
                 try:
@@ -1065,7 +1064,6 @@ class Layer:
         view = ctx.view
         if not _same_view(view, self.view):
             self._let_go()
-            shared.forget_last()
             self.pointer = None
             self.view = view
         no_ray = laser is None or getattr(laser, "origin", None) is None or getattr(laser, "direction", None) is None
@@ -1073,11 +1071,6 @@ class Layer:
             if not no_ray and view is not None:
                 self._back_where_it_rested()  # (onto a panel)
                 self._watch_panel(ctx, laser)
-            elif not no_ray and laser.claimed is None:
-                # a flat page is in front (vr_home), the laser beside its screen: a press there closes an open menu
-                right = ctx.frame.hands[1]
-                if right.pressed("trigger") or right.pressed(vr_input.RIGHT_CLICK):
-                    self._close_popup()
             self._let_go()
             self._zoom = None
             return

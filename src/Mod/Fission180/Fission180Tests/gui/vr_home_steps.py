@@ -10,15 +10,12 @@ Q1 The design saved (it is then in Home's Recent); closed with the ≡ menu's x 
    design: Home comes to the front and VR shows the Home page as a screen in front of you, in the
    room (not on a controller, not following the head), 1 m ahead, facing you, readable (at least
    HOME_PX_PER_M pixels a metre, at most HOME_MAX_W wide); the design's world is empty. The right
-   grip held and moved: the screen goes with the hand, the design's world does not (Luca, 2026-12-31: "have
-   the screen start off in front of you, but allow the user to move and resize the screen just as they
-   would with the objects and workspace"). Both grips pulled apart: twice as big, its size kept for the next
-   time; what follows is clicked at that size and place.
+   grip held and moved: the screen stays where it was put.
 Q2 The screen's picture IS the desktop's Home page (its digest is that of the page grabbed now);
    the trigger on Home's search box gives it the keyboard and VR's text keyboard (vr_keyboard)
    comes for it, not the number pad, with no typing note (vr_home.NOTE_TEXT) over the screen;
    typed (on the real keyboard), the page changes and the screen's picture follows (live); the
-   keyboard away: no note. ≡ > Reset to true size: the screen straight ahead again at its normal size.
+   keyboard away: no note.
 Q3 Two trigger pulls on the design's tile in Recent (a double-click, as on the desktop) open it:
    the screen goes, VR shows the design at true size, centred on its middle.
 Q4 The world zoomed and moved with the grips; ≡ > Home (quick access): the Home page in front
@@ -59,16 +56,13 @@ def screens():
 
 
 def home_screen():
-    """VR's big screen (one for every flat page)."""
     found = screens()
-    return found.screen if found is not None else None
+    return found.home if found is not None else None
 
 
 def home_panel():
-    from fission180 import vr_home
-
     screen = home_screen()
-    return screen.panel if screen is not None and screen.shown() and screen.kind == vr_home.HOME else None
+    return screen.panel if screen is not None and screen.shown() else None
 
 
 def popups():
@@ -240,60 +234,27 @@ q_home_shown.done_what = "≡ closed, the Home screen showing the page as it is"
 
 
 def q_grip():
-    """One grip moves the screen, as it moves a design; the design's world stays."""
-    from fission180 import vr_settings
-
-    screen, panel = home_screen(), home_panel()
-    Q["pose"], Q["width"] = panel.pose, panel.width_m
-    Q["world_before"], Q["size_before"] = a.ctx().world.state(), vr_settings.screen_size()
+    """The grips move the design's world, never the Home screen (it stays where it was put)."""
+    panel = home_panel()
+    Q["pose"] = panel.pose
     h.note("vr", "the Home screen's picture is grabbed at most every %.3f s (a grab here: %.1f ms at most)"
            % (panel._every, 1000.0 * panel._every / 8.0))
-    h.check("Q1 the screen starts at its normal size", screen.place.scale == 1.0, screen.place.scale)
     a.hands().then(3, right={"at": a.R0, "turn": (0.0, 0.0, 0.0, 1.0), "squeeze": 1.0}) \
         .then(8, right={"at": a.R1}).then(3, right={"squeeze": 0.0})
 
 
-def _still_screen():
-    return a.hands().done() and not home_screen().holding() and home_screen().place.grab.settled()
-
-
-q_grip.done = lambda: _still_screen() and same_picture()
+q_grip.done = lambda: a.hands().done() and same_picture()
 q_grip.done_what = "the right grip held and moved, let go (the screen's picture as the page is)"
 
 
 def q_gripped():
-    from fission180 import vr_math as m
-
-    pose = home_panel().pose
-    by = m.sub(pose[0], Q["pose"][0])
-    h.check("Q1 the right grip moves the Home screen with the hand", _close(by, m.sub(a.R1, a.R0), 1e-3), by)
-    h.check("Q1 ... it turns only with the hand", _close(pose[1], Q["pose"][1], 1e-6), pose[1])
-    h.check("Q1 ... and keeps its size", abs(home_panel().width_m - Q["width"]) < 1e-9, home_panel().width_m)
-    # both grips: twice as far apart
-    a.hands().then(3, left={"at": (-0.15, -0.3, -0.4), "squeeze": 1.0}, right={"at": (0.15, -0.3, -0.4), "squeeze": 1.0}) \
-        .then(5, left={"at": (-0.3, -0.3, -0.4)}, right={"at": (0.3, -0.3, -0.4)}) \
-        .then(3, left={"squeeze": 0.0}, right={"squeeze": 0.0})
-
-
-q_gripped.done = lambda: _still_screen() and same_picture()
-q_gripped.done_what = "both grips pulled apart, let go"
-
-
-def q_resized():
-    from fission180 import vr_settings
-
-    screen, panel = home_screen(), home_panel()
-    h.check("Q1 both grips, twice as far apart: the screen is twice as big",
-            abs(panel.width_m - 2.0 * Q["width"]) < 1e-3 and abs(screen.place.scale - 2.0) < 1e-3,
-            (panel.width_m, Q["width"], screen.place.scale))
-    h.check("Q1 the size is kept for the next time", vr_settings.screen_size() != Q["size_before"]
-            and vr_settings.screen_size().startswith("2.0"), (Q["size_before"], vr_settings.screen_size()))
-    h.check("Q1 the grips did not move the design's world", a.ctx().world.state() == Q["world_before"],
-            (a.ctx().world.state(), Q["world_before"]))
+    h.check("Q1 the grips do not move the Home screen (it stays where it was put)", home_panel().pose == Q["pose"],
+            (home_panel().pose, Q["pose"]))
 
 
 # -- Q2: a live picture -------------------------------------------------------------------------------
 def q_search():
+    q_gripped()
     h.check("Q2 the screen's picture is the desktop's Home page", same_picture())
     Q["before"] = home_panel().digest
     Q.pop("typed_seen", None)
@@ -356,41 +317,6 @@ q_typed_shown.done = lambda: home_screen().note is None and same_picture() and p
 q_typed_shown.done_what = "the search cleared, the keyboard away (VR's too), the design's tile in Recent"
 
 
-def q_menu_reset():
-    a.press("menu", 4)
-
-
-q_menu_reset.done = lambda: a.hands().done() and menu_open()
-q_menu_reset.done_what = "≡ open"
-
-
-def q_reset():
-    laser_click(menu().spot(("reset",)))
-
-
-q_reset.done = lambda: a.hands().done() and home_screen().place.scale == 1.0 and same_picture()
-q_reset.done_what = "≡ > Reset to true size: the screen at its normal size"
-
-
-def q_reset_shown():
-    from fission180 import vr_home_core as core
-    from fission180 import vr_settings
-
-    screen, panel = home_screen(), home_panel()
-    placed = core.home_pose(screen.placed_head)
-    h.check("Q2 ≡ > Reset to true size: the screen straight ahead again, at its normal size",
-            _close(panel.pose[0], placed[0]) and _close(panel.pose[1], placed[1])
-            and abs(panel.width_m - Q["width"]) < 1e-9, (panel.pose, placed, panel.width_m))
-    h.check("Q2 ... and the design's world as it was", a.ctx().world.state() == Q["world_before"])
-    h.check("Q2 ... which is what comes the next time", vr_settings.screen_size() == "1.000,1.000",
-            vr_settings.screen_size())
-    a.press("menu", 4)  # (≡ closed)
-
-
-q_reset_shown.done = lambda: a.hands().done() and a.ctx().open_panel.name is None and same_picture()
-q_reset_shown.done_what = "≡ closed"
-
-
 # -- Q3: a double-click on a tile opens the design -------------------------------------------------
 def tile_spot():
     tiles, item = page().item_for(Q["path"], "recent")
@@ -434,14 +360,8 @@ def q_zoomed():
     a.press("menu", 4)
 
 
-def place_forgotten():
-    """The screen has been gone for vr_home_core.KEEP_S, by VR's clock: it comes back placed afresh (sooner it keeps
-    its place: a quick computer was back at Home before that)."""
-    return not home_screen().shown() and home_screen().place.pose is None
-
-
-q_zoomed.done = lambda: a.hands().done() and menu_open() and place_forgotten()
-q_zoomed.done_what = "≡ open, the Home screen's place forgotten"
+q_zoomed.done = lambda: a.hands().done() and menu_open()
+q_zoomed.done_what = "≡ open"
 
 
 # -- Q4: ≡ > Home, a tile's right-click menu --------------------------------------------------------
@@ -704,8 +624,7 @@ def q_done():
     a.ctx().reset_world()
 
 
-STEPS = [q_save, q_menu, q_close, q_home_shown, q_grip, q_gripped, q_resized, q_search, q_typed, q_typed_shown,
-         q_menu_reset, q_reset, q_reset_shown, q_tile, q_opened, q_zoomed,
+STEPS = [q_save, q_menu, q_close, q_home_shown, q_grip, q_search, q_typed, q_typed_shown, q_tile, q_opened, q_zoomed,
          q_menu_home, q_home_again, q_world_kept, q_home_closed, q_tile_menu, q_tile_menu_shown, q_new, q_new_shown, q_create_sketch, q_plane, q_sketched,
          q_back, q_x, q_row, q_row_edit, q_row_edited, q_done]
 

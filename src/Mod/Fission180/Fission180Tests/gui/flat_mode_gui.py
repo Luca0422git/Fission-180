@@ -34,13 +34,12 @@ G  VR is never started: the VR command (with a pretend headset given to vr_view)
    Quest mode's own start refuses too, VR is off at the end.
 H  with nothing changing, the flat screen draws nothing (no picture loop).
 I  the phone's workspaces (quest_shell_core.PHONE: no FEM, no CAM in the APK): the workspace menu
-   offers Design, Animation, Drawing and View, not Simulation nor Render, and one line says
-   they are on the PC; no SETUP, RESULTS, MILLING or RENDER tab is made; none of their commands is in the
+   offers Design, Animation, Drawing and View, not Simulation nor Manufacture, and one line says
+   they are on the PC; no SETUP, RESULTS or MILLING tab is made; none of their commands is in the
    command search or Preferences' keyboard shortcuts; DRAWING > EXPORT and the Export dialog offer
    no DWG (it needs a program on a PC), drawings stay (New Drawing, Export PDF / DXF). New
    Simulation Study, New Setup and the workspace switch itself only say where they are: the design
-   stays in Design; Ctrl+] passes them by. A design with a study, a setup and scene settings, saved, closed and opened again,
-   keeps them.
+   stays in Design. A design with a study and a setup, saved, closed and opened again, keeps them.
 J  Save on the phone: the Save window's buttons in Android's order (Cancel before Save: played
    here, versions_input.use_button_layout; Qt on the phone lays them out so); Save is its Enter
    button; a name typed and the Enter key in it (what Android's keyboard sends: Qt's Key_Return):
@@ -553,10 +552,10 @@ def h_idle():
 
 # -- I --------------------------------------------------------------------------------------------
 # what Fission names its workspaces (ribbon_ui.WORKSPACES, the Drawing submenu)
-PHONE_WORKSPACES = ("Design", "Animation", "Manufacture", "Drawing", "View")
-GONE_WORKSPACES = ("Simulation", "Generative Design", "Render")
-GONE_TABS = ("sim_setup", "sim_results", "gen_design", "rnd_render")
-GONE_KINDS = re.compile(r"^Fission180_(Sim|Gen(?=[A-Z])|Render|DrawingExportDWG$|DrawingPrint$)")
+PHONE_WORKSPACES = ("Design", "Animation", "Drawing", "View")
+GONE_WORKSPACES = ("Simulation", "Manufacture", "Generative Design")
+GONE_TABS = ("sim_setup", "sim_results", "cam_milling", "gen_design")
+GONE_KINDS = re.compile(r"^Fission180_(Sim|Gen(?=[A-Z])|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)")
 
 
 def _phone():
@@ -578,13 +577,13 @@ def i_hooks():
     h.check("I the phone's leave-out is in (flat mode's start), nothing of it missing",
             status["phone"] and not status["missing"] and not status["installed"], status)
     wanted = ("ribbon_ui.LEAVE_OUT", "search_ui.LEAVE_OUT", "preferences_ui.LEAVE_OUT", "export_ui.LEAVE_OUT",
-              "simulation_ui:enter_workspace", "render_ui:enter_workspace", "manufacture_post_ui.EDITOR",
+              "simulation_ui:enter_workspace", "manufacture_ui:enter_workspace",
               "update_ui:_start_if_due", "update_ui:start_check", "update_ui:install_now")
-    h.check("I ... in the ribbon, the command search, the shortcuts, the Export dialog, these workspaces and "
+    h.check("I ... in the ribbon, the command search, the shortcuts, the Export dialog, both workspaces and "
             "the update check (a newer .apk offered: android_update)",
             all(w in status["done"] for w in wanted), status["done"])
     h.check("I ... the Quest's own shell is not (drawings stay on a phone)",
-            "home_ui.LEAVE_OUT" not in status["done"] and "vr_menus.LEAVE_OUT" not in status["done"],
+            "browser_core.DRAWINGS" not in status["done"] and "vr_menus.LEAVE_OUT" not in status["done"],
             status["done"])
 
 
@@ -599,9 +598,9 @@ def i_workspace_menu():
     h.choose_from(button.click, [], "the workspace menu", read=read)
     texts = seen.get("texts", [])
     h.note("workspaces", "workspace menu: %s" % texts)
-    h.check("I the workspace menu offers Design, Animation, Manufacture, Drawing and View",
+    h.check("I the workspace menu offers Design, Animation, Drawing and View",
             all(name in texts for name in PHONE_WORKSPACES), texts)
-    h.check("I ... not Simulation nor Render", not any(name in texts for name in GONE_WORKSPACES), texts)
+    h.check("I ... not Simulation nor Manufacture", not any(name in texts for name in GONE_WORKSPACES), texts)
     h.check("I ... one plain line says where they are (not a choice)",
             _phone().ON_THE_PC in texts and seen["enabled"].get(_phone().ON_THE_PC) is False, seen.get("enabled"))
 
@@ -611,13 +610,12 @@ def i_not_offered():
 
     ribbon = _ribbon()
     tabs = list(ribbon.tab_buttons)
-    h.check("I no SETUP, RESULTS or RENDER tab is made (the design's, MILLING and DRAWING's are)",
-            not any(t in tabs for t in GONE_TABS) and all(t in tabs for t in ("solid", "drawing", "anim_animation",
-                                                                                 "cam_milling")),
+    h.check("I no SETUP, RESULTS or MILLING tab is made (the design's and DRAWING's are)",
+            not any(t in tabs for t in GONE_TABS) and all(t in tabs for t in ("solid", "drawing", "anim_animation")),
             tabs)
     names = [e["name"] for e in search_ui._build_entries()]
     gone = sorted({n for n in names if GONE_KINDS.match(n) or _phone().left_out_command(n)})
-    h.check("I the command search finds none of Simulation's or Render's commands, nor Export DWG",
+    h.check("I the command search finds none of Simulation's or Manufacture's commands, nor Export DWG",
             names and not gone, gone)
     h.check("I ... drawings stay in it (New Drawing, Export PDF)", "Fission180_NewDrawing" in names
             and "Fission180_DrawingExportPDF" in names)
@@ -647,13 +645,14 @@ def i_refused():
     S["said"] = h.report_text().count(quest_shell_core.PHONE_REFUSED)
     available = set(Gui.listCommands())
     ran = []
-    for name in ("Fission180_SimNewStudy",):
+    for name in ("Fission180_SimNewStudy", "Fission180_CamNewSetup"):
         if name in available:
             Gui.runCommand(name)
             ran.append(name)
     ribbon_ui.switch_workspace("simulation")
-    ribbon_ui.switch_workspace("render")
-    h.check("I New Simulation Study is still a FreeCAD command (it runs, refused)", len(ran) == 1, ran)
+    ribbon_ui.switch_workspace("manufacture")
+    h.check("I New Simulation Study and New Setup are still FreeCAD commands (they run, refused)",
+            len(ran) == 2, ran)
     h.check("I ... and with the workspace switch the design stays in Design", workspace_switch.current() == "design"
             and _ribbon().workspace.text() == "DESIGN ▾", (workspace_switch.current(), _ribbon().workspace.text()))
     visible = [t for t, b in _ribbon().tab_buttons.items() if b.isVisible()]
@@ -666,42 +665,16 @@ def _told():
     return h.report_text().count(quest_shell_core.PHONE_REFUSED) - S["said"]
 
 
-i_refused.done = lambda: _told() >= 3
-i_refused.done_what = "the three refusals in the report view"
+i_refused.done = lambda: _told() >= 4
+i_refused.done_what = "the four refusals in the report view"
 
 
 def i_refused_told():
-    h.check("I ... each time a person reads where they are (3 refusals: one line each)", _told() == 3, _told())
-
-
-def i_step_on():
-    from fission180 import layout_ui
-
-    layout_ui.step_workspace(1)
-
-
-i_step_on.done = lambda: _workspace_now() == "animation"
-i_step_on.done_what = "Ctrl+] from Design: Animation, past what is on the PC"
-
-
-def i_step_back():
-    from fission180 import layout_ui
-
-    layout_ui.step_workspace(-1)
-
-
-i_step_back.done = lambda: _workspace_now() == "design"
-i_step_back.done_what = "Ctrl+[: Design again"
-
-
-def _workspace_now():
-    from fission180 import workspace_switch
-
-    return workspace_switch.current()
+    h.check("I ... each time a person reads where they are (4 refusals: one line each)", _told() == 4, _told())
 
 
 def i_keeps_make():
-    from fission180 import bodies, manufacture, render, simulation
+    from fission180 import bodies, manufacture, simulation
 
     doc = App.newDocument("FlatStudy")
     body = bodies.new_body(doc, "Body1")
@@ -710,7 +683,6 @@ def i_keeps_make():
     doc.recompute()
     simulation.create_study(doc)
     manufacture.create_setup(doc)
-    render.change_scene(doc, {"environment": "evening", "brightness": 80.0})
     doc.recompute()
     S["kept_path"] = os.path.join(h.OUT_DIR, "flat_mode-study-and-setup.FCStd")
     doc.saveAs(S["kept_path"])
@@ -741,15 +713,12 @@ i_keeps_open.done_what = "the design with a study and a setup opened again, draw
 
 
 def i_keeps_seen():
-    from fission180 import manufacture, render, simulation, workspace_switch
+    from fission180 import manufacture, simulation, workspace_switch
 
     doc = App.getDocument(S["kept"])
     counts = (len(simulation.studies(doc)), len(manufacture.setups(doc)))
     h.check("I a design with a study and a setup opens on the phone and keeps them",
             S["kept_counts"] == (1, 1) and counts == (1, 1), (S["kept_counts"], counts))
-    scene = render.scene_settings(doc)
-    h.check("I ... and its scene settings (Render is on the PC)", (scene["environment"], scene["brightness"])
-            == ("evening", 80.0), (scene["environment"], scene["brightness"]))
     h.check("I ... in Design", workspace_switch.current(doc) == "design", workspace_switch.current(doc))
     Gui.runCommand("Fission180_SimNewStudy")
     h.check("I ... New Simulation Study there makes no study and leaves Design",
@@ -807,6 +776,6 @@ def j_saved():
 
 STEPS = [a_chosen, b_window, b_symbols, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, c_on_top, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
-         h_idle_start, h_idle, i_hooks, i_workspace_menu, i_not_offered, i_refused, i_refused_told, i_step_on, i_step_back, i_keeps_make,
+         h_idle_start, h_idle, i_hooks, i_workspace_menu, i_not_offered, i_refused, i_refused_told, i_keeps_make,
          i_keeps_close, i_keeps_open, i_keeps_seen, j_save, j_enter, j_saved]
 h.run("flat_mode", STEPS, paced_by="state")

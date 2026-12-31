@@ -70,28 +70,11 @@ starts: **Start VR** starts it (the box does not come again), **Cancel** starts 
 - VR shows the design in front: switch documents (≡ menu or on the desktop) and VR shows the
   new one, at true size in front of you. Back on the same design after a visit to **Home**, it
   is where you left it (its zoom and place kept).
-- **Big flat screens**: the Home page, a drawing, a schematic, a 2D board, the library editor and a
-  spreadsheet are flat, so they show as **one big screen** in the room while their tab is in front (a
-  board's **3D** view is a design like any other). No design shows meanwhile, as on the desktop.
-  - It starts straight in front of you: 1 m away, a little below your eyes, at most 1.4 m wide and
-    0.8 m high. It does not follow your head.
-  - **The grips move and resize the screen just as they do the workspace**: one grip moves and turns it,
-    both together make it bigger or smaller (pull apart: larger, so small buttons are easier to hit).
-    It grows in its place, 1 m away stays 1 m away; near its normal size it snaps to it with a short
-    buzz; **Smoothing** gives it the same weight. It can be 21 cm to 8.4 m wide and at most 6 m away.
-    The design's own place and size are not touched: they are as you left them when it is back.
-  - Its size is **remembered**, also for the next time you start Fission 180 (one size for all pages).
-    Going from one page to another leaves the screen where you put it; after a design it comes in
-    front of you again. **≡ > Reset to true size** brings it in front at its normal size.
-  - The laser is the mouse on it: trigger to click and drag, two pulls for a double-click, **A** for the
-    right-click menu, the left trigger held for Shift, **B** tapped for Esc. The **right thumbstick**
-    zooms a drawing, a schematic or a board about the laser's spot (and scrolls Home); the **left
-    thumbstick** moves the page inside the screen (while neither **Y**'s palette nor ≡ is open).
-  - Pins, traces and a drawing's edges are caught from 0.6 degrees away, about 1 cm on a screen 1 m from
-    you. The text stays sharp on a large screen: its picture is drawn up to twice as fine.
 - **Home**: while the Home tab is in front (≡ > Home, its tab in the ≡ menu, after closing the
-  last design, or VR started on Home) you see the **Home page** on that screen.
-  Use it with the laser as with the mouse: **New design**,
+  last design, or VR started on Home) you see the **Home page as a big screen** about 1 m in
+  front of you, put there once when it appears: it does not follow your head and the grips do
+  not move it (close it and open it again to bring it in front of you). No design shows
+  meanwhile, as on the desktop. Use it with the laser as with the mouse: **New design**,
   **Open...**, the search box; **two quick trigger pulls on a design's tile** open it (a
   double-click, as on the desktop: the two pulls count when they are within the double-click
   time and about 1.5 cm of each other on the screen; the second one counts where the first
@@ -178,8 +161,7 @@ With no panel open, the left trigger held is Shift (above).
   left trigger, a trigger or stick click beside the menu, or pointing the laser away closes it.
 - **X**: the browser and the timeline beside the controller (click them with the laser; two
   quick trigger pulls are a double-click: on a sketch, it opens the sketch). The timeline shows its
-  row of steps only, however tall the desktop's bar is. In the **ANIMATION** workspace the
-  **animation's timeline** is there in its place (below).
+  row of steps only, however tall the desktop's bar is.
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): a wide, low menu with a row for
   each kind of thing (about 42 cm wide and 25 cm tall; it was one column 59 cm tall): documents side by side (switch, close,
   Home: closing a design with changes first saves its automatic version, then VR shows what is
@@ -273,24 +255,6 @@ With no panel open, the left trigger held is Shift (above).
   field again, **Esc** is the Esc key. A password box (the AI chat's API key) shows its dots, as
   on the desktop, never the key. The number pad never shows for words, the keyboard never for a
   value (one way to type each).
-
-**Animation**
-
-**≡ > Animation** switches the design to the ANIMATION workspace; **Y** then has its tools (Transform Components, Auto
-Explode, Show/Hide, Create Callout ...) and **X** the **ANIMATION TIMELINE** in the design timeline's place, 40 cm wide (until
-2026-12-31 it was in the desktop window only, so there was no Play in the headset). With the laser and the trigger:
-
-- **Play / Pause**, to the start or the end, one action back or on, loop, the speed. While it plays, the parts move with every
-  picture of the headset, in a design that is not too big for that; else as often as leaves your head's movement smooth.
-- drag the **playhead** along the ruler, or click where it should go: the parts follow;
-- click a **bar**, drag it, drag its ends (the last 7 mm of it), two quick trigger pulls or **A** >
-  **Edit Start/End** to type its times on the number pad;
-- the **storyboards** are tabs under it: click one, **+** makes a new one, two quick trigger pulls rename it on VR's keyboard,
-  A on a tab copies, reverses or deletes it. The right stick scrolls when there are more than six rows.
-
-Your head is the view, so nothing of it is recorded in the headset: View actions are made in Fission's window on a PC, and
-View says so (the Quest does not offer it). Those a storyboard has already do nothing in the headset. **Publish Video** is on
-the PC too. ≡ > **Undo** takes back one step, and leaving the workspace puts every part back where the design has it.
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
 ending the app from Virtual Desktop's menu. Closing Fission 180 while VR runs stops VR first.
@@ -456,26 +420,17 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   from, run through `ribbon_ui.resolve` / `ribbon_ui.run` and greyed and ticked by the same rules
   (`ribbon_ui.is_active`, `is_checked`), so VR never drifts from the desktop.
 - `vr_panels.py` (`vr_panels_core.py`), `vr_windows.py`: the panels (contract C5), the X panel,
-  every pop-up and dialog on the left controller. `vr_home.py` (`vr_home_core.py`): the flat
-  page in front (`page_in_front`: Home, a drawing, a schematic, a board...) as one screen in the
-  room (`vr_view.active_view` is None then: the world is empty; `_follow_view` looks at once when a
-  page comes or goes). While it shows, `ctx.screen` is set and `vr_room` gives the grips to it:
-  `vr_home_core.ScreenGrab` is `vr_math.WorldGrab` (the thresholds, the snap to 1:1, the weight)
-  with its own rule for size (about the screen's own spot in front of the hands, not about the hands:
-  a screen pushed away as it grows would look hardly larger) and its limits. `ScreenPlace` says where the
-  screen is (in front when new, where it was from page to page, the size kept in `vr_settings`).
-  `Screen._suit` fits the picture and the pick reach to the size and distance
-  (`picture_ratio`: 1, 1.5 or 2 page pixels to a pixel, `eye` 20 pixels a degree, at most 5.6
-  million pixels; `laser_reach_px`: 0.6 degrees, 6 to 16 pixels). The picture is cut in pieces of
-  384 pixels (`PIECE_PX`) and only those that changed go to the graphics chip (`MirrorPanel._upload`;
-  the log says what the pictures took when the screen goes: `Screen._say_costs`);
-  while a stick zooms or moves the page, and 0.3 s after, it is drawn 1 to 1 (`MOVING_S`). The
-  design shown when the page came is kept with its world (`vr_home_core.BeforeHome`,
-  `vr_room.Room.keep`); the same design (document and 3D view) back after it gets it back
+  every pop-up and dialog on the left controller. `vr_home.py` (`vr_home_core.py`): the Home page
+  as a screen placed once in the room while the Home tab is in front (`vr_view.active_view` is
+  None then: the world is empty; `_follow_view` looks at once when Home comes or goes). The
+  design shown when Home came is kept with its world (`vr_home_core.BeforeHome`,
+  `vr_room.Room.keep`); the same design (document and 3D view) back after Home gets it back
   (`Room.put_back`), any other is placed afresh (`ctx.reset_world`). A mirror
   panel's double-click is timed by the VR frame's clock and forgives the jerk of a trigger pull
   (`vr_panels_core.DOUBLE_SLOP_M`, the second press on the first one's spot). Its mouse events
-  carry `pointer.modifiers()` and B's Shift, as the 3D view's do. Qt's own Shift range in a list or tree also
+  carry `pointer.modifiers()` and B's Shift, as the 3D view's do. On the Quest the Home screen is
+  off (`vr_home_core.HOME_SCREEN`, set by `quest_shell`): its start card and Recent page are the
+  Quest's Home. Qt's own Shift range in a list or tree also
   reads the app's keyboard state (`QAbstractItemView::currentChanged` resets the range's start
   from `QGuiApplication::keyboardModifiers()`), which only real input sets: no range there.
 - `vr_messages.py` (`vr_messages_core.py`): VR's one message line, on the right controller, and

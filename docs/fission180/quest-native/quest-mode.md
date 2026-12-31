@@ -83,12 +83,10 @@ rows 5, 6, 8).
   a small card stands about a metre in front of you: "≡ › New, Open or Recent" (≡ is the menu
   button on the left controller). The ≡ menu has **Recent** where Home was (Home is a tab VR
   cannot show); Recent lists Home's recent designs, and one click opens one.
-- **What the first Quest version leaves out is not offered** (section 20, Luca's choice; drawings, Electronics and
-  Manufacture were on this list until 2026-12-31): Simulation, Generative Design, Render (since 2026-12-31: there is no renderer for Android, every
-  tool of it was grey), DWG and video export, ANIMATION's **View** (your head is the view), and the palette's VR item (VR is
-  always on there).
-  One line on the ≡ menu, beside WORKSPACE, says "Simulation, Generative Design and Render are on the PC". A design that has
-  a study or scene settings and lamps still opens and keeps them.
+- **What the first Quest version leaves out is not offered** (section 20, Luca's choice): drawings,
+  Simulation, Generative Design, Manufacture, Electronics, DWG and video export, and the palette's VR item (VR is always on there).
+  One line on the ≡ menu, beside WORKSPACE, says "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC". A design that has
+  a drawing, a study or a setup still opens and keeps them.
 - **Updates on the Quest** (section 20; changed 2026-12-21, 0.1.0-beta.4.5.3): the app looks for a
   newer release's `.apk` at start and on Check for Updates; **Update now** has the headset's browser
   download it, and opening the download installs it over the app (no PC). **No folder windows** (the
@@ -335,17 +333,16 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `fission180/versions_ui.py` | `Recovery.save_all(even_busy=)`, `Recovery.keep_copies()` (`kept`: `clear_for` / `clear_session` keep the copies) | section 16; unchanged on a PC (nothing sets them there) |
 | `fission180/crashlog.py`, `crashlog_core.py`, `report_ui.py` | the crash folder and Report a Problem's file under the results folder on Android only | section 16 |
 | `fission180/versions_ui.py` | `QUEST_DESIGNS_FOLDER = None` (`# QUEST HOOK`); `default_project_folder()` split into it and `standard_designs_folder()` | section 18: the designs folder on Android |
-| `fission180/vr_windows.py` | 4 lines after `OFF_SCREEN_SHOWN`; `XPanel.rest`, two calls in `XPanel.update`, one in `XPanel.end` (section 22); the ANIMATION TIMELINE rests too (`_rest_panels`) | `REST_WHILE_X_CLOSED = False` (`# QUEST HOOK`) |
+| `fission180/vr_windows.py` | 4 lines after `OFF_SCREEN_SHOWN`; `XPanel.rest`, two calls in `XPanel.update`, one in `Windows.close` (section 22) | `REST_WHILE_X_CLOSED = False` (`# QUEST HOOK`) |
 | `fission180/browser_ui.py`, `timeline_ui.py` | `rest(on)` (module and widget), a resting branch in `refresh` / `_poll`, `find` reads even resting (section 22) | idle on a PC: `_REST["on"]` is never set there |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `fission180/vr_messages.py` | `SCAN_TOOLTIPS = False` (`# QUEST HOOK`, section 17) | Quest mode sets it (`_tooltips_in_vr`, a step of `_launch`); `_refused` also calls `vr_messages.say` |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
-| `fission180/home_ui.py` | `LEAVE_OUT = ()`: the parts of the Home page not shown | `# QUEST HOOK`, set by `quest_shell.py` (section 20) |
-| `fission180/vr_menus.py` | `LEAVE_OUT` after `_WARNED`; filters where the File page, the workspaces and the toolbar tabs are read (section 20) | `# QUEST HOOK`, set by `quest_shell.py` |
-| `fission180/vr_menus_core.py` | `Menu(note=)`, `FileMenu(note=)` (defaults: the PC's menu) | section 20 |
-| `fission180/marking_menu.py`, `fission180/sketch_marking.py`, `fission180/search_ui.py` | `LEAVE_OUT = None`; the entries of the ring, the list and the search filtered by it | `# QUEST HOOK`, set by `quest_shell.py` (`MARKING`, `SEARCH`) |
-| `fission180/ribbon_ui.py` | `ELSEWHERE = None`; `refused()`: Ctrl+[ and Ctrl+] pass by the workspaces that are on the PC | `# QUEST HOOK`, set by `quest_shell.py` (`QUEST`) |
+| `fission180/vr_home_core.py` | `HOME_SCREEN = True` after `FOLLOW_EVERY_S` | `# QUEST HOOK`, set False by `quest_shell` (merge with the PC's VR round 4: its Home page as a screen in VR stays off on the Quest, where the start card and Recent are Home) |
+| `fission180/vr_menus.py` | `QUICK`, `LEAVE_OUT`, `VIEW_CLASS` after `_WARNED`; the Recent page; filters where the tab, the File page, the workspaces, the toolbar tabs and the document rows are read (section 20) | `# QUEST HOOKS`, set by `quest_shell.py` |
+| `fission180/vr_menus_core.py` | `Menu(quick=, note=)`, `FileMenu(title=, action=, note=)`, `RECENT`, `LINE_M` (defaults: the PC's menu) | section 20 |
 | `fission180/vr_panels.py` | `MODAL_BOX = None` after `_SERIAL`; 2 lines in `MirrorPanel._blocked` | `# QUEST HOOK`, set by `quest_mode._modal_boxes_in_vr` (section 19) |
+| `fission180/browser_core.py` | `DRAWINGS = True` after `DRAWING_TYPES`; 1 condition in `_folders`, 3 lines in `menu_for` | `# QUEST HOOK` (section 20) |
 | `fission180/export_ui.py` | `DESKTOP = True` after `NOTE_STYLE`; `_no_row`; a few `if not DESKTOP` lines in the Export, 3D Print and Save As Mesh dialogs, `open_folder`, `found_slicers` | `# QUEST HOOK` (section 20) |
 
 No FreeCAD file was changed. The follow-ups (sections 11-14) added no hook to any `vr_*.py`
@@ -813,62 +810,39 @@ Tests, 2026-12-14 (logs in `.fission180-cache/quest-native/finish/quest-shell/`)
 code 0, no crash marker. The experiments behind the cause (off-screen and PC, `done()`, a click, a
 static question, `QDialog`, `QWidget`): `exp/` there.
 
-## 20. The Quest's shell: Home, the start card, what is left out, updates, folders (finish wave)
+## 20. The Quest's shell: the start card, Recent, what v1 leaves out, updates, folders (finish wave)
 
 Finish-audit should-fix items "Start screen", "Hide out-of-scope entries in Quest mode", "Switch the
 automatic update check off" and "Export and open-folder actions" (`.fission180-cache/quest-native/
-finish-audit/audit.json`), with Luca's choices for the first Quest version (a modeling program). Since
-0.1.0-beta.7.2.1 (Luca, 2026-12-31: "id LIKE a home page", "Lets do drawings and electronics") the Home
-page, drawings and electronics are there too, each as a big screen in the room (`vr_home.py`,
-`docs/fission180/vr-view.md`). Code: `fission180/quest_shell_core.py` (the
+finish-audit/audit.json`), with Luca's choices for the first Quest version (a modeling program; no
+drawings, Simulation, Manufacture, DWG or video export). Code: `fission180/quest_shell_core.py` (the
 rules, pure), `fission180/quest_shell.py` (puts them in place: one step of `at_gui_init`, "the
 Quest's shell"), `fission180/vr_start_card.py` (the card, a VR layer). Like `quest_gl.py`,
 `quest_shell.py` acts on each module when it is imported (`quest_mode_core.AfterImport`) or at once
 if it already is; on a PC it never runs and every hook keeps its PC default.
 
-- **Home**: the PC's Home page on the big screen: at the start, after the last design is closed, and with
-  ≡ > Home. What cannot work on the headset is not shown on it (`HOME_LEFT_OUT`, by the parts' names):
-  the AI control switch and its status, "+ Add an AI" (no other AI program runs there to connect) and
-  "Connect a cloud or NAS" (no cloud folder program there). The AI panel (a chat with the user's own key),
-  Preferences, New design, Open, the search and every tile are; Show in Folder says where the file is.
-  The main window nobody sees is 1540 x 920 pixels (`quest_mode_core.window_size`, never larger than the
-  screen Android reports; the line at the start says all three): with the browser beside it a sheet is
-  1278 pixels wide, 1.16 m at the screen's 1100 pixels a metre, and 13-pixel text 0.68° high.
 - **Start card** (`vr_start_card.Layer`, added to `vr_view.LAYER_MODULES` before `vr_panels`): while
-  nothing at all is in front (no design, and Home's tab closed too) a 0.40 × 0.10 m panel in room space says
-  "≡ › Home, New or Open" / "≡ is the menu button on your left controller". It is placed 1.0 m
+  VR's 3D view is `None` (no design in front) a 0.40 × 0.10 m panel in room space says
+  "≡ › New, Open or Recent" / "≡ is the menu button on your left controller". It is placed 1.0 m
   ahead along the head's heading, 0.12 m lower, level and facing you (`card_pose`); when you have
   looked more than 45° away from it for 1.5 s it comes back in front of you (`CardPlace`). It goes
   the frame a design is in front. Painted once in the look's colours (again when the look changes,
   looked at every 30 frames). It is a panel, so the laser stops on it; a click does nothing.
-- **The ≡ menu** has the PC's quick-access row, Home first (the Recent page of the first version is gone:
-  Home lists the same designs), and the PC's document rows (Home, designs, drawings, circuits).
-- **Left out** (`LEFT_OUT_*`, `keep_items`): the Simulation, Generative Design and Render workspaces; the
-  `sim_setup`, `sim_results`, `gen_design` and `rnd_render` toolbar tabs; ANIMATION's View; Publish Video (its PUBLISH group
-  goes), the palette's VR item, printing a drawing and Export DWG (no printer and no DWG converter there);
-  DWG in the Export dialog's Type list. The ≡ menu's main page (beside WORKSPACE) and the File page (its
-  end) say "Simulation, Generative Design and Render are on the PC" (`ON_THE_PC`). Nothing is
-  deleted: a design with studies or
-  scene settings opens and keeps them. Since 2026-12-31 the same is left out of A's marking menus, the ring too
-  (`quest_shell_core.MARKING`: with what only moves the camera; ANIMATION's ring still offered Publish Video), and of
-  Command Search (`SEARCH`); and `enter_workspace` of `simulation_ui`, `generative_ui` and `render_ui`
-  only says where the workspace is (`QUEST_REFUSED`: the AI's `show_workspace` still opened it). Ctrl+[ and Ctrl+] on a
-  keyboard pass these workspaces by (`ribbon_ui.ELSEWHERE`).
-- **Drawings and electronics** need nothing compiled: TechDraw is in the APK (a phone uses it) and the
-  electronics workspace is Python. Tests: `quest_pages_steps.py`, steps QP1-QP6 of the Quest check
-  (`FISSION180_QUEST_ONLY=pages`).
-- **Manufacture** (2026-12-31): FreeCAD's CAM module is in the APK, with area, libarea and the adaptive clearing it
-  compiles, and PyYAML (`tools/fission180/android/app/pyyaml.sh`: FreeCAD reads its cutting tools with it). A toolpath is
-  made as on the PC, by the app's own command-line program beside the window, so that the headset's pictures go on;
-  `manufacture_engine._window_module` stands in for `FreeCADGui`, which that program does not have. **OpenCAMLib is not
-  in the APK** (it needs Boost.Python): `manufacture_ocl.py` answers in its place with Fission 180's own drop cutter,
-  so 3D Parallel and 3D Contour work too. Compared with the library itself (`headless/manufacture_ocl_check.py`): the
-  same points, no height more than 0.0001 mm off, about as fast or faster. Post Process and Setup Sheet have no
-  "Open ... when done" box there (`manufacture_post_ui.EDITOR`), and files go to the designs' folder unless another is
-  chosen. Under qemu (slower than a headset) Face took 4.9 s, 2D Pocket 4.8 s, 2D Adaptive 5.2 s, 2D Contour 4.3 s
-  and Drill 1.7 s; on a real Quest it has not been timed yet. Tests: `quest_manufacture_steps.py`, steps QC1-QC6 of the
-  Quest check (`FISSION180_QUEST_ONLY=manufacture`); the toolpaths and the program file on the app's own files under
-  Android 14 and 10: `tools/fission180/android/app/python/f180_cam_qemu.py, run by qemu_check.sh`.
+- **Recent**: the ≡ menu's quick-access row is `quest_shell_core.QUICK` (Recent in Home's place).
+  Recent turns the menu to a page built like the File page (`FileMenu(title="RECENT",
+  action="recent")`) from Home's recent list (`home_core.ordered(home_ui.load_state())`, resolved
+  with `home_core.resolve`): pinned first, then newest, at most 12, each design once, one not found
+  greyed. It is read once each time the page opens. A click opens the design as Home's tile does
+  (`home_ui.open_design`), and the menu goes back to its main page.
+- **Left out** (`LEFT_OUT_*`, `keep_items`): the Simulation, Manufacture, Electronics and Generative Design workspaces; the
+  `drawing`, `sim_setup`, `sim_results`, `cam_milling`, `gen_design` and `elec_*` toolbar tabs, New Electronics Design and Create PCB; New Drawing and New Drawing
+  From Animation (File page), Publish Video (its PUBLISH group goes), the palette's VR item, Export
+  DWG; Create Drawing in the browser's right-click menus and the browser's Drawings folder
+  (`browser_core.DRAWINGS`); DWG in the Export dialog's Type list. The document rows list only tabs
+  whose window is a design's 3D view (no Home tab, no drawing sheet: VR shows only designs). The
+  ≡ menu's main page (beside WORKSPACE) and the File page (its end) say "Drawings, Simulation,
+  Generative Design, Manufacture and Electronics are on the PC". Nothing is deleted: a design with drawings, studies, setups or boards opens
+  and keeps them; Command Search still finds the left-out commands (open point below).
 - **Updates** (`update_ui` wrapped: `_start_if_due`, `start_check`, `install_now`; the same on a phone):
   the check looks for a newer release's APK instead of the PC's files (`fission180/android_update.py`,
   rules in `android_update_core.py`): at start once a day (Preferences > General > Updates) and on
@@ -890,7 +864,8 @@ if it already is; on a PC it never runs and every hook keeps its PC default.
   (`scripts_ui.open_location`) say "On the Quest no folder window opens: it is in <folder>"
   instead of opening one (the entries stay: they now tell where the file is).
 
-Open points: the Quest's real Documents folder and its file dialog
+Open points: Command Search can still run a left-out command (VR is refused by Quest mode, New
+Drawing opens a sheet VR cannot show); the Quest's real Documents folder and its file dialog
 (audit "Where designs are saved") are another group's.
 
 Tests, 2026-12-14 (logs in `.fission180-cache/quest-native/finish/quest-shell/`):

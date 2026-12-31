@@ -26,9 +26,8 @@
 #   on:  Part (+ Material), PartDesign (+ Sketcher), Sketcher, Mesh, MeshPart without SMESH, Import,
 #        TechDraw (+ Spreadsheet, Measure, Import), Draft (Fission's DXF/DWG/SVG import and export),
 #        Spreadsheet, Measure, Assembly (Fission's joints; OndselSolver from the submodule), Show
-#        (Sketcher's edit mode imports it), CAM (the toolpaths of MANUFACTURE; without FreeCAD's own simulator
-#        window, core-patches.md #91), Fission180. Fission180XR: off until W4's Android binding.
-#   off: FEM, BIM, Points, ReverseEngineering, Robot, Cloud, Web, OpenSCAD, Inspection,
+#        (Sketcher's edit mode imports it), Fission180. Fission180XR: off until W4's Android binding.
+#   off: FEM, CAM, BIM, Points, ReverseEngineering, Robot, Cloud, Web, OpenSCAD, Inspection,
 #        FlatMesh, Test, AddonManager, Start (Fission opens in its own workbench:
 #        src/Main/MainGui.cpp sets StartWorkbench; no Fission file imports Start), Help, Tux, Idf,
 #        Plot, Surface (Fission's surface tools use Part only), and the developer tests.
@@ -281,11 +280,8 @@ cmake_args() {
         -DBUILD_MESH=ON -DBUILD_MESH_PART=ON -DBUILD_IMPORT=ON -DBUILD_TECHDRAW=ON -DBUILD_DRAFT=ON
         -DBUILD_SPREADSHEET=ON -DBUILD_MEASURE=ON -DBUILD_ASSEMBLY=ON -DBUILD_SHOW=ON
         -DBUILD_FISSION180=ON -DBUILD_FISSION180_XR=OFF
-        # The toolpaths of MANUFACTURE; its Python module "area" is written with pybind11 (deps/pybind11: headers
-        # only; NOPYTHON: its CMake files look for no Python of their own).
-        -DBUILD_CAM=ON -DPYBIND11_NOPYTHON=ON
         # Everything else off.
-        -DBUILD_FEM=OFF -DBUILD_FEM_NETGEN=OFF -DBUILD_BIM=OFF -DBUILD_POINTS=OFF
+        -DBUILD_FEM=OFF -DBUILD_FEM_NETGEN=OFF -DBUILD_CAM=OFF -DBUILD_BIM=OFF -DBUILD_POINTS=OFF
         -DBUILD_REVERSEENGINEERING=OFF -DBUILD_ROBOT=OFF -DBUILD_CLOUD=OFF -DBUILD_WEB=OFF
         -DBUILD_OPENSCAD=OFF -DBUILD_INSPECTION=OFF -DBUILD_FLAT_MESH=OFF -DBUILD_TEST=OFF
         -DBUILD_ADDONMGR=OFF -DBUILD_START=OFF -DBUILD_HELP=OFF -DBUILD_TUX=OFF -DBUILD_IDF=OFF

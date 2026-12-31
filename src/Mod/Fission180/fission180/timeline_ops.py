@@ -291,8 +291,7 @@ def _keep_splits(doc):
 # when the part before it changes although the face stays where it is: the pipe under a plate
 # deleted, the plate's back face became a "new" one with X and Y swapped, and its two screw
 # holes swung round and out of the plate (2026-12-21). Fusion's sketches stay put.
-# Only when the face itself is where it was, as big as it was: a face that moved or grew takes
-# its sketch along.
+# Not when the face itself moved: it takes its sketch along, also when it turned in its plane.
 _FRAMES = {}  # design -> {sketch: (its Placement, its AttachmentOffset, its face)}
 
 
@@ -365,6 +364,16 @@ def goes_along(doc, sketch, before, turn):
     _compute_there(doc, lain)
 
 
+def _turned_too(turn, before, after):
+    """Did the face make the move that its sketch made? If not, OpenCASCADE gave the plane other axes, and no more: the
+    top of a hollow part, its Shell switched off, had them the other way round and was larger than before, and a pocket
+    and a boss on it swung to the part's other side (random parts, 2026-12-31)."""
+    (centre, area), (centre_now, area_now) = before, after
+    if abs(area_now - area) > 1e-6 * max(area, 1.0) or (centre_now - centre).Length <= 1e-5:
+        return False
+    return (turn.multVec(centre) - centre_now).Length <= 1e-5
+
+
 def _hold_frames(doc):
     """Turn back every sketch that only turned (or slid) in the plane it was in before. True
     when one was."""
@@ -384,8 +393,7 @@ def _hold_frames(doc):
                 continue  # (the face moved: the sketch goes with it)
             if any("AttachmentOffset" in path for path, _text in sketch.ExpressionEngine):
                 continue
-            centre_now, area_now = _face_place(sketch)
-            if (centre_now - centre).Length > 1e-5 or abs(area_now - area) > 1e-6 * max(area, 1.0):
+            if _turned_too(now.multiply(lay.inverse()), (centre, area), _face_place(sketch)):
                 continue
             face = now.multiply(offset.inverse())
             sketch.AttachmentOffset = face.inverse().multiply(lay)
@@ -3369,9 +3377,24 @@ def _soft_links(doc):
     try:
         from . import sketch_auto_project
 
-        return step_makers.soft(doc, sketch_auto_project.soft_links(doc))
+        return step_makers.soft(doc, sketch_auto_project.soft_links(doc)) | _off_their_face(doc)
     except Exception:
         return set()
+
+
+def _off_their_face(doc):
+    """{(name, step name)}: sketches whose face went earlier (sketch_kept.py). They stay where they lie, and the link
+    to the step that had the face only says where to go back to: it does not switch them off with that step."""
+    from . import sketch_kept
+
+    found = set()
+    for obj, _body in steps(doc):
+        for placed in [obj] + _own_sketches(obj):
+            if not sketch_kept.kept(placed):
+                continue
+            projected = {n for n, _subs in _entries(getattr(placed, "ExternalGeometry", None) or [])}
+            found |= {(obj.Name, n) for n, _subs in _entries(placed.AttachmentSupport) if n not in projected}
+    return found
 
 
 def _before(step, off):

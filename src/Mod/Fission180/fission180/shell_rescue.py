@@ -124,23 +124,22 @@ _MEASURED = []  # [(part, shell, answer)]: the last few _half_made() looked at
 def _half_made(obj, part, shape):
     """True when the Thickness step's result is sound but not the shell of `part`: a part of
     the inside left solid (a flat cut on the upper half of a post before its shell: solid
-    above, nothing said). Only parts whose curved sides end at flat ones are measured
-    (shelling._corner_faces), once for each result."""
+    above; the hollow that ends at the foot of a post, nothing said). Measured once for each result."""
     from . import shelling
 
     for known, made, answer in _MEASURED:
         if known.isSame(part) and made.isSame(shape):
             return answer
     answer = False
-    if shelling._corner_faces(part):
-        base, names, options, _formulas = shelling.read(obj)
-        solid = shelling.solid_of(part)
-        faces = [part.getElement(n.lstrip("?")) for n in names]
-        inside, outside = shelling.thicknesses(options)
-        offset = -inside if inside > 0 else outside
-        if not shelling.known_sound(part, inside, outside, shape.Volume):
-            kept = shelling._kept(solid, faces)
-            answer = shelling.misplaced(solid, kept, shape, offset, False, faces) is not None
+    base, names, options, _formulas = shelling.read(obj)
+    solid = shelling.solid_of(part)
+    faces = [part.getElement(n.lstrip("?")) for n in names]
+    inside, outside = shelling.thicknesses(options)
+    offset = -inside if inside > 0 else outside
+    if not shelling.known_sound(part, inside, outside, shape.Volume):
+        if shelling._corner_faces(part):
+            answer = shelling.misplaced(solid, shelling._kept(solid, faces), shape, offset, False, faces) is not None
+        answer = answer or shelling._stops_half_way(solid, faces, shape, options, shelling._join(options))
     _MEASURED.insert(0, (part, shape, answer))
     del _MEASURED[16:]
     return answer
@@ -235,6 +234,8 @@ class _Observer:
                 return
             from PySide import QtCore
 
+            if QtCore.QCoreApplication.instance() is None:
+                return  # (no window, no later: ai/headless.py's changes are all made in a transaction)
             QtCore.QTimer.singleShot(0, lambda: _later(name))
         except Exception as exc:
             warn("shell check after recompute failed: %s" % exc)
