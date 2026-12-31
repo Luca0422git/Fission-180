@@ -33,7 +33,6 @@ import base64
 import json
 import math
 import os
-import re
 import shutil
 import struct
 import sys
@@ -43,10 +42,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import app_mark  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(HERE))
 SOURCE = os.path.join(HERE, "vr_controller_model")
 OUT = os.path.join(REPO, "src", "Mod", "Fission180", "fission180", "vr_assets")
-LOGO = os.path.join(REPO, "src", "Mod", "Fission180", "fission180", "icons", "fission180.svg")
 FORMAT = 2
 TEXTURE_SIZE = 1024
 STICK_TILT_DEG = 20.0  # (the model's thumbstick axis nodes: 2 asin(0.1736))
@@ -357,18 +358,6 @@ def outlines(body):
 
 
 # -- the texture ----------------------------------------------------------------------------------
-def logo_shapes():
-    """The Fission 180 logo's shapes (the two halves and the spark), in the SVG's 64 x 64 units."""
-    svg = open(LOGO, encoding="utf-8").read()
-    shapes = []
-    for match in re.finditer(r'<polygon points="([^"]+)" fill="([^"]+)"', svg):
-        pts = [tuple(float(v) for v in p.split(",")) for p in match.group(1).split()]
-        shapes.append(pts)
-    if len(shapes) < 3:
-        raise SystemExit("the logo's shapes were not found in %s" % LOGO)
-    return shapes
-
-
 def replace_logo(texture, tones):
     """The Meta logo on the right controller's system button -> the Fission 180 logo, in the
     label colour, as big as the logo it replaces, upright like the A and B beside it."""
@@ -405,15 +394,15 @@ def replace_logo(texture, tones):
     side = int(size * 1.15) * scale
     mask = Image.new("L", (side, side), 0)
     draw = ImageDraw.Draw(mask)
-    shapes = logo_shapes()
-    xs_all = [p[0] for s in shapes for p in s]
-    ys_all = [p[1] for s in shapes for p in s]
+    shapes = app_mark.layers()
+    xs_all = [p[0] for s, _inked in shapes for p in s]
+    ys_all = [p[1] for s, _inked in shapes for p in s]
     lo_x, hi_x, lo_y, hi_y = min(xs_all), max(xs_all), min(ys_all), max(ys_all)
     unit = (side - 2 * scale) / max(hi_x - lo_x, hi_y - lo_y)
     off_x = (side - (hi_x - lo_x) * unit) / 2.0
     off_y = (side - (hi_y - lo_y) * unit) / 2.0
-    for shape in shapes:
-        draw.polygon([(off_x + (x - lo_x) * unit, off_y + (y - lo_y) * unit) for x, y in shape], fill=255)
+    for shape, inked in shapes:
+        draw.polygon([(off_x + (x - lo_x) * unit, off_y + (y - lo_y) * unit) for x, y in shape], fill=255 if inked else 0)
     mask = mask.resize((side // scale, side // scale), Image.LANCZOS)
     ink_layer = Image.new("RGB", mask.size, tuple(tones["label"]))
     out.paste(ink_layer, (int(round(cx - mask.size[0] / 2.0)), int(round(cy - mask.size[1] / 2.0))), mask)

@@ -47,7 +47,7 @@ Actions > Fission 180 night (`fission180-night.yml`), or:
     gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-night.yml/dispatches -f ref=develop
 
 - **Three nights and no more.** Each leaves an artifact `night-<update>-g<KIND>-<1, 2, 3>`; a fourth one says so and ends
-  (`nights.py`). `<update>` is 7.3 for 0.1.0-beta.7.3 and also for its patches: a patch starts no new nights. After a change
+  (`nights.py`). `<update>` is 7.2 for 0.1.0-beta.7.2 and also for its patches (7.2.1): a patch starts no new nights. After a change
   in how parts are made up (`make.py`), raise `KIND` there: that gives three new ones. A run of less than four hours is a
   try and does not count.
 - **It steps aside** within about two minutes when a build waits for the server: releases come first. No release waits for

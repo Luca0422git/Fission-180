@@ -120,36 +120,232 @@ class Fit(unittest.TestCase):
         self.assertTrue(near(core.home_pose(LEVEL)[0][1], 1.6 - core.HOME_DROP))
 
 
-class Placement(unittest.TestCase):
-    """Placed once when it appears (a screen, not a sticker on the eyes): the head moving later
-    does not move it; gone and back: placed again where you look then."""
+def hands(left=None, right=None):
+    """The grips: a position (or a whole pose) for a hand that holds, None for one that does not."""
+    out = []
+    for hand in (left, right):
+        if hand is None:
+            out.append((False, ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))))
+        elif len(hand) == 3:
+            out.append((True, (hand, (0.0, 0.0, 0.0, 1.0))))
+        else:
+            out.append((True, hand))
+    return out
 
-    def test_placed_once(self):
-        place = core.Placement(lambda head: core.screen_pose(head, 1.0))
-        self.assertIsNone(place.update(False, LEVEL))
-        first = place.update(True, LEVEL)
-        self.assertTrue(near(first[0], (0.0, 1.6, -1.0)))
+
+class ThePlaceOfTheScreen(unittest.TestCase):
+    """core.ScreenPlace: the one big screen (Home, a drawing, a schematic): in front of you when it
+    comes, then where the grips put it."""
+
+    def place(self, saved=None):
+        return core.ScreenPlace(saved)
+
+    def test_placed_once_in_front(self):
+        place = self.place()
+        self.assertTrue(near(place.update(True, LEVEL, 0.0), core.home_pose(LEVEL)))
         self.assertTrue(place.fresh)
-        self.assertEqual(place.update(True, TURNED), first)
+        self.assertTrue(near(place.update(True, TURNED, 0.1), core.home_pose(LEVEL)))  # (never follows the head)
         self.assertFalse(place.fresh)
+        self.assertEqual(place.scale, 1.0)
 
     def test_waits_for_a_head(self):
-        place = core.Placement(lambda head: core.screen_pose(head, 1.0))
-        self.assertIsNone(place.update(True, None))
-        self.assertIsNotNone(place.update(True, LEVEL))
+        place = self.place()
+        self.assertIsNone(place.update(True, None, 0.0))
+        self.assertTrue(near(place.update(True, LEVEL, 0.1), core.home_pose(LEVEL)))
 
-    def test_gone_and_back_is_placed_again(self):
-        place = core.Placement(lambda head: core.screen_pose(head, 1.0))
-        place.update(True, LEVEL)
-        self.assertIsNone(place.update(False, TURNED))
-        again = place.update(True, TURNED)
-        self.assertTrue(near(heading_angle(TURNED, again[0]), 0.0, 1e-6))
+    def test_not_wanted_and_back_after_a_while_is_in_front_again(self):
+        place = self.place()
+        place.update(True, LEVEL, 0.0)
+        self.assertIsNone(place.update(False, LEVEL, 1.0))
+        place.update(False, LEVEL, 1.0 + core.KEEP_S + 0.1)
+        self.assertTrue(near(place.update(True, TURNED, 5.0), core.home_pose(TURNED)))
 
-    def test_forget(self):
-        place = core.Placement(lambda head: core.screen_pose(head, 1.0))
-        place.update(True, LEVEL)
-        place.forget()
-        self.assertTrue(near(heading_angle(TURNED, place.update(True, TURNED)[0]), 0.0, 1e-6))
+    def test_from_page_to_page_it_stays(self):
+        """(a new circuit shows its 3D view for a moment before its schematic comes: no visit)"""
+        place = self.place()
+        place.update(True, LEVEL, 0.0)
+        place.update(False, LEVEL, 1.0)
+        place.update(False, LEVEL, 1.0 + 0.5 * core.KEEP_S)
+        self.assertTrue(near(place.update(True, TURNED, 1.1 + 0.5 * core.KEEP_S), core.home_pose(LEVEL)))
+        self.assertFalse(place.fresh)
+
+    def test_one_grip_moves_and_turns_it_as_the_design(self):
+        place = self.place()
+        start = place.update(True, LEVEL, 0.0)
+        world = m.World()
+        world.position, world.orientation = start
+        design = m.WorldGrab(world)
+        turned = ((0.4, 1.5, -0.2), m.axis_angle((0.0, 1.0, 0.0), 0.5))
+        for hand in ((0.2, 1.3, -0.3), turned):
+            place.hold(hands(right=hand), 0.01, LEVEL)
+            design.update(hands(right=hand), 0.01)
+        self.assertTrue(near(place.pose, (world.position, world.orientation)))
+        self.assertGreater(m.length(m.sub(place.pose[0], start[0])), 0.2)
+        self.assertEqual(place.scale, 1.0)
+
+    def test_both_grips_apart_make_it_bigger_where_it_is(self):
+        """The design grows about the point between the hands; a screen a metre away would go twice as
+        far with it and look hardly bigger. It grows about its own spot in front of the hands."""
+        place = self.place()
+        centre, turn = place.update(True, LEVEL, 0.0)
+        place.hold(hands((-0.15, 1.3, -0.3), (0.15, 1.3, -0.3)), 0.01, LEVEL)
+        place.hold(hands((-0.3, 1.3, -0.3), (0.3, 1.3, -0.3)), 0.01, LEVEL)
+        self.assertAlmostEqual(place.scale, 2.0)
+        normal = m.qrot(turn, (0.0, 0.0, 1.0))
+        self.assertTrue(near(place.pose[1], turn))
+        self.assertAlmostEqual(m.dot(m.sub(place.pose[0], centre), normal), 0.0)  # (no nearer, no further)
+        spot = m.sub((0.0, 1.3, -0.3), m.mul(normal, m.dot(m.sub((0.0, 1.3, -0.3), centre), normal)))
+        self.assertTrue(near(m.sub(place.pose[0], spot), m.mul(m.sub(centre, spot), 2.0)))  # (what is there stays)
+
+    def test_both_grips_move_and_turn_it(self):
+        place = self.place()
+        centre, _turn = place.update(True, LEVEL, 0.0)
+        place.hold(hands((-0.15, 1.3, -0.3), (0.15, 1.3, -0.3)), 0.01, LEVEL)
+        place.hold(hands((0.05, 1.4, -0.3), (0.35, 1.4, -0.3)), 0.01, LEVEL)
+        self.assertTrue(near(place.pose[0], m.add(centre, (0.2, 0.1, 0.0))))
+        self.assertAlmostEqual(place.scale, 1.0)
+
+    def test_its_limits(self):
+        place = self.place()
+        place.update(True, LEVEL, 0.0)
+        for apart, scale in ((9.0, core.SCREEN_MAX), (0.001, core.SCREEN_MIN)):
+            place.hold(hands(), 0.01, LEVEL)
+            place.hold(hands((-0.15, 1.3, -0.3), (0.15, 1.3, -0.3)), 0.01, LEVEL)
+            place.hold(hands((-apart / 2, 1.3, -0.3), (apart / 2, 1.3, -0.3)), 0.01, LEVEL)
+            self.assertAlmostEqual(place.scale, scale)
+        place.hold(hands(), 0.01, LEVEL)
+        for z in (0.0, -20.0):  # (one hand carries it off: never further than SCREEN_FAR from the eyes)
+            place.hold(hands(right=(0.0, 1.3, z)), 0.01, LEVEL)
+        self.assertAlmostEqual(m.length(m.sub(place.pose[0], LEVEL[0])), core.SCREEN_FAR, places=5)
+
+    def test_the_normal_size_clicks_in(self):
+        place = self.place("1.5,1.0")
+        place.update(True, LEVEL, 0.0)
+        place.hold(hands((-0.15, 1.3, -0.3), (0.15, 1.3, -0.3)), 0.01, LEVEL)
+        apart = 0.15 / 1.5 * 1.03
+        self.assertTrue(place.hold(hands((-apart, 1.3, -0.3), (apart, 1.3, -0.3)), 0.01, LEVEL))  # (a buzz)
+        self.assertEqual(place.scale, 1.0)
+
+    def test_reset_puts_it_back_in_front_at_its_normal_size(self):
+        place = self.place("2.5,1.7")
+        place.update(True, LEVEL, 0.0)
+        place.hold(hands(right=(0.2, 1.3, -0.3)), 0.01, LEVEL)
+        place.hold(hands(right=(1.2, 1.9, 0.3)), 0.01, LEVEL)
+        place.reset(TURNED)
+        self.assertEqual(place.scale, 1.0)
+        self.assertTrue(near(place.pose, core.home_pose(TURNED)))
+        self.assertEqual(core.read_size(place.chosen()), (1.0, core.HOME_DISTANCE))  # (kept from now on)
+
+    def test_the_size_last_chosen_comes_back(self):
+        place = self.place()
+        place.update(True, LEVEL, 0.0)
+        self.assertIsNone(place.chosen())  # (nothing chosen: nothing to keep)
+        place.hold(hands((-0.15, 1.3, -0.3), (0.15, 1.3, -0.3)), 0.01, LEVEL)
+        place.hold(hands((-0.3, 1.3, -0.5), (0.3, 1.3, -0.5)), 0.01, LEVEL)
+        self.assertIsNone(place.chosen())  # (still held)
+        place.hold(hands(), 0.01, LEVEL)
+        saved = place.chosen()
+        self.assertIsNotNone(saved)
+        self.assertIsNone(place.chosen())  # (once)
+        again = self.place(saved)
+        pose = again.update(True, TURNED, 0.0)
+        self.assertAlmostEqual(again.scale, 2.0, places=2)
+        self.assertAlmostEqual(m.length(m.sub(pose[0], TURNED[0])), m.length(m.sub(place.pose[0], LEVEL[0])), places=2)
+        self.assertAlmostEqual(heading_angle(TURNED, pose[0]), 0.0, places=5)  # (straight ahead again)
+
+    def test_a_size_that_makes_no_sense(self):
+        for text in (None, "", "x", "0,0", "nan,1", "1e9,1e9", "2", "2,3,4"):
+            scale, distance = core.read_size(text)
+            self.assertTrue(core.SCREEN_MIN <= scale <= core.SCREEN_MAX, text)
+            self.assertTrue(core.SCREEN_NEAR <= distance <= core.SCREEN_FAR, text)
+        self.assertEqual(core.read_size("junk"), (1.0, core.HOME_DISTANCE))
+
+    def test_it_follows_the_hands_with_weight(self):
+        """The VR setting Smoothing, as for the design: it lags, then settles where the hands put it."""
+        place = self.place()
+        start = place.update(True, LEVEL, 0.0)
+        place.hold(hands(right=(0.0, 1.3, -0.3)), 0.01, LEVEL, weight=0.1)
+        place.hold(hands(right=(0.5, 1.3, -0.3)), 0.01, LEVEL, weight=0.1)
+        self.assertLess(place.pose[0][0], 0.1)
+        for _ in range(300):
+            place.hold(hands(right=(0.5, 1.3, -0.3)), 0.01, LEVEL, weight=0.1)
+        self.assertTrue(near(place.pose[0], m.add(start[0], (0.5, 0.0, 0.0)), 1e-4))
+
+
+class EyeDistance(unittest.TestCase):
+    def test_to_the_nearest_spot(self):
+        pose = core.screen_pose(LEVEL, 2.0)
+        self.assertAlmostEqual(core.eye_distance(pose, 1.4, 0.8, LEVEL[0]), 2.0)
+        self.assertAlmostEqual(core.eye_distance(pose, 1.4, 0.8, m.add(LEVEL[0], (0.5, 0.0, 0.0))), 2.0)
+        self.assertAlmostEqual(core.eye_distance(pose, 1.4, 0.8, m.add(LEVEL[0], (2.2, 0.0, 0.0))), math.hypot(2.0, 1.5))
+
+
+class Sharp(unittest.TestCase):
+    """core.picture_ratio: the picture's own pixels for one of the page's, so that text stays sharp when the
+    screen is made bigger (or pulled near)."""
+
+    PAGE = (1540, 880)
+
+    def ratio(self, scale, distance, now=1.0):
+        return core.picture_ratio(core.HOME_PX_PER_M / scale, distance, self.PAGE, now)
+
+    def test_the_normal_size_is_the_pages_own_picture(self):
+        self.assertEqual(self.ratio(1.0, 1.0), 1.0)
+        self.assertEqual(self.ratio(0.3, 1.0), 1.0)
+
+    def test_bigger_or_nearer_is_finer(self):
+        self.assertEqual(self.ratio(1.5, 1.0), 1.5)
+        self.assertEqual(self.ratio(2.0, 1.0), 2.0)
+        self.assertEqual(self.ratio(1.0, 0.5), 2.0)
+        self.assertEqual(self.ratio(3.0, 3.0), 1.0)  # (three times as big, three times as far: the same to the eye)
+
+    def test_never_more_than_the_quest_can_take(self):
+        for scale in (1.0, 2.0, 6.0):
+            for page in ((1540, 880), (1920, 1080), (2560, 1400), (3800, 2100)):
+                ratio = core.picture_ratio(core.HOME_PX_PER_M / scale, 0.7, page, 1.0)
+                self.assertGreaterEqual(ratio, 1.0)
+                if ratio > 1.0:
+                    self.assertLessEqual(page[0] * page[1] * ratio * ratio, core.PICTURE_MAX_PX)
+                    self.assertLessEqual(max(page) * ratio, core.PICTURE_MAX_SIDE)
+
+    def test_a_little_nearer_and_back_does_not_switch_it(self):
+        edge = next(d / 1000.0 for d in range(1000, 400, -1) if self.ratio(1.0, d / 1000.0) > 1.0)
+        self.assertEqual(self.ratio(1.0, edge + 0.02, now=1.5), 1.5)  # (it was finer: it stays so for a while)
+        self.assertEqual(self.ratio(1.0, edge + 0.25, now=1.5), 1.0)
+
+
+class TheLasersReach(unittest.TestCase):
+    """core.laser_reach_px: how near to a pin or a trace the laser has to be, in the page's pixels."""
+
+    def test_the_same_angle_at_every_size(self):
+        near_px = core.laser_reach_px(1100.0, 1.0)
+        self.assertAlmostEqual(near_px, 11.5, delta=0.6)  # (0.6 degrees: 1 cm on a screen a metre away)
+        self.assertAlmostEqual(core.laser_reach_px(550.0, 2.0), near_px)
+        self.assertLess(core.laser_reach_px(700.0, 1.0), near_px)
+
+    def test_never_finer_than_the_mouse_nor_coarser_than_a_finger(self):
+        self.assertEqual(core.laser_reach_px(100.0, 1.0), core.REACH_LEAST)
+        self.assertEqual(core.laser_reach_px(5000.0, 3.0), core.REACH_MOST)
+
+
+class Pan(unittest.TestCase):
+    """core.pan_px: the left stick moves a flat page inside its screen."""
+
+    def test_the_middle_is_still(self):
+        self.assertIsNone(core.pan_px((0.05, -0.1), 0.02))
+
+    def test_all_the_way(self):
+        x, y = core.pan_px((1.0, 0.0), 0.1)
+        self.assertAlmostEqual(x, core.PAN_PX_S * 0.1)
+        self.assertEqual(y, 0.0)
+        self.assertLess(core.pan_px((0.0, 1.0), 0.1)[1], 0.0)  # (pushed away: what is above)
+
+    def test_from_the_edge_of_the_dead_zone_it_starts_slowly(self):
+        x, _y = core.pan_px((core.PAN_DEAD + 0.02, 0.0), 0.1)
+        self.assertTrue(0.0 < x < 0.05 * core.PAN_PX_S * 0.1)
+
+    def test_a_long_pause_is_no_jump(self):
+        self.assertAlmostEqual(core.pan_px((1.0, 0.0), 5.0)[0], core.PAN_PX_S * 0.1)
 
 
 class Follow(unittest.TestCase):

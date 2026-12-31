@@ -13,6 +13,8 @@ B  In the Fission 180 program the title becomes "Fission 180" at once, and the s
    General/ShowVersionInTitle is off.
 C  A new design: FreeCAD writes the title itself (C++), now "<design> - Fission 180", with no
    1.1.4 in it.
+D  The window's icon (app_icon.py): FreeCAD's window keeps its own; the Fission 180 program's has the mark, and a
+   simpler picture of it where it is small.
 """
 
 import FreeCAD as App
@@ -46,6 +48,40 @@ def a_freecad_keeps_its_title():
         "A: FreeCAD's setting unchanged",
         App.ParamGet(GENERAL).GetBool("ShowVersionInTitle", True),
     )
+
+
+def _picture(size):
+    return main().windowIcon().pixmap(size, size).toImage()
+
+
+def _colours(picture):
+    """How many different colours the picture has, by eye (16 steps of each)."""
+    seen = set()
+    for x in range(picture.width()):
+        for y in range(picture.height()):
+            c = picture.pixelColor(x, y)
+            seen.add((c.red() // 16, c.green() // 16, c.blue() // 16, c.alpha() // 128))
+    return len(seen)
+
+
+def a_freecad_keeps_its_icon():
+    from fission180 import app_icon, window_title
+
+    s["icon"] = main().windowIcon()
+    if window_title.is_own_program(s["config"], App.ConfigGet("ExeName")):
+        return
+    before = main().windowIcon().cacheKey()
+    h.check("D: FreeCAD's window keeps its icon", app_icon.apply() is False and main().windowIcon().cacheKey() == before)
+
+
+def d_icon():
+    from fission180 import app_icon
+
+    h.check("D: the Fission 180 program's window has the mark", app_icon.apply() is True)
+    sizes = sorted(q.width() for q in main().windowIcon().availableSizes())
+    h.check("D: a picture for each size", sizes == sorted(app_icon.SIZES), sizes)
+    small, large = _colours(_picture(32)), _colours(_picture(48))
+    h.check("D: the simpler one where it is small", 10 < small < 0.7 * large, (small, large))
 
 
 def b_as_fission180():
@@ -82,12 +118,14 @@ def c_title():
 
 
 def d_restore():
+    QtWidgets.QApplication.setWindowIcon(s["icon"])
+    main().setWindowIcon(s["icon"])
     QtWidgets.QApplication.setApplicationName(s["app_name"])
     App.ConfigSet("Application", s["config"] or "FreeCAD")
     App.ParamGet(GENERAL).SetBool("ShowVersionInTitle", True)
     h.expect_no_errors("the window title")
 
 
-STEPS = [a_freecad_keeps_its_title, b_as_fission180, b_title, c_new_design, c_title, d_restore]
+STEPS = [a_freecad_keeps_its_title, a_freecad_keeps_its_icon, b_as_fission180, b_title, d_icon, c_new_design, c_title, d_restore]
 
 h.run("window_title", STEPS, paced_by="state")

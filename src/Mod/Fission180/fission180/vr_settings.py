@@ -322,6 +322,7 @@ def keep_moving_start():
 
 
 CONTROLLER_SIZE_KEY = "VRControllerSize"
+SCREEN_SIZE_KEY = "VRScreenSize"  # (how big and how far away the big screen was last: vr_home_core.ScreenPlace)
 CONTROLLER_FIT_KEY = "VRControllerFit"
 
 
@@ -361,3 +362,20 @@ def set_controller_size(size):
     except Exception as exc:
         warn("VR: the controller size setting: %s" % exc)
     return size
+
+
+# -- the big screen (Home, a drawing, a schematic) ----------------------------------------------------------
+def screen_size():
+    """The size and distance the grips last gave it, as vr_home_core.read_size reads it ("": the normal one)."""
+    try:
+        return _params().GetString(SCREEN_SIZE_KEY, "")
+    except Exception as exc:
+        warn("VR: the size of the screen: %s" % exc)
+        return ""
+
+
+def set_screen_size(text):
+    try:
+        _params().SetString(SCREEN_SIZE_KEY, str(text))
+    except Exception as exc:
+        warn("VR: the size of the screen: %s" % exc)

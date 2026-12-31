@@ -8,7 +8,7 @@
 #
 # The steps, in the order docs/fission180/quest-native/dependencies.md section 5 gives: Android's
 # SDK and NDK, Qt and PySide for Android, Python for Android (with its qemu root, Android 10), the
-# libraries (fmt/yaml-cpp/Eigen, FreeType, ICU, Boost, Xerces-C, the OpenXR loader, OCCT, gl4es + GLU
+# libraries (fmt/yaml-cpp/Eigen, pybind11, FreeType, ICU, Boost, Xerces-C, the OpenXR loader, OCCT, gl4es + GLU
 # + Coin, pivy, Qt's platform plugin with the touch fix), FreeCAD for Android, the APK (release
 # variant, signed with the kept key: build_apk.sh refuses any other), then the APK run under qemu on
 # Android 14 (the Quest's) and Android 10 (fission-apk.md section 4). Every step skips what is already
@@ -58,7 +58,7 @@ step "Android SDK and NDK" bash "${HERE}/get_android_sdk.sh"
 step "Qt and PySide for Android" bash "${HERE}/deps/qt-pyside/build.sh"
 # (F180_QEMU_TEST=1: also the Android 10 root the APK's qemu check runs on)
 step "Python for Android" env F180_QEMU_TEST=1 bash "${HERE}/deps/python/build.sh"
-for dep in fmt-yaml-eigen freetype icu boost xerces-c openxr-loader occt coin-gl4es pivy qt-android-plugin; do
+for dep in fmt-yaml-eigen pybind11 freetype icu boost xerces-c openxr-loader occt coin-gl4es pivy qt-android-plugin; do
     step "${dep}" bash "${HERE}/deps/${dep}/build.sh"
 done
 step "FreeCAD for Android" bash "${HERE}/freecad/build.sh"

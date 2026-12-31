@@ -4,20 +4,24 @@ Quest (Quest mode, fission180/quest_mode.py). fission180/quest_shell.py puts the
 Quest only (a PC never changes); fission180/vr_start_card.py draws the start card. Pure Python:
 unit tested in Fission180Tests/unit/test_quest_shell_core.py (no FreeCAD, no Qt).
 
-Luca's choices for the first Quest version (2026-12-14): a proper modeling program; drawings,
-Simulation, Manufacture, DWG and video export stay on the PC (and Electronics, 2026-12-24: its
-schematic and board are flat pages, like a drawing). The finish audit's should-fix
+Luca's choices for the first Quest version (2026-12-14): a proper modeling program; Simulation,
+DWG and video export stay on the PC (and Render, 2026-12-31: there is no renderer for
+Android, so every tool of it was greyed out there). Home, drawings and Electronics are there since
+2026-12-31 ("id LIKE a home page"; "add drawings and electronics"): their flat pages are big screens in
+the room (fission180/vr_home.py). Manufacture too ("if those can be done, id like that"): FreeCAD's CAM
+module is in the APK, and a toolpath takes seconds there. The finish audit's should-fix
 items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
 
-- Start screen: with no design in front VR's world was empty, with no hint. A small card in
-  front of you says where to start (START_CARD), and the ≡ menu's quick-access row has Recent
-  where Home was (QUICK: Home is a tab VR cannot show); its Recent page lists Home's recent
-  designs (recent_rows), so they open from VR.
-- What the first Quest version leaves out is not offered: the Simulation, Manufacture, Electronics and Generative
-  Design workspaces, the drawing, simulation, manufacture, electronics and generative toolbar tabs, New Drawing, Publish Video,
+- Start screen: the Home page, as on a PC. With nothing at all in front (its tab closed too) the world
+  is empty: a small card in front of you says where to start (START_CARD).
+- Home without what cannot work there (HOME_LEFT_OUT): the Quest runs no other AI app to add, and has no
+  folder that a cloud program keeps in step.
+- What the Quest leaves out is not offered: the Simulation, Generative Design and
+  Render workspaces, their toolbar tabs, Publish Video, ANIMATION's View (your head is the view), printing,
   the palette's VR item (VR is already on and cannot be ended there), DWG export (left_out_*,
-  keep_items). One line says where they are (ON_THE_PC). A design that has a drawing, a study,
-  a setup or a circuit board still opens, and keeps them: they are only not listed.
+  keep_items). One line says where they are (ON_THE_PC). A design that has a study or
+  scene settings still opens, and keeps them: they are only not listed. Entering such a workspace by a route
+  that is left (the AI) says where it is (refused).
 - Updates: the Quest app is updated by installing its new .apk in the headset: the update check offers
   a newer release's .apk and the browser downloads it (fission180/android_update.py); UPDATES_TEXT
   says how to do it by hand when no browser opens.
@@ -26,42 +30,37 @@ items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
   (where_text).
 
 The same APK on a phone or tablet (flat mode, fission180/flat_mode.py) leaves out less: only
-what it cannot do, Simulation, Generative Design, Manufacture and DWG export (PHONE, one LeaveOut as the Quest's
+what it cannot do, Simulation, Generative Design, Render and DWG export (PHONE, one LeaveOut as the Quest's
 QUEST is; ON_THE_PHONE). fission180/quest_shell.py install_phone puts that in place.
 """
 
 import math
-import os
 
 from . import vr_math as m
 
 # -- what the first Quest version leaves out ------------------------------------------------------
-ON_THE_PC = "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC"
+# (one line of the ≡ menu, beside WORKSPACE: longer than this it is cut, test_vr_menus_core)
+ON_THE_PC = "Simulation, Generative Design and Render are on the PC"
 # ribbon_ui.WORKSPACES' ids not offered
-LEFT_OUT_WORKSPACES = ("simulation", "manufacture", "electronics", "generative")  # (generative: no SciPy, no solver)
-# ribbon_config.TABS' ids not offered (their workspace, or a drawing sheet, brings them)
-LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling", "gen_design",
-                 "elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library")
+# (generative: no SciPy, no solver; render: no renderer for Android, render.problem)
+LEFT_OUT_WORKSPACES = ("simulation", "generative", "render")
+# ribbon_config.TABS' ids not offered (their workspace brings them)
+LEFT_OUT_TABS = ("sim_setup", "sim_results", "gen_design", "rnd_render")
 # commands not offered wherever an entry runs them (the tabs above hold the rest of their kind)
 LEFT_OUT_COMMANDS = frozenset((
-    "Fission180_NewDrawing",  # File > New Drawing, the browser's Create Drawing
-    "Fission180_NewDrawingFromAnimation",
-    "Fission180_NewDrawingTemplate",
     "Fission180_DrawingExportDWG",
     "Fission180_DrawingPrint",  # (no printer there: Export PDF)
     "Fission180_AnimPublishVideo",  # (and the 3D view renders no frames on the Quest anyway)
+    "Fission180_AnimView",  # (your head is the view: nothing of it is recorded, animation_ui.in_headset)
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
-    "Fission180_Sim",  # (the workspaces' own entry commands)
-    "Fission180_Cam",
-    "Fission180_NewElectronicsDesign",  # (its pages are flat windows beside the 3D view, which VR does not show)
-    "Fission180_ElecAssociativePCB",
-    "Fission180_ElecIndependentPCB",
+    "Fission180_Sim",  # (the workspace's own entry command)
     "Std_AddonMgr",  # (FreeCAD's Add-on Manager is not in the APK)
     "Fission180_SelectOther",  # what is under the laser: picked from the palette, that is the palette
 ))
 LEFT_OUT_EXPORT_TYPES = ("DWG",)  # (the Export dialog's Type list: a DWG needs a PC program)
-LEFT_OUT_BROWSER = ("Create Drawing",)  # the browser's right-click entries
-SEPARATOR = "-"  # (browser_core's menus)
+# the Home page's parts (home_ui's object names) the Quest does not show: letting other AI apps in (the
+# switch, its words, + Add an AI) and the cloud folders. The AIs with your own key and Open AI panel stay.
+HOME_LEFT_OUT = ("Fission180AIToggle", "Fission180HomeAIStatus", "Fission180HomeAddAI", "Fission180HomeConnect")
 
 
 ENTRY_COMMANDS = {"generative": "Fission180_GenWorkspace"}  # (a workspace's entry command not named after its id)
@@ -106,10 +105,9 @@ class LeaveOut:
     workspaces: ribbon_ui.WORKSPACES ids; tabs: ribbon_config.TABS ids; commands: names;
     of_tabs: True to leave out, too, every command only the left-out tabs offer (tab_commands,
     from ribbon_config.TABS the first time it is asked); export_types: the Export dialog's Type
-    names; browser: the browser's right-click entries."""
+    names."""
 
-    def __init__(self, on_the_pc, workspaces=(), tabs=(), commands=(), of_tabs=False, export_types=(),
-                 browser=()):
+    def __init__(self, on_the_pc, workspaces=(), tabs=(), commands=(), of_tabs=False, export_types=()):
         self.ON_THE_PC = on_the_pc
         self.workspaces = tuple(workspaces)
         self.tabs = tuple(tabs)
@@ -118,7 +116,6 @@ class LeaveOut:
         self.workspace_commands = frozenset(ENTRY_COMMANDS.get(w, "Fission180_%sWorkspace" % w.capitalize()) for w in self.workspaces)
         self.of_tabs = bool(of_tabs)
         self.export_types_left_out = tuple(export_types)
-        self.browser = tuple(browser)
         self._tabs_commands = None
 
     def command_names(self):
@@ -173,28 +170,13 @@ class LeaveOut:
             out.pop()
         return out
 
-    def keep_menu(self, entries, left_out=None, separator=SEPARATOR):
-        """A right-click menu's labels (browser_core.MENUS: "-" between parts) without the
-        left-out ones (`left_out`, default this device's browser entries), tidied as keep_items."""
-        left_out = self.browser if left_out is None else left_out
-        out = []
-        for label in entries:
-            if label == separator:
-                if out and out[-1] != separator:
-                    out.append(separator)
-            elif label not in left_out:
-                out.append(label)
-        while out and out[-1] == separator:
-            out.pop()
-        return out
-
     def export_types(self, names):
         """The Export dialog's Type names offered (DWG left out)."""
         return [name for name in names if name not in self.export_types_left_out]
 
 
 QUEST = LeaveOut(ON_THE_PC, LEFT_OUT_WORKSPACES, LEFT_OUT_TABS, LEFT_OUT_COMMANDS,
-                 export_types=LEFT_OUT_EXPORT_TYPES, browser=LEFT_OUT_BROWSER)
+                 export_types=LEFT_OUT_EXPORT_TYPES)
 
 # What only moves the 3D view's own camera, or splits that view: in VR nobody sees either (the grips
 # turn, move and zoom the design). Orbit, Pan and Zoom even left a mode on in which the laser picked
@@ -207,74 +189,46 @@ CAMERA_COMMANDS = (
     "Fission180_ViewportTwoHorizontal", "Fission180_ViewportTwoVertical", "Fission180_ViewportMultiple",
     "Fission180_FindInWindow", "Fission180_FullScreen")
 CAMERA = LeaveOut("", commands=CAMERA_COMMANDS)
+# the marking menus (A on the design, a sketch or the ANIMATION workspace): what the Quest leaves
+# out, and the camera's; Select Other stays there: its spot is where the menu was opened
+MARKING = LeaveOut("", commands=set(CAMERA_COMMANDS) | (LEFT_OUT_COMMANDS - {"Fission180_SelectOther"}))
+# the command search lists every command there is: those that only the left-out tabs offer, too
+SEARCH = LeaveOut(ON_THE_PC, LEFT_OUT_WORKSPACES, LEFT_OUT_TABS, LEFT_OUT_COMMANDS, of_tabs=True)
 
-# the Quest's, as this module's own functions (vr_menus.LEAVE_OUT is this module; browser_core and
-# export_ui call them)
+# the Quest's, as this module's own functions (vr_menus.LEAVE_OUT is this module; export_ui
+# calls them)
 left_out_command = QUEST.left_out_command
 left_out_entry = QUEST.left_out_entry
 left_out_workspace = QUEST.left_out_workspace
 left_out_tab = QUEST.left_out_tab
 keep_items = QUEST.keep_items
-keep_menu = QUEST.keep_menu
 export_types = QUEST.export_types
 
 
 # -- what a phone or tablet leaves out ------------------------------------------------------------
 # Flat mode (fission180/flat_mode.py: the APK on a phone or tablet, Fission's normal window on the
 # screen). Luca, 2026-12-15: "Make sure that the phone has the correct workspaces." The APK has no
-# FEM and no CAM module of FreeCAD's (its Mod folder: Assembly Draft Fission180 Import Material
-# Measure Mesh MeshPart Part PartDesign Show Sketcher Spreadsheet TechDraw), so Simulation and
-# Manufacture cannot work there, nor Generative Design (no SciPy, and its check is a simulation): their workspaces, their tabs and every command only their tabs
-# offer are not offered (fission180/quest_shell.py install_phone; entering either says
-# PHONE_REFUSED). Drawings stay (TechDraw is in the APK), without Print (Android's Qt reaches no
+# FEM module of FreeCAD's (its Mod folder: Assembly CAM Draft Fission180 Import Material Measure Mesh
+# MeshPart Part PartDesign Show Sketcher Spreadsheet TechDraw), so Simulation cannot work there, nor
+# Generative Design (no SciPy, and its check is a simulation), nor Render (no renderer for Android): their
+# workspaces, their tabs and every command only their tabs offer are not offered
+# (fission180/quest_shell.py install_phone; entering one says PHONE_REFUSED). MANUFACTURE is there since
+# the CAM module is in the APK (2026-12-31). Drawings stay (TechDraw is in the APK), without Print (Android's Qt reaches no
 # printer: Export PDF, printed from the PDF app); DWG export needs a converter program on
-# a PC, as on the Quest. A design that has a study or a setup still opens and keeps them.
-ON_THE_PHONE = "Simulation, Generative Design and Manufacture are on the PC"
-PHONE_REFUSED = ("Simulation, Generative Design and Manufacture are on the PC: open this design there to use them "
-                 "(its studies and setups are kept)")
-PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture", "generative"),
-                 tabs=("sim_setup", "sim_results", "cam_milling", "gen_design"),
+# a PC, as on the Quest. A design that has a study or scene settings still opens and keeps them.
+ON_THE_PHONE = "Simulation, Generative Design and Render are on the PC"
+KEPT = ": open this design there to use them (its studies and scene settings are kept)"
+PHONE_REFUSED = ON_THE_PHONE + KEPT
+QUEST_REFUSED = ON_THE_PC + KEPT  # (the Quest's: quest_shell._quest_no_workspace)
+PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "generative", "render"),
+                 tabs=("sim_setup", "sim_results", "gen_design", "rnd_render"),
                  commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint", "Std_AddonMgr"),
                  of_tabs=True, export_types=("DWG",))
 
 
-# -- the ≡ menu: Recent in Home's place -----------------------------------------------------------
-RECENT = "Recent"
-# vr_menus_core.QUICK with Recent where Home is (Home is a tab VR cannot show: it was an empty
-# world; Recent is a page of the ≡ menu with Home's recent designs)
-QUICK = (RECENT, "File", "New", "Open", "Save", "Undo", "Redo")
-RECENT_MAX = 12  # designs on the Recent page (six rows of two)
-NO_RECENT = "No recent designs yet: New or Open starts one"
-
-
-def recent_rows(entries, resolve, exists, limit=RECENT_MAX):
-    """The Recent page's rows from Home's recent list (home_core.ordered: pinned designs first,
-    each group newest first): [(name, path, found)], at most `limit`, each design once.
-    resolve(entry) -> its path on this machine; exists(path) -> found (a design not found is
-    shown greyed: it may be on a card that is not in, or deleted)."""
-    rows, seen = [], set()
-    for entry in entries:
-        if len(rows) >= limit:
-            break
-        try:
-            path = resolve(entry)
-        except Exception:
-            path = entry.get("path") if isinstance(entry, dict) else None
-        if not path or path in seen:
-            continue
-        seen.add(path)
-        name = (entry.get("name") if isinstance(entry, dict) else "") or os.path.splitext(os.path.basename(path))[0]
-        try:
-            found = bool(exists(path))
-        except Exception:
-            found = False
-        rows.append((str(name), path, found))
-    return rows
-
-
 # -- the start card -------------------------------------------------------------------------------
 # (what it says: the ≡ button is on the left controller; the card is a hint, not a button)
-START_CARD = ("≡  ›  New, Open or Recent", "≡ is the menu button on your left controller")
+START_CARD = ("≡  ›  Home, New or Open", "≡ is the menu button on your left controller")
 CARD_W = 0.40  # metres
 CARD_H = 0.10
 CARD_DISTANCE = 1.0  # in front of the eyes...
@@ -283,9 +237,10 @@ CARD_AWAY_DEG = 45.0  # looked further away than this...
 CARD_MOVE_AFTER_S = 1.5  # ... for this long: the card comes back in front of you
 
 
-def card_shown(view):
-    """The card is shown while no design is in front (VR's 3D view: None)."""
-    return view is None
+def card_shown(view, screen):
+    """The card is shown while nothing is in front: no design (VR's 3D view: None) and no flat page (the
+    big screen: Home, a drawing)."""
+    return view is None and screen is None
 
 
 def card_pose(head, distance=CARD_DISTANCE, drop=CARD_DROP):

@@ -15,8 +15,8 @@ body:
         folders are removed, and you can read everything before it goes anywhere).
 
         Before you write: the [known issues](https://github.com/Luca0422git/Fission-180/blob/develop/docs/fission180/known-issues.md)
-        list may already explain it. Questions ("how do I...?") belong in
-        [Discussions](https://github.com/Luca0422git/Fission-180/discussions), not here.
+        list may already explain it. A question ("how do I...?") is welcome here too: write it in the
+        first box.
   - type: textarea
     id: what_happened
     attributes:

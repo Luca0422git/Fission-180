@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The pictures of the GitHub page (README.md, docs/fission180/images/), made by using Fission 180.
-tools/fission180/screenshots.sh runs this scenario and crops the window out of the screen grabs.
 
-Not a test of behaviour (the checks only say that each picture shows what it should): it
-walks to five views and takes a screen grab of each, with the dark look, at 1920 x 1200.
+tools/fission180/screenshots.sh runs this scenario once for each chapter (FISSION180_README_SHOTS=<chapter>): the big
+pictures and what is in them are in readme_chapters.py and readme_designs.py beside this folder.
+
+Without a chapter, as in the regular tests, it is a short walk of its own that keeps the ways to a picture working. Not
+a test of behaviour (the checks only say that each picture shows what it should): it goes to five views and takes a
+screen grab of each, with the dark look, at 1920 x 1200.
 
   1 home      the Home tab with a few designs in Recent / This computer
   2 sketch    a sketch with the sketch palette, its dimensions and a rectangle and circle
@@ -305,32 +308,39 @@ def tidy():
         print("[Fission 180] readme_shots: Home's list was not cleared: %s" % exc, flush=True)
 
 
-h.run(
-    "readme_shots",
-    [
-        setup,
-        make_designs,
-        show_home,
-        shoot_home,
-        new_design,
-        create_sketch,
-        pick_xy,
-        draw,
-        shoot_sketch,
-        finish_sketch,
-        closed,
-        open_example,
-        shoot_timeline,
-        box_for_presspull,
-        press_pull,
-        click_top,
-        type_distance,
-        shoot_presspull,
-        cancel_presspull,
-        open_ai_panel,
-        click_ai,
-        shoot_ai,
-        tidy,
-    ],
-    paced_by="state",
-)
+CHAPTERS = os.environ.get("FISSION180_README_SHOTS", "")
+WALK = [
+    setup,
+    make_designs,
+    show_home,
+    shoot_home,
+    new_design,
+    create_sketch,
+    pick_xy,
+    draw,
+    shoot_sketch,
+    finish_sketch,
+    closed,
+    open_example,
+    shoot_timeline,
+    box_for_presspull,
+    press_pull,
+    click_top,
+    type_distance,
+    shoot_presspull,
+    cancel_presspull,
+    open_ai_panel,
+    click_ai,
+    shoot_ai,
+    tidy,
+]
+if CHAPTERS:
+    # (a released Fission 180 has these files too, as they were then: this folder's own go first)
+    import Fission180Tests.gui as package
+
+    package.__path__.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from Fission180Tests.gui import readme_chapters
+
+    h.run("readme_shots", readme_chapters.steps(CHAPTERS), paced_by="state")
+else:
+    h.run("readme_shots", WALK, paced_by="state")

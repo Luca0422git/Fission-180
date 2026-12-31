@@ -627,25 +627,12 @@ class Engine:
             self.notes.append("wide")
         return Path.Path(text)
 
-    def _own(self, path):
-        """A module of Fission 180 that needs no FreeCAD, with the ones it needs itself, from
-        their files (this process may know nothing of the rest of Fission 180)."""
-        import importlib
-        import types
-
-        folder, name = os.path.split(path)
-        package = "fission180_own"
-        if package not in sys.modules:
-            sys.modules[package] = types.ModuleType(package)
-        sys.modules[package].__path__ = [folder]
-        return importlib.import_module("%s.%s" % (package, os.path.splitext(name)[0]))
-
     def _surface(self, part):
         """Scallop, Pencil, Spiral, Radial: Fission 180's own (manufacture_surface.py)."""
         import Path
 
         spec = part["surface"]
-        module = self._own(spec["code"])
+        module = _own(spec["code"])
         points, triangles = [], []
         for model in self.models:
             some, facets = model.Shape.tessellate(max(0.001, 0.4 * float(spec["tolerance"])))
@@ -974,16 +961,71 @@ def engine_info():
     return info
 
 
+def _own(path):
+    """A module of Fission 180 that needs no FreeCAD, with the ones it needs itself, from their files (this process may
+    know nothing of the rest of Fission 180)."""
+    import importlib
+    import types
+
+    folder, name = os.path.split(path)
+    package = "fission180_own"
+    if package not in sys.modules:
+        sys.modules[package] = types.ModuleType(package)
+    sys.modules[package].__path__ = [folder]
+    return importlib.import_module("%s.%s" % (package, os.path.splitext(name)[0]))
+
+
+def _window_module():
+    """FreeCAD's CAM imports FreeCADGui at the top of some modules without a window to use it for (its Custom operation,
+    ShopBot's post). The Quest app's program has no such module: an empty one takes its place there."""
+    try:
+        import FreeCADGui  # noqa: F401
+    except ImportError:
+        import types
+
+        sys.modules["FreeCADGui"] = types.ModuleType("FreeCADGui")
+
+
+class _Windowless:
+    """FreeCAD as a module of its own sees it that is to believe there is no window."""
+
+    GuiUp = 0
+
+    def __getattr__(self, name):
+        return getattr(App, name)
+
+
+def _draw_nothing():
+    """FreeCAD's adaptive clearing draws how far it is into the 3D view in front, and lets the window work on meanwhile.
+    With no 3D view in front (an AI's 2D Adaptive while Home was shown) it failed: "'NoneType' object has no attribute
+    'getSceneGraph'". Fission 180 shows the toolpath itself. Returns what puts it back."""
+    try:
+        import Path.Op.Adaptive as adaptive
+
+        if not adaptive.FreeCAD.GuiUp:
+            return lambda: None
+        before, adaptive.FreeCAD = adaptive.FreeCAD, _Windowless()
+        return lambda: setattr(adaptive, "FreeCAD", before)
+    except Exception as exc:
+        _log("the adaptive clearing draws its progress: %s" % exc)
+        return lambda: None
+
+
 def run(folder):
     """Run the job in `folder`; returns (and writes to result.json) {"ok", "error",
     "operations": {id: {"gcode", "error", "messages", "seconds"}}, "post": {...},
     "info": engine_info()}. The active document is the same after as before."""
     result = {"ok": False, "error": None, "operations": {}, "post": None, "version": VERSION}
     before = App.ActiveDocument.Name if App.ActiveDocument is not None else None
-    engine = None
+    engine, drawing_again = None, lambda: None
     try:
+        _window_module()
+        drawing_again = _draw_nothing()
         engine = Engine(folder)
+        if engine.job_data.get("drop_cutter") and _own(engine.job_data["drop_cutter"]).install():
+            _log("3D: OpenCAMLib is not here, Fission 180's own drop cutter is used")
         result["info"] = engine_info()
+        _progress(folder, 0, len(engine.job_data.get("operations") or []))  # (it runs: manufacture.Run.poll)
         capture = _Capture()
         with capture:
             engine.build()
@@ -997,6 +1039,7 @@ def run(folder):
         result["error"] = "%s" % (str(exc).strip() or exc.__class__.__name__)
         result["trace"] = traceback.format_exc()[-2000:]
     finally:
+        drawing_again()
         if engine is not None:
             engine.close()
         if before is not None:

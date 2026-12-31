@@ -158,6 +158,8 @@ def startup():
         _safely(lambda: __import__("fission180.legacy").legacy.repoint_ai_apps())
         # the title says "Fission 180", not FreeCAD's version (window_title.py)
         _safely(lambda: __import__("fission180.window_title").window_title.apply())
+        # ... and its icon has a simpler picture for the taskbar (app_icon.py)
+        _safely(lambda: __import__("fission180.app_icon").app_icon.apply())
         # a VR session that ended in a crash left Qt's own file dialogs switched on: they are
         # the user's own choice again from this start, not only from the next VR start
         _safely(_vr_dialogs_back)

@@ -49,9 +49,8 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   screenshot, Export Everything's picture, videos, simulation pictures) are off with a plain
   sentence; the report's OpenGL line is read through VR's context; a guard on each design's
   scene logs once if Coin ever draws it in another context;
-- the Quest's shell (quest_shell.py): a start card in VR while no design is in front, Recent on
-  the ≡ menu; what the first Quest version leaves out (drawings, Simulation, Manufacture, DWG,
-  video export, the palette's VR item) is not offered; no update check (the Quest app is updated
+- the Quest's shell (quest_shell.py): a start card in VR while nothing is in front; what the Quest
+  leaves out (Simulation, DWG, video export, the palette's VR item) is not offered; no update check (the Quest app is updated
   from the PC); no folder windows (the messages say where files are; 3D Print saves a file).
 Each of these is a step of its own (quest_mode_core.run_steps): one that raises is told and the
 rest still run; VR's start is scheduled first and no window goes off the screen unless it was.
@@ -115,7 +114,7 @@ import os
 import sys
 import time
 
-from . import log, warn
+from . import log, screens, warn
 from . import quest_mode_core as core
 
 WATCH_MS = 1000  # how often Quest mode looks whether VR still runs
@@ -875,7 +874,7 @@ def _guard_exits(vr_view):
 def _empty_start():
     vr_view = _vr()
     if hasattr(vr_view, "EMPTY_START"):
-        vr_view.EMPTY_START = True  # (VR starts with no design in front: an empty world)
+        vr_view.EMPTY_START = True  # (VR starts with no design in front: Home's screen, or an empty world)
     else:
         warn("Quest mode: vr_view has no EMPTY_START: VR waits for a design to start")
 
@@ -941,6 +940,7 @@ def _viewcube_held():
 def _prepare_steps():
     """VR made ready for the Quest, step by step (_launch runs them, each on its own)."""
     return [
+        ("the window's size", _window_size),
         ("VR with no design in front", _empty_start),
         ("every window shown in VR", _all_windows_in_vr),
         ("message boxes modal in VR", _modal_boxes_in_vr),
@@ -951,6 +951,23 @@ def _prepare_steps():
         ("the browser and timeline rest while the X panel is closed", _x_panel_rests),
         ("the ViewCube off", _viewcube_held),
     ]
+
+
+def _window_size():
+    """The unseen window at the size VR's screens are made for (quest_mode_core.window_size): how large
+    Android makes it is the headset's business, and a larger page would have smaller text."""
+    import FreeCADGui as Gui
+
+    QtCore, _QtWidgets = _qt()
+    main = Gui.getMainWindow()
+    screen = screens.of(main).availableGeometry()
+    before = main.width(), main.height()
+    size = core.window_size(screen.width(), screen.height())
+    if before != size:
+        main.setWindowState(QtCore.Qt.WindowNoState)
+        main.setGeometry(QtCore.QRect(screen.topLeft(), QtCore.QSize(*size)))
+    log("Quest mode: the window is %d x %d (it was %d x %d; the screen %d x %d, %.2f pixels to a point)"
+        % ((main.width(), main.height()) + before + (screen.width(), screen.height(), main.devicePixelRatioF())))
 
 
 def _start_watch():

@@ -3,14 +3,13 @@
 """Checks the user-facing documents of the GitHub page (R1 of docs/fission180/dev/briefs/
 beta-release.md):
 
-  * every relative link and picture in README.md, CHANGELOG.md, docs/fission180/known-issues.md,
-    privacy.md, smartscreen.md and docs/fission180/README.md points at a file or folder that exists
+  * every relative link and picture in README.md, CHANGELOG.md and, in docs/fission180, README.md, known-issues.md,
+    privacy.md, smartscreen.md, install.md and first-steps.md points at a file or folder that exists
     in the repository, and a `#section` ending of a link to a Markdown file names a heading
     that exists there;
   * docs/fission180/smartscreen.md has no relative links (it is pasted into every release's
     notes, where they would not work);
-  * README.md carries docs/fission180/smartscreen.md word for word between its two
-    `<!-- smartscreen:begin -->` / `<!-- smartscreen:end -->` markers.
+  * README.md says what Windows' blue window is about and links to smartscreen.md.
 
 Web addresses (http, https, mailto) are not fetched.
 
@@ -31,10 +30,12 @@ DEFAULT_FILES = [
     "docs/fission180/known-issues.md",
     "docs/fission180/privacy.md",
     "docs/fission180/smartscreen.md",
+    "docs/fission180/install.md",
+    "docs/fission180/first-steps.md",
 ]
 SMARTSCREEN = "docs/fission180/smartscreen.md"
-BEGIN = "<!-- smartscreen:begin -->"
-END = "<!-- smartscreen:end -->"
+# what the front page has to say itself about "Windows protected your PC": the two clicks, and where the rest is
+SMARTSCREEN_CLICKS = ("More info", "Run anyway")
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _CODE_SPAN = re.compile(r"`[^`\n]*`")
@@ -153,30 +154,17 @@ def check_file(repo, rel):
     return problems
 
 
-def smartscreen_body(text):
-    """smartscreen.md without its leading explanation comment, trimmed."""
-    if text.lstrip().startswith("<!--"):
-        text = text.split("-->", 1)[1]
-    return text.strip()
-
-
 def check_smartscreen_in_readme(repo):
-    problems = []
+    """The blue window is the first thing a person on Windows meets: the front page names its two clicks and links the
+    page that explains it."""
     try:
-        with open(os.path.join(repo, SMARTSCREEN), "r", encoding="utf-8") as handle:
-            wanted = smartscreen_body(handle.read())
         with open(os.path.join(repo, "README.md"), "r", encoding="utf-8") as handle:
-            readme = handle.read()
+            readme = " ".join(handle.read().split())
     except OSError as exc:
-        return ["could not read smartscreen.md or README.md: %s" % exc]
-    if BEGIN not in readme or END not in readme:
-        return ["README.md: the %s / %s markers are missing" % (BEGIN, END)]
-    inside = readme.split(BEGIN, 1)[1].split(END, 1)[0].strip()
-    if inside != wanted:
-        problems.append(
-            "README.md: the text between the smartscreen markers is not docs/fission180/"
-            "smartscreen.md word for word; copy that file's text (below its first comment) there"
-        )
+        return ["could not read README.md: %s" % exc]
+    problems = ["README.md: does not say to click %s" % one for one in SMARTSCREEN_CLICKS if one not in readme]
+    if "](%s)" % SMARTSCREEN not in readme:
+        problems.append("README.md: no link to %s" % SMARTSCREEN)
     return problems
 
 

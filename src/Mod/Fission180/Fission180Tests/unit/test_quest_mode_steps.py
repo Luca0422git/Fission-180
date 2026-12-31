@@ -113,6 +113,7 @@ class StepsTestBase(unittest.TestCase):
         self.patch("_open_in_fission", lambda: self.calls.append("open in Fission"))
         self.patch("_one_gl_context", lambda: self.calls.append("one gl context"))
         self.patch("_quest_shell", lambda: self.calls.append("quest shell"))  # (real modules: not here)
+        self.patch("_window_size", lambda: self.calls.append("window size"))  # (a real window's: WindowSizeTest)
         self.state = dict(quest_mode.STATE)
         quest_mode.STATE.update(mode=core.TEST_FAKE, checked=True, hook=None, off_screen=0,
                                 gui_steps=None, launch_steps=None, launched=False, quitting=False,

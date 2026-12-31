@@ -56,7 +56,11 @@ export LIBGL_ALWAYS_SOFTWARE=1
 export LANG=C.UTF-8
 export TZ=UTC
 
-if [ -d "${_fission180_gui_env_fonts}" ]; then
+# FISSION180_SYSTEM_FONTS=1: the fonts of this machine, as a person sees the program (the pictures of the
+# GitHub page: screenshots.sh). Not for tests.
+if [ "${FISSION180_SYSTEM_FONTS:-}" = 1 ]; then
+    unset FONTCONFIG_FILE
+elif [ -d "${_fission180_gui_env_fonts}" ]; then
     _fission180_gui_env_dir="${FISSION180_GUI_ENV_DIR:-${_fission180_gui_env_repo}/.fission180-cache/gui-env}"
     mkdir -p "${_fission180_gui_env_dir}/fontcache" "${_fission180_gui_env_dir}/fonts"
     # Exactly the files of fonts-dejavu-core: GitHub's runners also have fonts-dejavu-extra in

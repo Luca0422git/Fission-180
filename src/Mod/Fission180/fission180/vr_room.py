@@ -520,7 +520,7 @@ class Room:
         self.apply_world()
 
     def keep(self):
-        """Where the design is now (vr_view keeps it while Home is in front: put_back)."""
+        """Where the design is now (vr_view keeps it while Home or another flat page is in front: put_back)."""
         return {"world": self.world.copy(), "box": self.box, "size_mm": self.size_mm}
 
     def put_back(self, kept):
@@ -724,11 +724,20 @@ class Room:
                 tips.at[0].set(*hand.tip_thumb)
                 tips.at[1].set(*hand.tip_index)
             _show(coin, tips.shown, seen)
-        if self.placed:
-            self.grab.weight = vr_settings_core.smoothing_weights(getattr(ctx, "smoothing", None))[0]
-            self.grab.update(vr_app_core.grab_hands(frame), frame.dt)
-            if self.grab.snapped:  # a short buzz: exactly true size again
-                for i, (holding, pose) in enumerate(vr_app_core.grab_hands(frame)):
+        # the grips hold the big screen while one is in front (Home, a drawing, a schematic: vr_home), else the
+        # design's world
+        screen = getattr(ctx, "screen", None)
+        if self.placed or screen is not None:
+            weight = vr_settings_core.smoothing_weights(getattr(ctx, "smoothing", None))[0]
+            hands = vr_app_core.grab_hands(frame)
+            if screen is not None:
+                snapped = screen.hold(hands, frame.dt, head, weight)
+            else:
+                self.grab.weight = weight
+                self.grab.update(hands, frame.dt)
+                snapped = self.grab.snapped
+            if snapped:  # a short buzz: exactly true size again (the screen's: its normal size)
+                for i, (holding, pose) in enumerate(hands):
                     if holding and pose is not None:
                         ctx.haptic(i, BUZZ[0], BUZZ[1])
         self.apply_world()
@@ -745,7 +754,8 @@ class Room:
                 self._laser_points.setValues(0, 2, [ends[0], end])
                 self._laser_ends = ends
             self._laser_end.set(*end)
-            dim = self.grab.holding() > 0
+            screen = getattr(ctx, "screen", None)
+            dim = screen.holding() if screen is not None else self.grab.holding() > 0
             if dim != self._dim:
                 k = LASER_DIM if dim else 1.0
                 self.laser_colour.rgb.setValue(*(c * k for c in self._laser_rgb()))

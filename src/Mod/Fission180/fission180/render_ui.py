@@ -14,9 +14,12 @@ timeline is away and the design's keys do nothing, as in every other workspace
     Appearance, Decal, Texture Map Controls: the design's own commands
 
 The picture is made by render.Job; here only what the window needs. Where no renderer is there
-(a build without it, a phone, a headset) Render and Scene Settings are greyed and say why.
+(a build without it) Render and Scene Settings are greyed and say why. There is none for Android: the
+Quest and a phone do not offer RENDER at all (quest_shell_core). In a PC's VR it works, its dialogs and
+pictures as panels; only In-canvas Render's picture is in the window alone (HEADSET_CANVAS says so).
 """
 
+import sys
 import time
 
 import FreeCAD as App
@@ -415,6 +418,18 @@ class CanvasCommand(_Command):
             from . import render_canvas
 
             render_canvas.toggle(_doc())
+            if render_canvas.canvas(_doc()) is not None and _in_headset():
+                commands.tell(HEADSET_CANVAS)
+
+
+# (VR shows the design itself, not the window's 3D view with the picture on it)
+HEADSET_CANVAS = "The picture is in the 3D view of Fission's window: the headset does not show it. Render makes one that it shows."
+
+
+def _in_headset():
+    """True while VR runs (loads nothing of VR)."""
+    vr_view = sys.modules.get(__package__ + ".vr_view")
+    return vr_view is not None and bool(vr_view.running())
 
 
 COMMANDS = {

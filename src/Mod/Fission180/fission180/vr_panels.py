@@ -37,6 +37,7 @@ Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
 import collections
 import contextlib
 import itertools
+import math
 import sys
 import time
 import zlib
@@ -188,6 +189,7 @@ class Panel:
         self.image = None  # the last picture painted (paint), None: none yet, or one set as a whole since
         self._visible = True
         self._now = 0.0
+        self._tile_px = tile_px
         self._tiles = [_Tile(cut) for cut in core.tiles(self.w_px, self.h_px, tile_px)]
         self._build()
         if parent is not None:
@@ -227,6 +229,7 @@ class Panel:
         complexity.textureQuality = 0.4  # linear filtering, no mipmaps: sharp text, cheap uploads
         for child in (self._transform, light, material, complexity):
             body.addChild(child)
+        self._body = body
         for tile in self._tiles:
             for child in tile.nodes:
                 body.addChild(child)
@@ -242,6 +245,18 @@ class Panel:
             blank.fill(QtGui.QColor(38, 40, 46, 235))
         for tile in self._tiles:
             self._send(tile, blank, (0.0, 0.0, 1.0, 1.0))
+
+    def _cut(self, w, h):
+        """Pieces for a picture of another size (each is empty until its part of the picture is sent)."""
+        for tile in self._tiles:
+            for child in tile.nodes:
+                self._body.removeChild(self._body.findChild(child))
+        self._cut_w, self._cut_h = w, h
+        self._tiles = [_Tile(cut) for cut in core.tiles(w, h, self._tile_px)]
+        self._geometry()
+        for tile in self._tiles:
+            for child in tile.nodes:
+                self._body.addChild(child)
 
     def _geometry(self, only=None):
         w, h = self.width_m, self.height_m
@@ -359,17 +374,24 @@ class Panel:
             changed = None
         self._alpha = image
         for tile in self._tiles:
-            left, top, right, bottom = tile.cut
-            # a texel more on each side: the next tile's, so no seam shows where they meet; at the picture's own
-            # top and right edges a see-through one (core.texture_side), at the others none
-            x0, y0 = left - (1 if left > 0 else 0), top - 1
-            x1, y1 = right + 1, bottom + (1 if bottom < self._cut_h else 0)
-            if changed is not None and not changed.intersects(QtCore.QRect(x0, y0, x1 - x0, y1 - y0)):
-                continue
-            w, h = float(x1 - x0), float(y1 - y0)
-            self._send(tile, image.copy(x0, y0, x1 - x0, y1 - y0),
-                       ((left - x0) / w, (y1 - bottom) / h, (right - x0) / w, (y1 - top) / h))
+            place = self._piece_rect(tile)
+            if changed is None or changed.intersects(place):
+                self._send_piece(tile, image.copy(place), place)
         return True
+
+    def _piece_rect(self, tile):
+        """The part of the picture a tile's texture holds (a QRect): the tile and a texel more on each side, the
+        next tile's, so no seam shows where they meet; at the picture's own top and right edges a see-through one
+        (core.texture_side), at the others none."""
+        left, top, right, bottom = tile.cut
+        x0, y0 = left - (1 if left > 0 else 0), top - 1
+        x1, y1 = right + 1, bottom + (1 if bottom < self._cut_h else 0)
+        return QtCore.QRect(x0, y0, x1 - x0, y1 - y0)
+
+    def _send_piece(self, tile, piece, place):
+        left, top, right, bottom = tile.cut
+        w, h, foot = float(place.width()), float(place.height()), place.y() + place.height()
+        self._send(tile, piece, ((left - place.x()) / w, (foot - bottom) / h, (right - place.x()) / w, (foot - top) / h))
 
     def _send(self, tile, image, fill):
         """A picture into a tile's texture: RGBA bytes, rows bottom-up (OpenGL's order, Qt's are top-down)."""
@@ -649,21 +671,34 @@ class MirrorPanel(Panel):
     widget's shape. max_height: a taller picture is shown at this height (more pixels per
     metre: a tall dialog on the left controller); max_width the same for a wider one (with
     px_per_m: the Home page, vr_home). grab_every: at most one new picture this often (seconds;
-    a big widget that is slow to grab: the Home page).
+    a big widget that is slow to grab: the Home page). tile_px: its picture is cut into pieces of about this
+    side, and only those that are not as they were are sent (the big screens: most of a page stays as it is
+    while the laser moves over it, and all of it is up to 22 MB).
 
     Two trigger pulls on the same spot are a double click (vr_panels_core.Clicks): timed by the
     VR frame's clock, within DOUBLE_SLOP_M on the panel (a trigger pull jerks the laser), the
-    second press landing where the first one did."""
+    second press landing where the first one did.
+
+    The big screens (vr_home) change while they are shown: set_scale(times) makes the panel that much
+    bigger than its size rule says (the grips), set_fine(ratio) takes its picture with that many pixels for
+    one of the widget's (text stays sharp on a screen made big); eye_m is how far it is from the eyes. steady:
+    the pixels a trigger pull's jerk may move the laser and still be a click (vr_panels_core.held_still), 0: a
+    press drags at once, as on the small panels."""
 
     GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second (a widget that keeps repainting)
     _old_because = ""  # why _seen_at said None (last_presses)
     HOLD_FOR = 0.3  # seconds a click on another window waits for that window to be the active one
 
     def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None, max_height=None, max_width=None,
-                 grab_every=None):
+                 grab_every=None, tile_px=None):
         self.name = name
         self.widget = widget
         self._region_fn = region
+        self.scale = 1.0  # times the size its rule gives it (set_scale)
+        self.fine = None  # its picture's pixels for one of the widget's (set_fine), None: as the window has them
+        self.eye_m = 1.0  # metres from the eyes, where that is more than arm's length (vr_home)
+        self.steady = 0.0
+        self._pressed_at = None  # (time, x, y) of a press that has not dragged yet
         self._density = float(px_per_m) if px_per_m else None
         self._max_height = float(max_height) if max_height else None
         self._max_width = float(max_width) if max_width else None
@@ -693,7 +728,10 @@ class MirrorPanel(Panel):
         self._clicks = core.Clicks()
         self._holding = None  # (window, until): events wait for that window to become active
         self._queue = []
-        super().__init__(name, width_m, width_m * rh / float(rw), parent, px_per_m=rw / float(width_m))
+        self.pieces = (0, 0)  # (sent, all) of the last picture (tests)
+        self.costs = (0, 0.0, 0.0)  # (how many, seconds in all, the most) new pictures took (_note_cost)
+        super().__init__(name, width_m, width_m * rh / float(rw), parent, px_per_m=rw / float(width_m),
+                         tile_px=tile_px)
         self.on_hover = self._hover
         self.on_press = self._press
         self.on_release = self._release
@@ -716,6 +754,26 @@ class MirrorPanel(Panel):
         if self._max_height and width * rh / float(rw) > self._max_height:
             width = self._max_height * rw / float(rh)
         return width
+
+    def set_scale(self, scale):
+        """This many times as big as its size rule says; its picture is stretched to it."""
+        scale = float(scale)
+        if abs(scale - self.scale) < 1e-6:
+            return
+        self.scale = scale
+        self._resize(self._rect)
+
+    def _resize(self, rect):
+        rw, rh = max(rect.width(), 1), max(rect.height(), 1)
+        width = self._width_for(rw, rh) * self.scale
+        # (Panel's own: the pixels per metre asked for stay the panel's own choice)
+        Panel.set_size(self, width, width * rh / float(rw), px_per_m=rw / float(width))
+
+    def set_fine(self, ratio):
+        """The next picture has this many pixels for one of the widget's (1.0, 1.5 or 2.0)."""
+        if ratio != self.fine:
+            self.fine = ratio
+            self._dirty = True
 
     def usable(self):
         return not self.destroyed and alive(self.widget)
@@ -804,22 +862,30 @@ class MirrorPanel(Panel):
             # a widget that repaints all the time and is slow to grab (a big dialog) gets a new
             # picture less often: at most ~12 % of the time (VR's frames must keep coming)
             self._every = max(self._grab_every, 8.0 * spent)
-            digest = _digest(rect, image)
-            if digest == self._digest and not force:
+            if self._tile_px is None:
+                digest = _digest(rect, image)
+                same = digest == self._digest
+            else:  # (a picture this large is compared with the last one, which _upload keeps: digest, below)
+                digest, same = None, rect == self._rect and self._alpha is not None and image == self._alpha
+            if same and not force:
                 return False
             self._digest = digest
             if rect != self._rect:
                 self._rect = rect
-                rw, rh = max(rect.width(), 1), max(rect.height(), 1)
-                width = self._width_for(rw, rh)
-                # (Panel's own: the pixels per metre asked for stay the panel's own choice)
-                Panel.set_size(self, width, width * rh / float(rw), px_per_m=rw / float(width))
-            return self._upload(image)
+                self._resize(rect)
+            done = self._upload(image)
+            self._note_cost(time.perf_counter() - started)
+            return done
         except RuntimeError:
             return False  # (the widget went while it was drawn)
         except Exception as exc:
             _warn_once("picture of %s" % self.name, exc)
             return False
+
+    def _note_cost(self, seconds):
+        """What a new picture took, from drawing the page to handing it to the graphics chip (vr_home logs it)."""
+        count, total, most = self.costs
+        self.costs = (count + 1, total + seconds, max(most, seconds))
 
     def desktop_digest(self):
         """The digest of what the widget looks like on the desktop now, as refresh() takes it
@@ -836,10 +902,42 @@ class MirrorPanel(Panel):
         rect = self._region() if rect is None else rect
         self._grabbing = True  # (the grab paints the widgets: no change of their own)
         try:
-            image = self.widget.grab(rect).toImage()
+            image = self.widget.grab(rect).toImage() if self.fine is None else self._render(rect, self.fine)
         finally:
             self._grabbing = False
         return _cut_to_shape(self.widget, rect, image)
+
+    def _render(self, rect, ratio):
+        """What QWidget.grab does, with `ratio` pixels of picture for one of the widget's: the widget draws its
+        text and lines that much finer (never a picture blown up)."""
+        flags = QtWidgets.QWidget.RenderFlag
+        image = QtGui.QImage(int(round(rect.width() * ratio)), int(round(rect.height() * ratio)),
+                             QtGui.QImage.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(ratio)
+        image.fill(QtCore.Qt.transparent)
+        self.widget.render(image, QtCore.QPoint(0, 0), QtGui.QRegion(rect),
+                           flags.DrawWindowBackground | flags.DrawChildren | flags.IgnoreMask)
+        return image
+
+    def _upload(self, image, changed=None):
+        if self._tile_px is None:
+            return super()._upload(image, changed)
+        before, size = self._alpha, (image.width(), image.height())
+        if size != (self._cut_w, self._cut_h):
+            self._cut(*size)
+            before = None
+        if before is None or self._tiles[0].cut is None:
+            self.pieces = (len(self._tiles), len(self._tiles))
+            return super()._upload(image)
+        sent = 0
+        for tile in self._tiles:
+            place = self._piece_rect(tile)
+            piece = image.copy(place)
+            if piece != before.copy(place):
+                self._send_piece(tile, piece, place)
+                sent += 1
+        self._alpha, self.pieces = image, (sent, len(self._tiles))
+        return True
 
     def outside_shape(self, local):
         """True when the widget point `local` (QPointF) is on a see-through part of a window cut
@@ -852,6 +950,8 @@ class MirrorPanel(Panel):
 
     @property
     def digest(self):
+        if self._digest is None and self._tile_px is not None and self._alpha is not None:
+            self._digest = _digest(self._rect, self._alpha)
         return self._digest
 
     # -- where a panel pixel is on the widget ----------------------------------------------------
@@ -1018,6 +1118,8 @@ class MirrorPanel(Panel):
             if not self.usable():
                 return
             local = self._carried(x, y) if self._held else self._local(x, y)
+            if self._still(local):
+                return
             moved = (local - self._last_local).manhattanLength() >= 0.5
             if self._grabber is not None and self._held:
                 if alive(self._grabber) and moved:
@@ -1042,6 +1144,16 @@ class MirrorPanel(Panel):
             pass  # (a widget went meanwhile)
         except Exception as exc:
             _warn_once("hover on %s" % self.name, exc)
+
+    def _still(self, local):
+        """A press on a big screen that is still a click (`steady`): the widget is told of no move yet."""
+        if self._pressed_at is None:
+            return False
+        when, x, y = self._pressed_at
+        if self._held and core.held_still(math.hypot(local.x() - x, local.y() - y), self._now - when, self.steady):
+            return True
+        self._pressed_at = None
+        return False
 
     def _take_places(self):
         """Where each widget is in the picture just taken: (widget, its key, its parent's key, its
@@ -1088,7 +1200,7 @@ class MirrorPanel(Panel):
         last = self._clicks._last
         if last is not None and 0.0 <= self._now - last[0] <= QtWidgets.QApplication.doubleClickInterval() / 1000.0:
             return still
-        if self._digest is None:
+        if self._digest is None and (self._tile_px is None or self._alpha is None):
             self._old_because = "no picture yet"
             return None
         if self._rescan:
@@ -1161,7 +1273,7 @@ class MirrorPanel(Panel):
             self._last_local = local
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
-            slop = core.double_slop(self._rect.width(), self.width_m)
+            slop = core.double_slop(self._rect.width(), self.width_m) * max(self.eye_m, 1.0)  # (an angle, further off)
             double = self._clicks.press(self._now, self.key, button, local.x(), local.y(), interval, slop)
             if double:  # (on the first press's spot: the jerk of a trigger pull never moves it)
                 local = QtCore.QPointF(*self._clicks.at)
@@ -1175,6 +1287,9 @@ class MirrorPanel(Panel):
             self._grabber = target
             if not self._held:
                 self._ride_from = self._place(target).topLeft() if isinstance(target, QtWidgets.QAbstractButton) else None
+            if not self._held and self.steady > 0.0 and not isinstance(
+                    target, (QtWidgets.QAbstractSlider, QtWidgets.QSplitterHandle)):
+                self._pressed_at = (self._now, local.x(), local.y())
             self._held.add(button)
             self._buttons = self._buttons | qt_button
             buttons = self._buttons
@@ -1199,6 +1314,9 @@ class MirrorPanel(Panel):
             if not self.usable() or button not in self._held:
                 return
             local = QtCore.QPointF(-10000.0, -10000.0) if away else self._carried(x, y)
+            if not away and self._still(local):
+                local = QtCore.QPointF(self._pressed_at[1], self._pressed_at[2])  # (a click lands where it pressed)
+            self._pressed_at = None
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             target = self._grabber if alive(self._grabber) else self._target_at(local)
             self._held.discard(button)
@@ -1233,16 +1351,29 @@ class MirrorPanel(Panel):
         try:
             if not self.usable() or not steps or self._blocked():
                 return
-            local = self._last_local
+            local, turn = self._last_local, QtCore.QPoint(0, 120 * int(steps))
             target = self._grabber if (self._held and alive(self._grabber)) else self._target_at(local)
-            inside, _scene, world = self._positions(target, local)
-            event = QtGui.QWheelEvent(inside, world, QtCore.QPoint(0, 0), QtCore.QPoint(0, 120 * int(steps)),
-                                      self._buttons, _modifiers(), QtCore.Qt.NoScrollPhase, False)
-            self._post(target, event, world.toPoint())
+            buttons, keys = self._buttons, _modifiers()
+            self._run(lambda: call_later(lambda: self._turn_wheel(target, local, turn, buttons, keys)))
         except RuntimeError:
             pass
         except Exception as exc:
             _warn_once("wheel on %s" % self.name, exc)
+
+    def _turn_wheel(self, widget, local, turn, buttons, keys):
+        """The wheel for `widget`, then for what it is in until one of them uses it: Qt does that for a real mouse's
+        wheel only, not for one that is sent (the stick scrolled a list, but nothing where the laser was on something
+        in a scroll area: a long dialog's fields, the ANIMATION TIMELINE's bars)."""
+        while alive(widget) and alive(self.widget):
+            inside, _scene, world = self._positions(widget, local)
+            event = QtGui.QWheelEvent(inside, world, QtCore.QPoint(0, 0), turn, buttons, keys,
+                                      QtCore.Qt.NoScrollPhase, False)
+            event.ignore()
+            with _pointer_at(world.toPoint()):
+                QtWidgets.QApplication.sendEvent(widget, event)
+            if event.isAccepted() or widget is self.widget or widget.isWindow():
+                return
+            widget = widget.parentWidget()
 
     def _release_widgets(self):
         """VR ends or the panel goes: no button stays held in the widget (review focus 5; a
@@ -1507,6 +1638,10 @@ class Layer:
                 _call(self._by_key[target], "on_wheel", steps)
         else:
             self.wheel.reset()
+        try:
+            self.windows.screens.sticks(ctx, frame)  # (the left one: the page in front moves in its screen)
+        except Exception as exc:
+            _warn_once("moving the page", exc)
         # a press that was not on a panel: where it was (a pop-up it opens goes there)
         if not pressed and right is not None and origin is not None and (
                 right.pressed("trigger") or right.pressed(RIGHT_CLICK)):

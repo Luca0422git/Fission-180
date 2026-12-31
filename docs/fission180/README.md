@@ -14,8 +14,8 @@ publishes the GitHub release (section 1 of the brief has the exact steps). The u
 is the repository's [README.md](../../README.md), the [CHANGELOG.md](../../CHANGELOG.md) (the
 release notes are made from its newest section), [known-issues.md](known-issues.md),
 [privacy.md](privacy.md) and [smartscreen.md](smartscreen.md) (the fixed "Windows protected your
-PC" text, also in the README and in every release's notes). Screenshots for the README are made
-by `tools/fission180/screenshots.sh`. `tools/fission180/check_links.py` checks the links in those
+PC" text, also in every release's notes; the README links to it). How the README's pictures are made and what the page may claim:
+[dev/front-page.md](dev/front-page.md). `tools/fission180/check_links.py` checks the links in those
 documents (it also runs as a unit test).
 
 ## Getting a Fission 180 build to test (Windows)

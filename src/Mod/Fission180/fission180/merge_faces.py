@@ -494,12 +494,41 @@ def _unify(shape):
     return comes_back(shape, ["fission180.merge_faces", "unify_made"], lambda: unify_made([shape]))
 
 
-def unify_made(shapes):
-    """UnifySameDomain of a copy, with curves of its own: it too moves the curves of the part it is given (a sound Shell came
-    out a quarter too large, and invalid, where the merge itself was refused: random parts, 2026-12-31)."""
+def own_copy(shape):
+    """A copy of `shape` for UnifySameDomain, with curves of its own: it too moves the curves of the part it is given (a
+    sound Shell came out a quarter too large, and invalid, where the merge itself was refused: random parts, 2026-12-31).
+    It joins the pieces of a free-form wall only when they lie on the very same surface, and copy(True) gives each piece
+    one of its own (the turns of a thread stayed 49 faces, not 18): a part with such pieces goes through text and back,
+    which keeps what they share."""
     import Part
 
-    merge = Part.ShapeUpgrade.UnifySameDomain(shapes[0].copy(True), True, True, False)
+    seen, surface_of = set(), shape_read.of("Surface", "Face")
+    for face in shape.Faces:
+        try:
+            surface = surface_of(face)
+        except Exception:
+            continue
+        kind = type(surface).__name__
+        if kind in _BY_NUMBERS:
+            continue
+        key = _wall_key(surface) or kind
+        if key in seen:
+            copied = Part.Shape()
+            copied.importBrepFromString(shape.exportBrepToString())
+            return copied
+        seen.add(key)
+    return shape.copy(True)
+
+
+# the surfaces UnifySameDomain compares by their numbers; any other must be the same one
+_BY_NUMBERS = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
+
+
+def unify_made(shapes):
+    """UnifySameDomain of own_copy."""
+    import Part
+
+    merge = Part.ShapeUpgrade.UnifySameDomain(own_copy(shapes[0]), True, True, False)
     merge.build()
     return merge.shape()
 

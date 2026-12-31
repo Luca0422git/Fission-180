@@ -125,10 +125,11 @@ def render(
     """Draw the scene; returns (png bytes, info).
 
     meshes: [{"points": [(x, y, z), ...], "triangles": [(i, j, k), ...], "color": (r, g, b)}]
-    (lists or numpy arrays; several meshes may share one points array; "in_front": true
-    draws it over a face it lies on)
+    (lists or numpy arrays; several meshes may share one points array; "color" may be one for
+    each triangle; "in_front": true draws it over a face it lies on; "transparency": 0 to 1)
     lines: [{"points": [(x, y, z), ...] (a polyline), "color": (r, g, b), "width": px,
-    "on_top": draw also where hidden}]. info: {"width", "height", "view", "mm_per_pixel",
+    "on_top": draw also where hidden}]; with "pairs": [(i, j), ...] the points are no polyline,
+    each pair of them is joined. background: True (light), False (white) or a colour. info: {"width", "height", "view", "mm_per_pixel",
     "triangles"}. axes: camera()'s, when the caller worked them out (a design whose Front is
     not -Y: fission180/front.py)."""
     np = _np()
@@ -147,24 +148,34 @@ def render(
             continue
         if tris.min() < 0 or tris.max() >= len(pts):
             raise RenderError("A triangle refers to a point that is not there.")
-        prepared.append(
-            (pts, tris, mesh.get("color") or BODY_COLORS[0], bool(mesh.get("in_front")))
-        )
+        color = mesh.get("color")
+        color = np.asarray(BODY_COLORS[0] if color is None or not len(color) else color, dtype=float)
+        if color.ndim > 1 and len(color) != len(tris):
+            raise RenderError("There is not one colour for each triangle.")
+        through = min(max(float(mesh.get("transparency") or 0.0), 0.0), 1.0)
+        prepared.append((pts, tris, color, bool(mesh.get("in_front")), through))
         pts_all.append(pts)
     line_items = []
     for line in lines:
         pts = np.asarray(_items(line.get("points")), dtype=float).reshape(-1, 3)
-        if len(pts) < 2:
+        pairs = line.get("pairs")
+        if pairs is not None:
+            pairs = np.asarray(pairs, dtype=np.int64).reshape(-1, 2)
+            if len(pairs) and (pairs.min() < 0 or pairs.max() >= len(pts)):
+                raise RenderError("A line refers to a point that is not there.")
+        if len(pts) < 2 or (pairs is not None and not len(pairs)):
             continue
         line_items.append(
-            (pts, line.get("color") or EDGE, float(line.get("width", 1)), bool(line.get("on_top")))
+            (pts, line.get("color") or EDGE, float(line.get("width", 1)), bool(line.get("on_top")), pairs)
         )
         pts_all.append(pts)
 
     s = SUPERSAMPLE if width * height <= SUPERSAMPLE_UP_TO else 1
     W, H = width * s, height * s
     image = np.empty((H, W, 3), dtype=np.float32)  # (float32: half the memory)
-    if background:
+    if isinstance(background, (tuple, list)):
+        image[:] = background
+    elif background:
         top, bottom = np.array(BACKGROUND_TOP, float), np.array(BACKGROUND_BOTTOM, float)
         t = np.linspace(0.0, 1.0, H)[:, None]
         image[:] = (top * (1 - t) + bottom * t)[:, None, :]
@@ -195,30 +206,44 @@ def render(
         (_unit(tuple(-forward[i] * 0.85 + up[i] * 0.35 - right[i] * 0.25 for i in range(3))), 0.58),
         (_unit(tuple(-forward[i] * 0.5 - up[i] * 0.3 + right[i] * 0.6 for i in range(3))), 0.18),
     ]
-    count = 0
-    for pts, tris, color, in_front in prepared:
+
+    def paint(pts, tris, color, in_front, image, zbuf):
         scr = to_screen(pts)
         if in_front:  # (wins over a face it lies on: the polygon offset of OpenGL)
             scr[:, 2] -= depth_span * 2e-3
-        a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
-        normals = np.cross(b - a, c - a)
-        lengths = np.linalg.norm(normals, axis=1)
-        lengths[lengths < 1e-30] = 1.0
-        normals /= lengths[:, None]
-        shade = np.full(len(tris), 0.40)
-        for direction_l, strength in lights:
-            shade += strength * np.abs(normals @ np.array(direction_l))
-        colors = np.clip(np.outer(np.minimum(shade, 1.08), np.array(color, float)), 0, 255)
-        count += _fill(np, image, zbuf, scr, tris, colors)
+
+        def lit(which):
+            a, b, c = (pts[tris[which, k]] for k in range(3))
+            normals = np.cross(b - a, c - a)
+            lengths = np.linalg.norm(normals, axis=1)
+            lengths[lengths < 1e-30] = 1.0
+            normals /= lengths[:, None]
+            shade = np.full(len(which), 0.40)
+            for direction_l, strength in lights:
+                shade += strength * np.abs(normals @ np.array(direction_l))
+            return np.clip(np.minimum(shade, 1.08)[:, None] * (color[which] if color.ndim > 1 else color), 0, 255)
+
+        return _fill(np, image, zbuf, scr, tris, lit)
+
+    count = 0
+    for level in sorted({item[4] for item in prepared}):  # (see-through ones last, over what is behind them)
+        glass = (image.copy(), zbuf.copy()) if level > 0.0 else (image, zbuf)
+        for pts, tris, color, in_front, through in prepared:
+            if through == level:
+                count += paint(pts, tris, color, in_front, *glass)
+        if level > 0.0:
+            image += (1.0 - level) * (glass[0] - image)
 
     bias = depth_span * 4e-3
-    for pts, color, line_width, on_top in line_items:
-        _polyline(np, image, zbuf, to_screen(pts), color, max(1.0, line_width) * s, bias, on_top)
+    for pts, color, line_width, on_top, pairs in line_items:
+        _polyline(np, image, zbuf, to_screen(pts), color, max(1.0, line_width) * s, bias, on_top, pairs)
 
     if triad:
         _triad(np, image, right, up, forward, s)
 
-    small = image.reshape(height, s, width, s, 3).mean(axis=(1, 3))
+    small = image
+    if s > 1:
+        small = sum(image[i::s, j::s] for i in range(s) for j in range(s)) / float(s * s)
     rgb = np.clip(np.rint(small), 0, 255).astype(np.uint8)
     info = {
         "width": width,
@@ -234,13 +259,19 @@ ROW_BUDGET = 1 << 18  # (triangle, pixel row) pairs handled at once
 PIXEL_BUDGET = 1 << 20  # covered pixels handled at once: memory stays near 100 MB
 
 
-def _fill(np, image, zbuf, scr, tris, colors):
-    """Draw the triangles with the depth buffer; returns how many covered a pixel. Every
+def _fill(np, image, zbuf, scr, tris, lit):
+    """Draw the triangles with the depth buffer; returns how many covered a pixel. lit(which): the
+    colours of these triangles (only of those a pixel's centre can be in). Every
     triangle is drawn row by row on the pixels whose centre it covers, all triangles at
     once in batches (no Python loop per triangle: the long thin triangles of a face with
     hundreds of holes made that loop take tens of seconds), the batches bounded so a big
     picture does not take gigabytes."""
     H, W = zbuf.shape
+    # (first those a row of pixels goes through: of a fine mesh most are smaller than a pixel)
+    ya, yb, yc = (scr[:, 1][tris[:, k]] for k in range(3))
+    tall = np.floor(np.maximum(np.maximum(ya, yb), yc) - 0.5) >= np.ceil(np.minimum(np.minimum(ya, yb), yc) - 0.5)
+    rows = np.nonzero(tall)[0]
+    tris = tris[rows]
     tx, ty, tz = scr[:, 0][tris], scr[:, 1][tris], scr[:, 2][tris]
     area = (tx[:, 1] - tx[:, 0]) * (ty[:, 2] - ty[:, 0]) - (tx[:, 2] - tx[:, 0]) * (
         ty[:, 1] - ty[:, 0]
@@ -253,6 +284,8 @@ def _fill(np, image, zbuf, scr, tris, colors):
     drawn = np.zeros(len(tris), dtype=bool)
     if not len(which):
         return 0
+    colors = np.zeros((len(tris), 3), dtype=image.dtype)
+    colors[which] = lit(rows[which])
     heights = y1[which] - y0[which] + 1
     ends = np.cumsum(heights)
     zflat = zbuf.reshape(-1)
@@ -304,23 +337,21 @@ def _fill(np, image, zbuf, scr, tris, colors):
             w1 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) * inv
             depth = w0 * tz[tri, 0] + w1 * tz[tri, 1] + (1.0 - w0 - w1) * tz[tri, 2]
             pix = row_of * W + col
-            order = np.lexsort((depth, pix))  # by pixel, the nearest first
-            pix, depth, tri = pix[order], depth[order], tri[order]
-            nearest = np.ones(len(pix), dtype=bool)
-            nearest[1:] = pix[1:] != pix[:-1]
-            pix, depth, tri = pix[nearest], depth[nearest], tri[nearest]
             nearer = depth < zflat[pix]
-            pix, depth, tri = pix[nearer], depth[nearer], tri[nearer]
-            zflat[pix] = depth
+            pix, depth, tri = pix[nearer], depth[nearer].astype(zflat.dtype), tri[nearer]
+            np.minimum.at(zflat, pix, depth)  # (sorting the pixels instead took more than all the rest)
+            seen = np.nonzero(depth == zflat[pix])[0][::-1]  # (of equal ones the first: it is written last)
+            pix, tri = pix[seen], tri[seen]
             iflat[pix] = colors[tri]
             drawn[tri] = True
     return int(drawn.sum())
 
 
-def _polyline(np, image, zbuf, scr, color, width, bias, on_top=False):
-    """A polyline 'width' pixels wide where it is not hidden behind a face."""
+def _polyline(np, image, zbuf, scr, color, width, bias, on_top=False, pairs=None):
+    """A polyline (pairs: the pieces from one point to another) 'width' pixels wide where it is
+    not hidden behind a face."""
     H, W = zbuf.shape
-    p0, p1 = scr[:-1], scr[1:]
+    p0, p1 = (scr[:-1], scr[1:]) if pairs is None else (scr[pairs[:, 0]], scr[pairs[:, 1]])
     lengths = np.hypot(p1[:, 0] - p0[:, 0], p1[:, 1] - p0[:, 1])
     steps = np.maximum(np.ceil(lengths * 2.0).astype(np.int64), 1)
     seg = np.repeat(np.arange(len(p0)), steps + 1)

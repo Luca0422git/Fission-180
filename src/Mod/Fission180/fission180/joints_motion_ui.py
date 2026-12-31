@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from . import design_units, doc_epoch
 from . import commands, contact, contact_ahead, contact_progress, hole_common, joints, joints_drag, joints_ui, log, motion_core
-from . import preview, ui_icon_path, warn
+from . import focus_chain, preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .joints_ui import NeedsPick, _JointsPanel, attach_views
@@ -67,16 +67,9 @@ def _swap_box(layout, old, new):
     own). A box added later comes last in the Tab order, where Tab found nothing to go to
     and the box kept the keyboard: a parameter typed there and Tab was never taken."""
     row = layout.getWidgetPosition(old)[0]
-    before = old.previousInFocusChain()
-    for _ in range(2000):  # (the widget Tab came from, a label has no focus)
-        if before is None or before is old:
-            before = None
-            break
-        if before.focusPolicy() != QtCore.Qt.NoFocus and not old.isAncestorOf(before):
-            break
-        before = before.previousInFocusChain()
-    else:
-        before = None
+    # (the widget Tab came from; a label has no focus)
+    before = focus_chain.along(old, lambda w: w if w.focusPolicy() != QtCore.Qt.NoFocus and not old.isAncestorOf(w)
+                               else None, back=True)
     old.hide()
     layout.removeWidget(old)
     layout.setWidget(row, QtWidgets.QFormLayout.FieldRole, new)

@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The Quest's shell (fission180/quest_shell_core.py): what the first Quest version leaves out
-(and that it is everything of its kind, in every tab and menu that stays), the ≡ menu's Recent
-page, the start card's place, the update and folder words; and the PC-side hooks they feed
-(vr_menus_core's quick row, note and titled page; browser_core's DRAWINGS). What a phone or
-tablet leaves out (PHONE: Simulation, Manufacture and DWG export only; drawings stay). Runs
-without FreeCAD."""
+(and that it is everything of its kind, in every tab and menu that stays), the start card's place,
+the update and folder words; and the PC-side hooks they feed (vr_menus_core's note). What a phone or
+tablet leaves out (PHONE: Simulation, Render and DWG export only). Runs without FreeCAD."""
 
 import copy
 import math
@@ -15,23 +13,21 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from fission180 import browser_core  # noqa: E402
 from fission180 import quest_shell_core as core  # noqa: E402
 from fission180 import ribbon_config as cfg  # noqa: E402
 from fission180 import vr_math as m  # noqa: E402
 from fission180 import vr_menus_core  # noqa: E402
 
-# Every command of a kind the first Quest version leaves out (drawings, Simulation,
-# Manufacture, video export, DWG; and VR's own command, VR being the only screen there):
-# "Fission180_Camera..." are the 3D view's camera commands (modeling: they stay).
+# Every command of a kind the Quest leaves out (Simulation, Render, video export, DWG,
+# printing; the view recorded in an animation; and VR's own command, VR being the only screen there):
 LEFT_OUT_KINDS = re.compile(
-    r"^Fission180_(Drawing|NewDrawing|Sim|Gen(?=[A-Z])|Cam(?!era)|AnimPublishVideo$|VR$)"
+    r"^Fission180_(DrawingExportDWG$|DrawingPrint$|Sim|Gen(?=[A-Z])|Render|AnimPublishVideo$|AnimView$|VR$)"
 )
 
 
-# What a phone or tablet leaves out (no FEM, no CAM in the APK; a DWG needs a PC program): every
-# Simulation and Manufacture command, Export DWG and Print (no printer). Drawings, video and the rest stay.
-PHONE_KINDS = re.compile(r"^(Fission180_(Sim|Gen(?=[A-Z])|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)|Std_AddonMgr$)")
+# What a phone or tablet leaves out (no FEM, no renderer in the APK; a DWG needs a PC program):
+# every Simulation and Render command, Export DWG and Print (no printer). Drawings, Manufacture, video and the rest stay.
+PHONE_KINDS = re.compile(r"^(Fission180_(Sim|Gen(?=[A-Z])|Render|DrawingExportDWG$|DrawingPrint$)|Std_AddonMgr$)")
 
 
 def commands_in(items):
@@ -53,16 +49,18 @@ def flat_labels(items):
 
 class LeftOutTest(unittest.TestCase):
     def test_left_out_commands(self):
-        for name in ("Fission180_NewDrawing", "Fission180_NewDrawingFromAnimation", "Fission180_VR",
-                     "Fission180_AnimPublishVideo", "Fission180_DrawingExportDWG",
-                     "Fission180_SelectOther"):
+        for name in ("Fission180_VR", "Fission180_AnimPublishVideo", "Fission180_DrawingExportDWG",
+                     "Fission180_DrawingPrint", "Fission180_SelectOther"):
             self.assertTrue(core.left_out_command(name), name)
-        for name in ("Fission180_Extrude", "Fission180_CameraPerspective", "Fission180_Export", "Std_Open", ""):
+        for name in ("Fission180_Extrude", "Fission180_CameraPerspective", "Fission180_Export", "Std_Open", "",
+                     "Fission180_NewDrawing", "Fission180_NewDrawingFromAnimation", "Fission180_NewDrawingTemplate",
+                     "Fission180_NewElectronicsDesign", "Fission180_ElecAssociativePCB",
+                     "Fission180_ElecIndependentPCB", "Fission180_ElectronicsWorkspace"):
             self.assertFalse(core.left_out_command(name), name)
         self.assertTrue(core.left_out_command("Fission180_VR#2"))
 
     def test_an_entry_with_a_left_out_alternative_is_left_out(self):
-        self.assertTrue(core.left_out_entry(cfg.item("New Drawing", ("Fission180_NewDrawing", "TechDraw_PageDefault"))))
+        self.assertTrue(core.left_out_entry(cfg.item("Print", ("Fission180_DrawingPrint", "Std_Print"))))
         self.assertFalse(core.left_out_entry(cfg.item("Open", ("Fission180_Open", "Std_Open"))))
         self.assertFalse(core.left_out_entry(cfg.item("Later", None)))  # (greyed on the desktop: kept)
         self.assertFalse(core.left_out_entry(None))
@@ -76,25 +74,24 @@ class LeftOutTest(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertEqual(flat_labels(out), ["Extrude"])
 
-    def test_file_menu_has_no_new_drawing_and_tidy_separators(self):
+    def test_file_menu_is_whole_with_tidy_separators(self):
         before = copy.deepcopy(cfg.FILE_MENU)
         kept = core.keep_items(cfg.FILE_MENU, cfg.SEP)
         labels = flat_labels(kept)
-        self.assertNotIn("New Drawing", labels)
-        self.assertNotIn("New Drawing From Animation", labels)
-        for label in ("Home", "New Design", "Open", "Save", "Export", "3D Print", "Insert STEP"):
+        for label in ("Home", "New Design", "New Drawing", "Open", "Save", "Export", "3D Print", "Insert STEP"):
             self.assertIn(label, labels)
         self.assertIsNot(kept[0], cfg.SEP)
         self.assertIsNot(kept[-1], cfg.SEP)
         self.assertFalse(any(a is cfg.SEP and b is cfg.SEP for a, b in zip(kept, kept[1:])))
         self.assertEqual(cfg.FILE_MENU, before)  # (the ribbon's own data is never changed)
 
-    def test_the_tabs_left_out_are_the_drawing_simulation_manufacture_and_electronics_ones(self):
+    def test_the_tabs_left_out_are_those_of_the_workspaces_left_out(self):
         ids = [t["id"] for t in cfg.TABS]
         for tab_id in core.LEFT_OUT_TABS:
             self.assertIn(tab_id, ids)
             self.assertTrue(core.left_out_tab(tab_id))
-        for tab_id in ("solid", "surface", "mesh", "sheet_metal", "plastic", "utilities", "sketch", "flat_pattern"):
+        for tab_id in ("solid", "surface", "mesh", "sheet_metal", "plastic", "utilities", "sketch", "flat_pattern",
+                       "drawing", "elec_schematic", "elec_pcb", "elec_pcb3d", "elec_library"):
             self.assertFalse(core.left_out_tab(tab_id), tab_id)
         # a tab whose every command is of a left-out kind is a left-out tab
         for tab in cfg.TABS:
@@ -122,25 +119,37 @@ class LeftOutTest(unittest.TestCase):
         self.assertIsNot(utility[-1], cfg.SEP)  # (VR stood after a separator)
         self.assertEqual(core.keep_items(cfg.ANIM_PUBLISH["items"], cfg.SEP), [])  # (the group goes)
         for group in (cfg.SOLID_CREATE, cfg.SOLID_MODIFY, cfg.SKETCH_CREATE, cfg.UTIL_MAKE):
-            boards = ("Create Associative PCB", "Create Independent PCB")  # (Electronics is on the PC)
-            self.assertEqual(flat_labels(core.keep_items(group["items"], cfg.SEP)),
-                             [label for label in flat_labels(group["items"]) if label not in boards], group["title"])
+            self.assertEqual(flat_labels(core.keep_items(group["items"], cfg.SEP)), flat_labels(group["items"]),
+                             group["title"])
 
     def test_workspaces(self):
         self.assertTrue(core.left_out_workspace("simulation"))
-        self.assertTrue(core.left_out_workspace("manufacture"))
         self.assertTrue(core.left_out_workspace("generative"))
-        self.assertTrue(core.left_out_workspace("electronics"))
-        for workspace in ("design", "render", "animation", "view"):
+        self.assertTrue(core.left_out_workspace("render"))
+        for workspace in ("design", "electronics", "animation", "manufacture", "view"):
             self.assertFalse(core.left_out_workspace(workspace))
 
-    def test_browser_menus_lose_create_drawing(self):
-        for kind, entries in browser_core.MENUS.items():
-            kept = core.keep_menu(entries)
-            self.assertNotIn("Create Drawing", kept, kind)
-            self.assertEqual([e for e in kept if e != "-"], [e for e in entries if e not in ("-", "Create Drawing")])
-            self.assertFalse(kept and (kept[0] == "-" or kept[-1] == "-"), kind)
-            self.assertFalse(any(a == b == "-" for a, b in zip(kept, kept[1:])), kind)
+    def test_the_marking_menus(self):
+        """A in the headset: neither what only moves the camera nor what is on the PC, on the ring
+        and in the list; all the rest, and Select Other (its spot is where the menu opened)."""
+        gone = {label for name in ("ANIM_MARKING_MENU", "ANIM_MARKING_LIST")
+                for label, command in commands_in(getattr(cfg, name)) if core.MARKING.left_out_command(command)}
+        self.assertEqual(gone, {"Publish Video", "Look At", "Set Orbit Center", "Reset Orbit Center"})
+        self.assertFalse(core.MARKING.left_out_command("Fission180_SelectOther"))
+        for name in core.CAMERA_COMMANDS:
+            self.assertTrue(core.MARKING.left_out_command(name), name)
+        for entry in cfg.MARKING_MENU:
+            self.assertFalse(core.MARKING.left_out_entry(entry), entry["label"])
+
+    def test_the_command_search(self):
+        """It lists every command there is: those that only a left-out tab offers are left out too."""
+        for name in ("Fission180_SimNewStudy", "Fission180_RenderPicture",
+                     "Fission180_RenderWorkspace", "Fission180_AnimView", "Fission180_AnimPublishVideo"):
+            self.assertTrue(core.SEARCH.left_out_command(name), name)
+        for name in ("Fission180_Extrude", "Fission180_Appearance", "Fission180_Decal", "Fission180_AnimTransform",
+                     "Fission180_Measure", "Fission180_CamNewSetup", "Fission180_CamGenerate"):
+            self.assertFalse(core.SEARCH.left_out_command(name), name)
+        self.assertEqual(core.SEARCH.tabs, core.LEFT_OUT_TABS)
 
     def test_export_types_without_dwg(self):
         self.assertEqual(core.export_types(["STEP", "DWG", "DXF", "STL (Binary)"]), ["STEP", "DXF", "STL (Binary)"])
@@ -161,9 +170,9 @@ class PhoneTest(unittest.TestCase):
     phone = core.PHONE
 
     def test_workspaces(self):
-        for workspace in ("simulation", "manufacture", "generative"):
+        for workspace in ("simulation", "generative", "render"):
             self.assertTrue(self.phone.left_out_workspace(workspace), workspace)
-        for workspace in ("design", "animation", "view", "drawing"):
+        for workspace in ("design", "animation", "manufacture", "view", "drawing"):
             self.assertFalse(self.phone.left_out_workspace(workspace), workspace)
 
     def test_the_command_that_enters_a_left_out_workspace_goes_with_it(self):
@@ -171,20 +180,23 @@ class PhoneTest(unittest.TestCase):
         for device in (self.phone, core.QUEST):
             self.assertTrue(device.left_out_command("Fission180_SimulationWorkspace"))
             self.assertTrue(device.left_out_command("Fission180_GenWorkspace"))
-        for name in ("Fission180_RenderWorkspace", "Fission180_DesignWorkspace"):
+            self.assertTrue(device.left_out_command("Fission180_RenderWorkspace"))
+        for name in ("Fission180_AnimationWorkspace", "Fission180_DesignWorkspace"):
             self.assertFalse(self.phone.left_out_command(name), name)
 
     def test_tabs(self):
         ids = [t["id"] for t in cfg.TABS]
-        for tab_id in ("sim_setup", "sim_results", "cam_milling", "gen_design"):
+        gone = ("sim_setup", "sim_results", "gen_design", "rnd_render")
+        for tab_id in gone:
             self.assertIn(tab_id, ids)
             self.assertTrue(self.phone.left_out_tab(tab_id), tab_id)
         kept = [t for t in ids if not self.phone.left_out_tab(t)]
-        self.assertEqual(kept, [t for t in ids if t not in ("sim_setup", "sim_results", "cam_milling", "gen_design")])
+        self.assertEqual(kept, [t for t in ids if t not in gone])
         self.assertIn("drawing", kept)  # (TechDraw is in the APK: drawings stay)
         self.assertIn("anim_animation", kept)
+        self.assertIn("cam_milling", kept)  # (so is FreeCAD's CAM module)
 
-    def test_every_simulation_and_manufacture_command_and_only_those(self):
+    def test_every_simulation_and_render_command_and_only_those(self):
         # (wherever a ribbon entry runs it: a new command of either kind is left out by itself,
         # its tab being left out; one of another kind is never)
         found = every_command()
@@ -192,12 +204,14 @@ class PhoneTest(unittest.TestCase):
         wrong = [(where, label, name) for where, label, name in found
                  if bool(PHONE_KINDS.match(name)) != self.phone.left_out_command(name)]
         self.assertEqual(wrong, [])
-        for name in ("Fission180_SimNewStudy", "Fission180_SimResultsFinish", "Fission180_CamNewSetup",
-                     "Fission180_CamGenerate", "Fission180_GenGenerate", "Fission180_DrawingExportDWG", "Fission180_SimSolve#2"):
+        for name in ("Fission180_SimNewStudy", "Fission180_SimResultsFinish", "Fission180_GenGenerate",
+                     "Fission180_DrawingExportDWG", "Fission180_SimSolve#2",
+                     "Fission180_RenderPicture", "Fission180_RenderScene"):
             self.assertTrue(self.phone.left_out_command(name), name)
         for name in ("Fission180_NewDrawing", "Fission180_NewDrawingFromAnimation", "Fission180_DrawingExportPDF",
                      "Fission180_AnimPublishVideo", "Fission180_CameraPerspective", "Fission180_Extrude",
-                     "Std_Undo", "Fission180_Fit", ""):
+                     "Fission180_CamNewSetup", "Fission180_CamGenerate", "Fission180_CamPostProcess",
+                     "Std_Undo", "Fission180_Fit", "Fission180_Appearance", "Fission180_Decal", ""):
             self.assertFalse(self.phone.left_out_command(name), name)
 
     def test_the_tabs_that_stay_lose_export_dwg_and_print_only(self):
@@ -217,21 +231,20 @@ class PhoneTest(unittest.TestCase):
         for group in (cfg.INSPECT, cfg.SELECT):
             self.assertEqual(self.phone.keep_items(group["items"], cfg.SEP), group["items"])
 
-    def test_file_menu_and_browser_menus_stay(self):
+    def test_file_menu_stays(self):
         self.assertEqual(self.phone.keep_items(cfg.FILE_MENU, cfg.SEP),
                          [e for e in cfg.FILE_MENU if e is cfg.SEP or e["label"] != "Print"])
-        for kind, entries in browser_core.MENUS.items():
-            self.assertEqual(self.phone.keep_menu(entries), list(entries), kind)
 
     def test_export_types_without_dwg(self):
         self.assertEqual(self.phone.export_types(["STEP", "DXF", "DWG", "STL (Binary)"]),
                          ["STEP", "DXF", "STL (Binary)"])
 
     def test_words(self):
-        self.assertEqual(self.phone.ON_THE_PC, "Simulation, Generative Design and Manufacture are on the PC")
+        self.assertEqual(self.phone.ON_THE_PC, "Simulation, Generative Design and Render are on the PC")
         self.assertNotIn("Drawing", self.phone.ON_THE_PC)  # (drawings are on the phone)
         self.assertTrue(core.PHONE_REFUSED.startswith(self.phone.ON_THE_PC))
         self.assertIn("kept", core.PHONE_REFUSED)
+        self.assertTrue(core.QUEST_REFUSED.startswith(core.ON_THE_PC))
 
     def test_tab_commands(self):
         tabs = [
@@ -254,97 +267,32 @@ class QuestUnchangedTest(unittest.TestCase):
         self.assertEqual(quest.ON_THE_PC, core.ON_THE_PC)
         self.assertEqual(quest.workspaces, core.LEFT_OUT_WORKSPACES)
         self.assertEqual(quest.tabs, core.LEFT_OUT_TABS)
-        enter = {"Fission180_%sWorkspace" % name for name in ("Simulation", "Manufacture", "Electronics", "Gen")}  # (go with them)
+        enter = {core.ENTRY_COMMANDS.get(w, "Fission180_%sWorkspace" % w.capitalize())
+                 for w in core.LEFT_OUT_WORKSPACES}  # (go with them)
         self.assertEqual(quest.command_names(), core.LEFT_OUT_COMMANDS | enter)
         self.assertEqual(quest.export_types_left_out, core.LEFT_OUT_EXPORT_TYPES)
-        self.assertEqual(quest.browser, core.LEFT_OUT_BROWSER)
-        self.assertEqual(core.ON_THE_PC, "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC")
+        self.assertEqual(core.ON_THE_PC, "Simulation, Generative Design and Render are on the PC")
         for name in ("left_out_command", "left_out_entry", "left_out_workspace", "left_out_tab", "keep_items",
-                     "keep_menu", "export_types"):
+                     "export_types"):
             self.assertIs(getattr(core, name).__self__, quest, name)
 
-    def test_the_quest_still_leaves_out_drawings_and_the_phone_not(self):
-        self.assertTrue(core.left_out_tab("drawing"))
-        self.assertFalse(core.PHONE.left_out_tab("drawing"))
-        self.assertTrue(core.left_out_command("Fission180_NewDrawing"))
-        self.assertFalse(core.PHONE.left_out_command("Fission180_NewDrawing"))
-        self.assertIn("Create Drawing", core.PHONE.keep_menu(["Rename", "-", "Create Drawing"]))
-        self.assertNotIn("Create Drawing", core.keep_menu(["Rename", "-", "Create Drawing"]))
+    def test_drawings_and_electronics_are_in_both(self):
+        """(On the Quest since its flat pages are screens in the room: Luca, 2026-12-31.)"""
+        for device in (core.QUEST, core.PHONE):
+            for tab_id in ("drawing", "elec_schematic", "elec_pcb", "elec_library"):
+                self.assertFalse(device.left_out_tab(tab_id), tab_id)
+            for name in ("Fission180_NewDrawing", "Fission180_NewElectronicsDesign"):
+                self.assertFalse(device.left_out_command(name), name)
 
 
-class BrowserHookTest(unittest.TestCase):
-    """browser_core.DRAWINGS: the PC lists drawings and offers Create Drawing; the Quest not."""
-
-    OBJECTS = [
-        {"name": "Body", "label": "Body", "type_id": "PartDesign::Body", "visible": True, "body": None, "role": None},
-        {"name": "Page", "label": "Drawing 1", "type_id": "TechDraw::DrawPage", "visible": True, "body": None,
-         "role": None},
-    ]
-
-    def tearDown(self):
-        browser_core.DRAWINGS = True
-
-    def labels(self):
-        return [c["label"] for c in browser_core.build("Design", self.OBJECTS)["children"]]
-
-    def test_pc(self):
-        self.assertTrue(browser_core.DRAWINGS)
-        self.assertIn("Drawings", self.labels())
-        self.assertIn("Create Drawing", browser_core.menu_for({"kind": "document", "visible": None}))
-
-    def test_quest(self):
-        browser_core.DRAWINGS = False
-        self.assertNotIn("Drawings", self.labels())
-        menu = browser_core.menu_for({"kind": "document", "visible": None})
-        self.assertNotIn("Create Drawing", menu)
-        self.assertFalse(any(a == b == "-" for a, b in zip(menu, menu[1:])), menu)
-        self.assertIn("Rename", menu)
-
-
-class RecentTest(unittest.TestCase):
-    def test_quick_row_has_recent_in_homes_place(self):
-        self.assertEqual(len(core.QUICK), len(vr_menus_core.QUICK))
-        self.assertEqual(core.QUICK[0], core.RECENT)
-        self.assertEqual(vr_menus_core.QUICK[0], "Home")
-        self.assertEqual(core.QUICK[1:], vr_menus_core.QUICK[1:])
-        self.assertEqual(core.RECENT, vr_menus_core.RECENT)
-
-    def test_rows(self):
-        entries = [{"name": "A%d" % i, "path": "/d/A%d.FCStd" % i} for i in range(20)]
-        rows = core.recent_rows(entries, lambda e: e["path"], lambda p: not p.endswith("3.FCStd"))
-        self.assertEqual(len(rows), core.RECENT_MAX)
-        self.assertEqual(rows[0], ("A0", "/d/A0.FCStd", True))
-        self.assertEqual(rows[3], ("A3", "/d/A3.FCStd", False))  # (not found: greyed)
-
-    def test_rows_once_each_names_and_bad_entries(self):
-        entries = [
-            {"name": "", "path": "/d/Arm.FCStd"},
-            {"name": "Arm again", "path": "/d/Arm.FCStd"},  # (the same design twice: once)
-            {"name": "Odd", "path": "/elsewhere/Odd.FCStd"},
-            {"name": "Nothing", "path": ""},
-        ]
-
-        def resolve(entry):
-            if entry["name"] == "Odd":
-                raise OSError("place not here")
-            return entry["path"]
-
-        def exists(path):
-            raise OSError("no card")
-
-        rows = core.recent_rows(entries, resolve, exists)
-        self.assertEqual(rows, [("Arm", "/d/Arm.FCStd", False), ("Odd", "/elsewhere/Odd.FCStd", False)])
-
-    def test_menu_quick_row_and_note(self):
-        pc = vr_menus_core.Menu(["Box"], 0, [("design", "Design")], "design", [("solid", "SOLID")], "solid")
-        quest = vr_menus_core.Menu(["Box"], 0, [("design", "Design")], "design", [("solid", "SOLID")], "solid",
-                                   quick=core.QUICK, note=core.ON_THE_PC)
-        self.assertIsNotNone(pc.find(("quick", "Home")))
-        self.assertIsNone(pc.find(("recent_page",)))
+class MenuTest(unittest.TestCase):
+    def test_the_quick_row_is_the_pcs_and_one_line_says_what_is_on_the_pc(self):
+        rows = (["Box"], 0, [("design", "Design")], "design", [("solid", "SOLID")], "solid")
+        pc = vr_menus_core.Menu(*rows)
+        quest = vr_menus_core.Menu(*rows, note=core.ON_THE_PC)
+        for menu in (pc, quest):
+            self.assertIsNotNone(menu.find(("quick", "Home")))  # (Home is a screen in VR, on the Quest too)
         self.assertEqual(pc.notes, [])
-        self.assertIsNone(quest.find(("quick", "Home")))
-        button = quest.find(("recent_page",))
-        self.assertEqual((button.label, button.kind), (core.RECENT, "quick"))
         self.assertEqual([text for _rect, text in quest.notes], [core.ON_THE_PC])
         self.assertAlmostEqual(quest.height, pc.height)  # (the note is beside WORKSPACE)
         # the note sits over the workspaces, over no button
@@ -355,26 +303,14 @@ class RecentTest(unittest.TestCase):
             bx, by, bw, bh = b.rect
             self.assertTrue(by + bh <= y + 1e-9 or by >= y + h - 1e-9, b)
 
-    def test_recent_page(self):
-        page = vr_menus_core.FileMenu([("Arm", True), ("Gone", False)], title="RECENT", action="recent")
-        self.assertEqual([h[1] for h in page.headers], ["RECENT"])
-        self.assertEqual([(b.action, b.enabled) for b in page.buttons if b.kind == "file"],
-                         [(("recent", 0), True), (("recent", 1), False)])
-        empty = vr_menus_core.FileMenu([], title="RECENT", action="recent", note=core.NO_RECENT)
-        self.assertEqual([text for _rect, text in empty.notes], [core.NO_RECENT])
-        plain = vr_menus_core.FileMenu([("Open", True)])
-        self.assertEqual(plain.buttons[1].action, ("file", 0))
-        self.assertEqual([h[1] for h in plain.headers], ["FILE"])
-        self.assertEqual(plain.notes, [])
-        self.assertGreater(empty.height, vr_menus_core.FileMenu([], title="RECENT", action="recent").height)
-
 
 class CardTest(unittest.TestCase):
     HEAD = ((0.3, 1.6, 0.2), m.axis_angle((0.0, 1.0, 0.0), math.radians(30.0)))
 
     def test_shown_with_no_design_in_front(self):
-        self.assertTrue(core.card_shown(None))
-        self.assertFalse(core.card_shown(object()))
+        self.assertTrue(core.card_shown(None, None))
+        self.assertFalse(core.card_shown(object(), None))
+        self.assertFalse(core.card_shown(None, object()))  # (a flat page is: Home, a drawing)
 
     def test_in_front_level_facing_you(self):
         position, turn = core.card_pose(self.HEAD)
@@ -426,7 +362,7 @@ class CardTest(unittest.TestCase):
 
     def test_card_words(self):
         first, second = core.START_CARD
-        for word in ("≡", "New", "Open", "Recent"):
+        for word in ("≡", "Home", "New", "Open"):
             self.assertIn(word, first)
         self.assertIn("left controller", second)
 
@@ -450,7 +386,7 @@ class WordsTest(unittest.TestCase):
     def test_no_word_a_test_reads_as_a_problem(self):
         # (the GUI tests' report scan: harness._report_errors)
         texts = [core.AUTO_CHECK_OFF, core.UPDATES_TEXT, core.PHONE_UPDATES_TEXT, core.where_text("/x"), core.saved_in_text("/x"),
-                 core.ON_THE_PC, core.NO_RECENT, core.ON_THE_PHONE, core.PHONE_REFUSED] + list(core.START_CARD)
+                 core.ON_THE_PC, core.ON_THE_PHONE, core.PHONE_REFUSED] + list(core.START_CARD)
         for text in texts:
             low = text.lower()
             for word in ("error", "exception", "traceback", "failed", "invalid"):

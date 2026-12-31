@@ -543,7 +543,8 @@ def _join(shape):
 def join_made(shapes):
     import Part
 
-    shape, keep = shapes[0], []
+    # (a copy: the merge changes the part it is given, and with it the cutter kept for the next thread)
+    shape, keep = merge_faces.own_copy(shapes[0]), []
     for face in shape.Faces:
         if face.Surface.__class__.__name__ == "BSplineSurface":
             keep.extend(face.Vertexes)

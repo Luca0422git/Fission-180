@@ -133,6 +133,9 @@ The two lists also have a place of their own in the same menu, as tables to look
   and is not made in copper.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
+- **In a headset**, on the Quest too, a schematic or a board is a large screen in the room, worked with the laser: the trigger clicks and drags, **A** is the
+  right click, **B** is Esc, the right thumbstick zooms, the left one moves the page, the tools are on **Y**. The grips move the screen and make it as large as
+  you like: useful for small pins.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
 
 ## Does my circuit work?

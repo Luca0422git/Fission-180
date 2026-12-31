@@ -61,13 +61,34 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     Its first final build (52941494719) was red in one scenario, `open_in_pieces`: Home's `singleShot(0)` came after the opening on the quick machine and inside
     it here ("In the next turn" in `lessons.md`). The rest of that build was green.
     The final tests (52961146530) needed one job twice: `ahead_check` compared two `dumpContent()`, a zip with the clock in it (cured after the release; `lessons.md`).
-  - **After 7.2, waiting for the next update** (its CHANGELOG section is 0.1.0-beta.7.2.1; VERSION still 7.2; only Fission's own files, so a patch release can take it):
-    Luca on the Quest, 2026-12-31: "the timeline is unnecessarily big. Like there's a ton of padding around it", and of the ≡ menu "I feel like I'm looking at a
+  - **0.1.0-beta.8, the next release** (a full build: core patch 91, the logo). Luca, 2026-12-31: "I feel like maybe this deserves a new version number? Beta 8?" (it was
+    7.2.1, then 7.3 while it was made). **Without the languages**: another session works on them on `next/languages`; Luca, 2026-12-31: "none of the language work
+    should be published. Not yet at least". What is in it follows here, to "Known, for later".
+  - Luca on the Quest, 2026-12-31: "the timeline is unnecessarily big. Like there's a ton of padding around it", and of the ≡ menu "I feel like I'm looking at a
     scroll every time I open the menu". The ≡ menu is 42 x 25 cm instead of 26 x 59 (`vr_menus_core.Menu`: designs side by side, one row for each kind of thing, the draw
     styles on the Display & grid page, `lower` lays a page's groups out in rows or columns, whichever is less tall), and `vr_windows.timeline_region` leaves out the
     empty rest above and below the steps too (the Quest's window stretches the bar). `test_short_and_wide` holds the sizes. Luca has seen pictures, not the headset yet.
-  - **Next (Luca, 2026-12-30, "when all of this is over"):** iterate on the random design generator. So far it varies a block with pocket, boss, pattern, holes, chamfers and
-    fillets, and a few brackets and tubes; not sheet metal at large, assemblies, drawings, shells, drafts, surfaces. Wait until Luca comes back to it.
+  - **The Quest's big screens.** Luca, 2026-12-31 (this replaces "Drawings are hidden on the Quest"): "fix home page. add drwaings and electronics. for any of the big flat screen
+    scenarios, have the screen start off in front of you, but allow the user to move and resize the screen just as they would with the objects and workspace".
+    Home shows on the Quest at start and under ≡ > Home (the start card is only there when no page at all is in front; the ≡ menu's Recent page is gone, Home has them);
+    what cannot work there is left out of the page (`home_ui.LEAVE_OUT`). Drawings and electronics are offered again (`quest_shell_core.LEFT_OUT_*` keep printing and DWG).
+    All flat pages, in PC VR too, are one screen (`vr_home.py`, `vr_home_core.ScreenGrab`: the world's own grab, `vr_math.WorldGrab`): 1 m away, at most 1.4 x 0.8 m, 21 cm to
+    8.4 m by the grips, its size kept (`VRScreenSize`). It grows in its own place and not about the hands: about the hands, twice the size would go further away and look only
+    1.25 times as large. Tests: `quest_pages_steps.py` (QP1 to QP6). Not tried on a real Quest: how sharp the text is there, and what a new picture costs (its log says both).
+  - **Animation, Manufacture and Render on the Quest.** Animation's timeline is on the X panel (`vr_windows.py`). Manufacture works there (Luca: "if those can be done, id
+    like that"): the app has FreeCAD's CAM now, 3D paths come from `manufacture_ocl.py` (OpenCAMLib is not in the app), all 20 toolpaths ran on an emulated Android
+    14 and 10. Render is gone from the Quest and the phone (no renderer there). Simulation and Generative Design stay on the PC (too much to compute). Not
+    tried on a real Quest.
+  - **Random parts, made twice** (`tools/fission180/night/README.md`; Luca, 2026-12-31: "if we run two parts at the same time, one with code, and one with click in Fission, we could
+    then compare", "one mistake/bug should NOT stop the workflow", "cap the testing at 3 nights after we release a big update or an update to how things are
+    generated"): every part is made in Fission (some with real clicks) and calculated with plain maths. At night on the home server, started by
+    `workflow_dispatch` only (this session wakes itself for it); never a part of a release's tests. What it found and is right now stays in `fixed.jsonl`, played by
+    `test_random_parts_freecad.py`. Found so far: Shell (`shell_cells.py`), cuts and joins that left something in place or took too much (`cut_guard.py`), patterns over each other,
+    merges that spoiled the step before. Known and left: rounds and bevels that do not fit.
+  - **The front page** (README, `docs/fission180/dev/front-page.md`, `tools/fission180/screenshots.sh` takes its pictures again). Luca wants to "go global": it is the shop window. **It never says
+    what Fusion has over Fission** (Luca: "We dont want to draw attention to it"). Visitors see it once `Release` moves.
+  - **The new logo** (Luca's idea and choice, layout A): half a sketch with neutrons, half a part that is partly a gear. Drawn once, in `tools/fission180/app_mark.py`; `make_app_icons.py` makes
+    every picture of it (it needs the AppImage's Python: Qt draws them), `import_vr_controller.py` the one on the controller. 32 pixels and less have a simpler one (`app_icon.py`).
   - **Known, for later:** a rounded Thicken computed without its dialog still blocks (up to 27 s in rare parts); a drawing sheet after an edit blocks 2 to 3 s at a time
     (TechDraw copies all parts for each view); Paste New, delete and Undo of a big component; Automatic Views; Combine's OK at once 1 to 2 s; a pick on a wrong
     face that was made and lies like the right one, saved by 7.1, stays as it is; two sketch fronts that look the same after a sketch was drawn anew

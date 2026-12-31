@@ -1,8 +1,8 @@
 # FISSION180: replaces FreeCAD's (it sent people to FreeCAD's forum). Blank issues stay off so
-# every report comes in through a form. Questions go to Discussions (the repository's
-# Settings > General > Features > Discussions must be switched on for that link to work).
+# every report comes in through a form. Questions go into the forms too while the repository has no
+# Discussions (Settings > General > Features > Discussions; once they are on, link them here).
 blank_issues_enabled: false
 contact_links:
   - name: Questions and help
-    url: https://github.com/Luca0422git/Fission-180/discussions
-    about: Ask how something works, or talk about Fission 180.
+    url: https://github.com/Luca0422git/Fission-180/blob/Release/docs/fission180/first-steps.md
+    about: The first steps, the keys and what to try next. Still stuck? Ask with one of the forms.

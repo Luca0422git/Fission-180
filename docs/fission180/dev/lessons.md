@@ -377,6 +377,13 @@ test there only checks that the border is asked for.
   view that raised "Internal C++ object (QTreeView) already deleted" at once, with the view on the
   screen: the child's Python side died with the dialog's temporary Python object. Hold the dialog
   in a variable for as long as the child is used.
+- **PySide: `nextInFocusChain()` makes what it answers a child of the widget asked.** (2026-12-31) The Tab
+  order runs through the window itself, so FreeCAD's main window became, for Python, the child of the last box of a
+  dialog. The dialog closed, and the main window's Python object and all found through it and kept (the tabs'
+  area: the navigation bar, Home) counted as deleted, with the window on the screen. Only
+  `focus_chain.along` asks for the chain, and puts it right after. How it was found: `shiboken6.isValid` of the
+  object after every call (`sys.setprofile`) during the one step, then `shiboken6.dump` (it lists parent and
+  children) in a small program with `QT_QPA_PLATFORM=offscreen`.
 - **Qt keeps its file dialog's columns, history and view mode in `~/.config/QtProject.conf`**
   (QSettings "QtProject", group FileDialog): outside the throw-away FreeCAD profile, so a test of
   Qt's file dialog sees what an earlier run (or a person) left there. A fix to the columns "passed"
@@ -1626,6 +1633,17 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `stood.enter`. The test that finds this builds the design twice: made with all bodies from the start, and one added after the move.
 - **An edit that makes the step anew (another kind, another body) needs `extrude._keep_timeline_place(new, old)`**: without it the step jumps to the end
   of the timeline and its columns in the configuration table are lost. Extrude, Revolve, Loft and Sweep had it, a Box and a pattern did not.
+- **OpenCASCADE's merges change the part they are given.** `UnifySameDomain` and `removeSplitter` move curves that the result shares with earlier steps, and with
+  shapes kept for later (a thread's cutter). They get a copy: `merge_faces.own_copy`. Not `copy(True)` by itself: it gives every face a surface of its own, and
+  `UnifySameDomain` joins the pieces of a free-form wall only when they lie on the very same one. Not `copy(False)`: it shares the curves.
+- **How to see that a boolean went wrong when its result counts as valid** (`cut_guard.py`): an edge that belongs to one face only; the middle of a new face that lies inside a
+  tool, or outside the base. What helped: one tool after the other, or a round tool in two halves along its length. FreeCAD's automatic tolerance grows with
+  the size of the tool (10 x its diagonal x 1e-7): a long tool can take too much with nothing else wrong.
+- **A Placement set again, even to what it was, makes FreeCAD draw the object there.** What draws a component elsewhere (an exploded view) must look
+  again after every change of the design, not only when a Placement has another value (`animation_view.put_back`).
+- **run_tests.sh with a released program tests that program's own copy of Fission 180,** not the checkout's. For the checkout: the plain FreeCAD of `get_freecad.sh`.
+- **The Quest app's Python has no `yaml` and no FreeCADGui module at the start of a helper program,** and what it runs needs the x bit under qemu: try it with
+  `tools/fission180/android`'s emulated run, not only on the PC.
 - **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
   by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
   its wall: such parts keep their faces in pieces. `merge_faces.cones_apart` says whether a part has such pieces: `draft_cells` does not ask then, and
