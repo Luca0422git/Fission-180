@@ -630,6 +630,7 @@ def operating(doc):
 
 def operation_ends(doc_name):
     _DURING.pop(doc_name, None)
+    _CUT.difference_update([key for key in _CUT if key[0] == doc_name])
     sketch_sides.forget(doc_name)
 
 
@@ -664,14 +665,14 @@ def _records(obj, memory=PICKS, each=False):
 def remember_now(doc):
     """The operation has settled which elements its steps rest on: remembered now."""
     before, computed, _found = _DURING.get(doc.Name) or ({}, set(), set())
-    names = sorted(computed)
+    names = sorted(computed | {step for design, step in _CUT if design == doc.Name})
     computed.clear()
     for name in names:
         obj = doc.getObject(name)
         if obj is None:
             continue
         if not _own(obj):
-            _remember_picks(obj)
+            _remember_picks(obj, failed=(doc.Name, name) in _CUT)
         elif not {"Invalid", "Error"} & set(obj.State):
             _note_again(obj, curves.MEMORY, now=True)
     for name, props in before.items():
@@ -918,6 +919,12 @@ def switched_on(obj, restored=()):
                 changed = _put_right(obj, prop, records) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
+    if memory == PICKS and some_picks.handles(obj):
+        # (all the pieces of an edge that was cut meanwhile. how_many asks only when the step before is computed: the
+        # rim of a hole that was off while a slot was drawn across it had its chamfer on a third of it, without a word)
+        prop = some_picks.prop(obj)
+        if not _lost(_picks(obj, prop)):
+            changed = _take_pieces(obj, prop) or changed
     return changed
 
 
@@ -1151,6 +1158,22 @@ def _in_order(obj, prop, memory=PICKS):
     return [row[2] for row in rows] if len(rows) == len(_picks(obj, prop)) else None
 
 
+_CUT = set()  # (design, step) that took more pieces in the timeline operation that runs: remember_now
+
+
+def _take_pieces(obj, prop):
+    """All the pieces of what `obj` has picked, when it was cut (some_picks.take_pieces). They are noted also when the
+    step cannot be computed with them: what is remembered of the one edge says nothing about its pieces, and it was red
+    for good, whole again or not. In a timeline operation that is done at its end. True when some were added."""
+    if not some_picks.take_pieces(obj, _in_order(obj, prop)):
+        return False
+    if obj.Document.Name in _DURING:
+        _CUT.add((obj.Document.Name, obj.Name))
+    else:
+        _remember_picks(obj, failed=True)
+    return True
+
+
 def how_many(doc, base, more):
     """`base` was computed: the fillets, chamfers, shells and drafts right behind it take back a
     pick that is there again, and (`more`: it has another number of faces or edges now) all the pieces of one
@@ -1168,10 +1191,8 @@ def how_many(doc, base, more):
         some_picks.bring_back(user)
         if not _lost(_picks(user, prop)):
             some_picks.say_cut(user, _in_order(user, prop))
-            if more and some_picks.take_pieces(user, _in_order(user, prop)) and doc.Name not in _DURING:
-                # (also when it cannot be computed with them: what is remembered of the one edge says nothing
-                # about its pieces, and it was red for good, whole again or not)
-                _remember_picks(user, failed=True)
+            if more:
+                _take_pieces(user, prop)
 
 
 def waiting(doc):
@@ -1500,6 +1521,7 @@ class Keeper:
         self._whole = set()  # (document, body) whose _never_noted were gone through in this recompute
         self._hushed = {}  # (document, object) -> timeline_ops.quiet, while its Shape is set
         self._stopped = _Stopped(self)  # what was noted when a person stopped a recompute
+        self._computed = set()  # (document, object) computed in this recompute
         self._aside = {}  # (document, body) -> _Aside, while a dialog shows the body as it was at the marker
         self._going_back = set()  # documents whose dialog closes with OK just now (marker_back)
 
@@ -1682,6 +1704,8 @@ class Keeper:
             pass
 
     def slotRecomputedObject(self, obj):
+        if obj.Document.Recomputing:  # (not one computed by itself)
+            self._computed.add((obj.Document.Name, obj.Name))
         if self._hushed:
             self._speak(obj.Document.Name)
         try:
@@ -1809,18 +1833,19 @@ class Keeper:
                     del kept[key]
             pattern_copies.settled(doc.Name)
             lineage.recomputed(doc.Name)
+            computed = {key[1] for key in self._computed if key[0] == doc.Name}
+            self._computed = {key for key in self._computed if key[0] != doc.Name}
+            if self._since and not passed and _broken_off(doc, computed):
+                self._stopped.waiting.add(doc.Name)
             if self._stopped.goes_on(doc, pieces):
+                # (in the undo step of the picks themselves: an Undo and a Redo bring back the names and what is
+                # remembered under them together. Left out, a chamfer went to another edge after both, 2026-12-31)
+                self._called_as_now(doc)
                 return
             wait = _wait_for_ok(doc) | (_behind_red(doc) if self._since and not passed else set())
             if not wait:
                 self._all_computed(doc.Name)
-            for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
-                obj = doc.getObject(name)
-                if obj is None or not watched(obj, also_off=True):
-                    continue
-                if "Invalid" in obj.State or name in wait or _off(obj):
-                    # (it failed, waits or is suppressed: nothing else notes the new names)
-                    _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
+            self._called_as_now(doc, wait)
             self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._whole = {key for key in self._whole if key[0] != doc.Name}
@@ -1831,6 +1856,16 @@ class Keeper:
                     _remember_picks(obj, failed=True)
         except Exception:
             pass
+
+    def _called_as_now(self, doc, wait=None):
+        """What is remembered of the picks FreeCAD gave other names is known by these: of the steps that failed, wait
+        (`wait`; None: any may) or are suppressed, nothing else notes them."""
+        for name, prop in [key[1:] for key in self._renamed if key[0] == doc.Name]:
+            obj = doc.getObject(name)
+            if obj is None or not watched(obj, also_off=True):
+                continue
+            if wait is None or "Invalid" in obj.State or name in wait or _off(obj):
+                _call_as_now(obj, prop, curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS)
 
     def _all_computed(self, name):
         """No step of the design waits: what was noted for the steps to come is over."""
@@ -1913,16 +1948,42 @@ def _wait_for_ok(doc):
     return preview.held_back(doc)
 
 
+def _broken_off(doc, computed):
+    """A recompute has ended before it came to all that waits: Esc in FreeCAD's own progress bar and "Abort the
+    operation?", or only some steps were asked for. Its other steps wait as after a Stop, and nobody else says so.
+    (Built later, a fillet among them went to the edge that had its number by then, without a word; 2026-12-31.)"""
+    from . import timeline_ops
+
+    left = [
+        obj
+        for obj in doc.Objects
+        if "Touched" in obj.State and obj.isValid() and obj.Name not in computed and obj.getStatusString() != "Freezed"
+        if PICKS in obj.PropertiesList or timeline_ops._is_solid_step(obj)
+    ]
+    if not left:
+        return False
+    # (what stands on a step in error is _behind_red's)
+    others = {user.Name for red in doc.Objects if not red.isValid() for user in red.InListRecursive}
+    return not {obj.Name for obj in left} <= others | _wait_for_ok(doc)
+
+
 def _behind_red(doc):
     """The names of what FreeCAD left out because a step before it failed. It is computed as soon as the recompute is
     over (timeline_ops.settle), and what was noted is for it too. (With one step in error in a design, what stood on
-    the steps and the bodies behind it went to other edges and faces without a word.)"""
+    the steps and the bodies behind it went to other edges and faces without a word.) So is the step in error itself
+    until it has the shape before it. (After a Stop that can be all that is left to do, and nothing is marked: a fillet
+    behind it stayed on the number of its edge, another edge by then; 2026-12-31.)"""
+    from . import timeline_ops as ops
+
     left, red = set(), False
     for obj in doc.Objects:
         if not obj.isValid():
             red = True
-        elif "Touched" in obj.State:
-            left.add(obj.Name)
+            if not ops._is_solid_step(obj) or ops.is_suppressed(obj) or ops.passed_on(obj):
+                continue
+        elif "Touched" not in obj.State:
+            continue
+        left.add(obj.Name)
     return left if red else set()
 
 

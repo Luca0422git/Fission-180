@@ -1777,3 +1777,24 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   objects: two earlier tries were "all right" because neither was the case.
 - **What a trial program lacks shows in its stack.** Two thirds of a wait were `BRepBndLib::AddOptimal` out of `findCentroid`: that is FreeCAD without core
   patch 44, which is in the program since 0.1.0-beta.7.1. Look which patches a trial program has before a figure from it is believed.
+- **What is noted for the steps to come must live until each of them is computed** (`picks.Keeper`, 2026-12-31). A step without element names (a coil, a
+  written step) numbers its edges anew, and a fillet after it finds its own edge only by what was noted while the steps before were computed. That was
+  forgotten too early in one case after the other, and each time the fillet went to another edge without a word: at our own Stop, behind a step in
+  error, when both came together, and at Esc in FreeCAD's progress bar ("Abort the operation?"), where nothing is in error and nobody asked for a Stop.
+  Any new way to end a recompute early belongs in `_broken_off`, `_behind_red` or `_Stopped`, with a case in `picks_renumbered_check.py`.
+- **An abort of an undo step puts back the shapes, not the red flag**, and marks every step it held as changed, also when each value is as before. So take
+  back first and compute then, or the next change computes all of it once more (`parameters_ui.accept`).
+- **Random jobs against "all in one go" find what no thought-out test does.** Design A does a row of jobs with stops, undo and refusals; design B gets the
+  same end values in one go; then compare volumes, picks and what is remembered. Nearly every silent wrong pick of 2026-12 was found so. What
+  is apart is first of all a question to the script: it must build, settle and take back exactly as the program does, both designs must hold the same
+  values (print them; a value that was refused in one of them looked like a fault of ours), and FreeCAD's own noise is what two runs of B differ by.
+- **A check that never reaches its case is green.** Before it is believed, put the old fault back: only then may it turn red, and for the reason meant. The
+  fault put back must be the real one, not something near it. Twice a first version of a check did not reach the case at all.
+- **What Qt has queued with `singleShot(0)` is no timer event.** FreeCAD's progress bar lets it through between two steps of a recompute, and an event
+  filter for timers does not hold it. What reads and keeps something of the design asks `doc.Recomputing` first, or goes through `turns.soon`. What
+  computes there is refused ("Recursive calling of recompute") and is lost if nobody asks again: return, the end of the recompute looks once more.
+- **Known: the rim of a hole stays red when nothing tells its two ends apart.** The step that named the face beside the rim was deleted while the hole
+  touched the side of its part (the rim was two arcs). Back inside, both ends of the hole have the same origins (the cylinder, and a face without
+  one), so the pick is not guessed: pick it again. Random designs with `see22.py`, seed 42, case 43; a red step, no silent change.
+- **With a sketch open, the keys wait for the end of a short recompute** (`recompute_keys.py`): a test of Esc in a recompute has to close the sketch.
+- **`pgrep -f NAME` inside `bash -c "... NAME ..."` finds itself.** Wait for a line in the output file.

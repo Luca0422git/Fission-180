@@ -595,7 +595,31 @@ def stopped(then, after="Pocket", whole=False):
     return compute
 
 
-def _stop_after(doc, step):
+def broken_off(step, told=False):
+    """Esc in FreeCAD's progress bar, "Abort the operation?", Yes: the recompute ends after `step`, no step is in error,
+    the others wait, and nobody asked for a Stop. (Without a window: only that step is asked for, which leaves the
+    same.) `told`: what waits is built by timeline_ops.settle, which comes next in the window."""
+
+    def compute(doc):
+        from fission180 import in_pieces as pieces
+        from fission180 import picks, timeline_ops
+
+        doc.recompute([doc.getObject(step)])
+        left = pieces.waiting(doc)
+        _print(step not in left and "Fillet" in left and not pieces.stopped(doc), "broken off after %s" % step, left)
+        if not told:
+            doc.recompute()
+        timeline_ops.settle(doc)
+        doc.recompute()
+        holds = sorted(picks._keeper["observer"]._stopped.waiting)
+        _print(not holds and not pieces.waiting(doc), "it is over once all is built", holds)
+        timeline_ops.settle(doc)
+        _nothing_noted("when all is built")
+
+    return compute
+
+
+def _stop_after(doc, step, waits="Fillet"):
     from fission180 import in_pieces as pieces
     from fission180 import in_pieces_ui, picks
 
@@ -610,7 +634,7 @@ def _stop_after(doc, step):
         pieces.FIRST, pieces.PIECE_S = kept
     in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
     left = pieces.waiting(doc)
-    _print(gone is False and pieces.stopped(doc) and step not in left and "Fillet" in left, "stopped", left)
+    _print(gone is False and pieces.stopped(doc) and step not in left and waits in left, "stopped", left)
 
 
 def _block_again(doc):
@@ -671,12 +695,24 @@ def _built_and_undone(doc):
     doc.undo()
 
 
-def _stopped_with_notches(doc):
-    """The next change of the block is stopped too, an undo step of its own."""
+def _stopped_with_notches(doc, before=None):
+    """The next change of the block is stopped too, an undo step of its own. `before(doc)`: tried first in it, up to
+    the chamfer: FreeCAD gave the picks on that other names, the right ones."""
     doc.openTransaction("Block")
+    if before is not None:
+        before(doc)
+        _stop_after(doc, "Chamfer")
     doc.getObject("Block").Corners = [*NOTCHED, V(45, 0, 0), V(45, 38, 0), V(0, 38, 0)]
     _stop_after(doc, "Pocket")
     doc.commitTransaction()
+
+
+def _pocket_through(doc):
+    doc.getObject("Pocket").Length = 10
+
+
+def _pocket_over_the_side(doc):
+    doc.getObject("Pocket").Profile[0].Geometry = [Part.Circle(V(20, 1, 0), V(0, 0, 1), 4)]
 
 
 def _stopped_twice_built_and_undone(doc):
@@ -685,10 +721,10 @@ def _stopped_twice_built_and_undone(doc):
     _built_and_undone(doc)
 
 
-def _stopped_again(first):
+def _stopped_again(first, before=None):
     """The next change of the block is stopped too, and taken back; as in the window, what waits then is built after
     an Undo (which keeps what the Undo put back). And the change is done again: the steps wait on a block they do not
-    know. `first`: this change is the first one that is stopped, those before it were built."""
+    know. `first`: this change is the first one that is stopped, those before it were built. `before`: see above."""
 
     def built(doc):
         from fission180 import timeline_ops, undo_fast
@@ -699,7 +735,7 @@ def _stopped_again(first):
     def then(doc):
         if first:
             doc.recompute()
-        _stopped_with_notches(doc)
+        _stopped_with_notches(doc, before)
         doc.undo()
         built(doc)
         doc.redo()
@@ -775,6 +811,67 @@ def _all_undone(doc):
     _print(not doc.getObject("Pad").Shape.isNull() and doc.getObject("Pad").Length.Value == 18, "redone", "")
 
 
+def red_behind_a_stop(gone):
+    """The marker is back at a cut in the block, a chamfer after it is in error for good, and a fillet stands on that. The block
+    changes and is stopped when all that is left to compute is in another body; then the marker goes to the end. The
+    chamfer is not tried again then, it only gets the shape before it: the fillet finds its edge on that, or not
+    (`gone`: its corner is cut off), and never takes the one that has its number now."""
+    from fission180 import in_pieces, in_pieces_ui, timeline_ops
+
+    doc = App.newDocument("RedBehindAStop")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        block = body.newObject("PartDesign::FeaturePython", "Block")
+        Block(block)
+        block.Corners = [V(0, 5, 0), V(5, 0, 0), V(60, 0, 0), V(60, 30, 0), V(0, 30, 0)]
+        body.Tip = block
+        doc.recompute()
+        # (it has element names, made from the numbers of the block: they do not tell that these are others now)
+        cut = body.newObject("PartDesign::SubtractiveBox", "Cut")
+        cut.Length, cut.Width, cut.Height, cut.Placement.Base = 4, 4, 20, V(30, 15, -5)
+        doc.recompute()
+        for kind, name, size, corner in (
+            ("Chamfer", "Chamfer", "Size", V(0, 30, 5)),
+            ("Fillet", "Fillet", "Radius", V(60, 0, 5)),
+        ):
+            before = body.Tip
+            number = next(n for n, e in enumerate(before.Shape.Edges, 1) if (e.CenterOfMass - corner).Length < 1e-6)
+            step = body.newObject("PartDesign::" + kind, name)
+            step.Base = (before, ["Edge%d" % number])
+            setattr(step, size, 2)
+            body.Tip = step
+            doc.recompute()
+        other = doc.addObject("PartDesign::Body", "Other")
+        outside = other.newObject("PartDesign::SubShapeBinder", "Outside")
+        outside.Support = [(cut, ("Face1",))]
+        doc.recompute()
+        timeline_ops.remember_references(doc)
+        chamfer, fillet = doc.getObject("Chamfer"), doc.getObject("Fillet")
+        chamfer.Size = 45
+        timeline_ops.recompute(doc)
+        _print("Invalid" in chamfer.State and fillet.isValid(), "the chamfer is in error, the fillet is not", "")
+        in_pieces_ui.operate(doc, "Marker", lambda: timeline_ops.roll(doc, {"Body": "Cut"}, "Back"))
+        number = fillet.Base[1][0]
+        doc.openTransaction("Block")
+        start = [V(0, 5, 0), V(5, 0, 0), V(55, 0, 0), V(60, 5, 0)] if gone else [*NOTCHED, V(60, 0, 0)]
+        block.Corners = [*start, V(60, 30, 0), V(0, 30, 0)]
+        _stop_after(doc, "Chamfer", waits="Outside")
+        doc.commitTransaction()
+        in_pieces_ui.operate(doc, "Marker", lambda: timeline_ops.roll_to_end(doc))
+        timeline_ops.settle(doc)
+        _print(not in_pieces.stopped(doc) and "Invalid" in chamfer.State, "all is computed, the chamfer is in error", "")
+        picked = fillet.Base[1][0]
+        if gone:
+            _print(picked.startswith("?") and not fillet.isValid(), "its corner is gone, it says so", (number, picked))
+        else:
+            at = fillet.Base[0].Shape.getElement(picked).CenterOfMass if picked[:1] != "?" else None
+            right = at is not None and (at - V(60, 0, 5)).Length < 1e-6 and fillet.isValid()
+            _print(right and picked != number, "it is on its corner, which has another number", (number, picked, at))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def rim(what, kind, way, delete=False, one_arc=False, nameless=False):
     """The round edge of a hole is picked; the hole moves over the side of its block, or only until it touches it
     (the step cannot be built then), where the edge is two arcs, and away from there again. `way`: its middles.
@@ -844,6 +941,87 @@ def rim(what, kind, way, delete=False, one_arc=False, nameless=False):
         App.closeDocument(doc.Name)
 
 
+def cut_while_off(what, kind, off, one_piece=False, size=0.5, nameless=False):
+    """The rim of a hole is picked, and a slot is drawn across the hole while the steps `off` are switched off: once
+    they are on again the step is on all the pieces, as if they had been on, and on the whole rim when the slot is gone.
+    `one_piece`: the slot was there before and only one piece is picked: it stays that one. `size`: the step can be
+    built on none of the pieces."""
+    from fission180 import timeline_ops
+
+    def rect(x, wide):
+        p = [V(x, 5, 0), V(x + wide, 5, 0), V(x + wide, 25, 0), V(x, 25, 0)]
+        return [Part.LineSegment(a, b) for a, b in zip(p, p[1:] + p[:1])]
+
+    doc = App.newDocument("CutWhileOff")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        corners = [V(0, 0, 0), V(60, 0, 0), V(60, 30, 0), V(0, 30, 0)]
+        if nameless:
+            block = body.newObject("PartDesign::FeaturePython", "Block")
+            Block(block)
+            block.Corners = corners
+            body.Tip = block
+        else:
+            outline = body.newObject("Sketcher::SketchObject", "Outline")
+            outline.Geometry = [Part.LineSegment(a, b) for a, b in zip(corners, corners[1:] + corners[:1])]
+            block = body.newObject("PartDesign::Pad", "Block")
+            block.Profile, block.Length = outline, 10
+        doc.recompute()
+        middle = body.newObject("Sketcher::SketchObject", "Middle")
+        middle.Geometry = [Part.Circle(V(20, 15, 0), V(0, 0, 1), 5)]
+        hole = body.newObject("PartDesign::Pocket", "Hole")
+        hole.Profile, hole.Type, hole.Midplane = middle, "ThroughAll", True
+        doc.recompute()
+        line = body.newObject("Sketcher::SketchObject", "Line")
+        line.Geometry = rect(19 if one_piece else 40, 2)
+        slot = body.newObject("PartDesign::Pocket", "Slot")
+        slot.Profile, slot.Length, slot.Reversed = line, 3, True
+        doc.recompute()
+
+        def rim_now():
+            shape = step.Base[0].Shape
+            return ["Edge%d" % i for i, e in enumerate(shape.Edges, 1)
+                    if type(e.Curve).__name__ == "Circle" and abs(e.CenterOfMass.z) < 1e-6]  # fmt: skip
+
+        step = body.newObject(kind, "Rim")
+        step.Base = (slot, ["Edge1"])
+        step.Base = (slot, rim_now()[:1])
+        setattr(step, "Size" if kind.endswith("Chamfer") else "Radius", 0.5)
+        body.Tip = step
+        timeline_ops.recompute(doc)
+        timeline_ops.remember_references(doc)
+        picked = step.Base[0].Shape.getElement(step.Base[1][0]).CenterOfMass
+
+        def slot_to(x):
+            doc.openTransaction("Move the slot")
+            line.Geometry = rect(x, 2)
+            timeline_ops.recompute(doc)
+            doc.commitTransaction()
+            timeline_ops.settle(doc)
+
+        for name in off:
+            timeline_ops.suppress(doc, [name])
+        setattr(step, "Size" if kind.endswith("Chamfer") else "Radius", size)
+        if not one_piece:
+            slot_to(19)
+        for name in reversed(off):
+            timeline_ops.unsuppress(doc, [name])
+        timeline_ops.settle(doc)
+        now, there = sorted(step.Base[1]), rim_now()
+        if one_piece:
+            at = step.Base[0].Shape.getElement(now[0].lstrip("?")).CenterOfMass
+            _print(len(now) == 1 and (at - picked).Length < 1e-6, "%s: on the piece that was picked" % what, (now, at))
+            return
+        _print(len(there) == 3 and now == sorted(there), "%s: on every piece" % what, (now, there))
+        _print(("Invalid" in step.State) == (size > 1), "%s: built, or not" % what, step.State)
+        slot_to(40)
+        now, there = list(step.Base[1]), rim_now()
+        _print(len(there) == 1 and now == there, "%s: on the whole rim again" % what, (now, there))
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import doc_epoch, picks, timeline_ops, undo_fast
 
@@ -874,6 +1052,9 @@ def main():
         ("in pieces, the fillet fails", one_step_each, 40.0),
         ("a preview given up after two steps", given_up(2), 3.0),
         ("a preview given up after four steps, the fillet fails", given_up(4), 40.0),
+        *(("broken off after %s" % step, broken_off(step), 3.0) for step in ("Block", "Pocket", "Pad")),
+        ("broken off, built by settle", broken_off("Pocket", told=True), 3.0),
+        ("broken off, the fillet fails", broken_off("Pocket"), 40.0),
         ("stopped, built later", stopped(_nothing), 3.0),
         ("stopped after the boss, built later", stopped(_nothing, "Pad"), 3.0),
         ("stopped, built later, the fillet fails", stopped(_nothing), 40.0),
@@ -997,10 +1178,41 @@ def main():
                 rim(what, kind, way, **how)
             except Exception as exc:
                 _print(False, "%s: ran" % what, repr(exc))
+    for kind in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+        for what, off, how in (
+            ("the hole off", ["Hole"], {}),
+            ("the step off", ["Rim"], {}),
+            ("both off", ["Rim", "Hole"], {}),
+            ("the hole off, no names", ["Hole"], {"nameless": True}),
+            ("the step off, no names", ["Rim"], {"nameless": True}),
+            ("the hole off, too big", ["Hole"], {"size": 12}),
+            ("the step off, too big", ["Rim"], {"size": 12}),
+            ("the slot off", ["Slot"], {}),
+            ("the slot off, too big", ["Slot"], {"size": 12}),
+            ("the hole off, one piece picked", ["Hole"], {"one_piece": True}),
+            ("the step off, one piece picked", ["Rim"], {"one_piece": True}),
+        ):
+            what = "%s of a rim cut meanwhile, %s" % (kind.split("::")[1], what)
+            try:
+                cut_while_off(what, kind, off, **how)
+            except Exception as exc:
+                _print(False, "%s: ran" % what, repr(exc))
+    for gone in (True, False):
+        try:
+            red_behind_a_stop(gone)
+        except Exception as exc:
+            _print(False, "a step in error, behind it after a Stop: ran", repr(exc))
     undo_fast.install()
     for what, first in (("stopped twice, Undo, Redo", False), ("stopped, Undo, Redo", True)):
         try:
             in_pieces(what, stopped(_stopped_again(first), whole=True))
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
+    # (nothing notes the new names of a step in error once it is computed: it never is)
+    for what, before in (("through", _pocket_through), ("over the side", _pocket_over_the_side)):
+        what = "a red fillet, the pocket %s, stopped, Undo, Redo" % what
+        try:
+            in_pieces(what, stopped(_stopped_again(True, before), whole=True), 40.0, first_radius=40.0)
         except Exception as exc:
             _print(False, "%s: ran" % what, repr(exc))
     print("\npicks check done %d" % _count[0], flush=True)

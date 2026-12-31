@@ -270,8 +270,8 @@ def _later(name):
         doc = App.getDocument(name)
     except Exception:
         return
-    if _in_history(doc):
-        return
+    if _in_history(doc) or doc.Recomputing or in_pieces.unfinished(doc) or picks.operating(doc):
+        return  # (Qt may run this between two steps of a recompute: the end of that looks again)
     try:
         if _pending(doc):
             repair(doc)  # (joins the dialog's transaction: one Ctrl+Z)
