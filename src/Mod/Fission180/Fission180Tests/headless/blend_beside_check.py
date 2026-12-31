@@ -590,6 +590,130 @@ def waiting():
     _print(count[0] - again == 2, "%d questions for the two, %d more" % (count[0] - again, again))
 
 
+def threaded():
+    """A part with a modeled thread, whose steps are only in this program: the one beside gives the same answers. (It
+    called every size on the rim of a tapped hole too big, and the search for one that fits went on for minutes.)"""
+    from fission180 import blend, blend_beside, fillet_core, fillet_robust, fillet_sets, tries_outside
+    from Fission180Tests.headless import fillet_thread_cuts_check as cuts
+
+    def forget():
+        for known in (tries_outside._FATE, blend_beside._TOLD, fillet_sets._RESULTS, fillet_sets._FAILED):
+            known.clear()
+        for name in ("fails", "memo", "suspects", "tables", "clean", "passed", "corners", "refined"):
+            fillet_robust._STATE[name].clear()
+
+    done = []
+
+    def compared(name, body, kind, size, refs, *_more):
+        base, case = body.Tip, name[0] + kind
+        if "M5" in name or done.count(case) >= 2:
+            return
+        also = () if case in done else (20.0,)
+        done.append(case)
+        shape, info = base.Shape, blend.info_of(base.Shape)
+        for size in (size,) + also:
+            row, spec = fillet_core.new_set(kind), fillet_core.default_spec(kind)
+            row["count"], row["radius" if kind == "fillet" else "distance"] = len(refs), size
+            spec["sets"] = [row]
+            how = [spec, [list(refs)], [], [], [], True]
+
+            def here():
+                try:
+                    fillet_sets.check_blend(kind, info, base, *how)
+                    return True, ""
+                except blend.BlendError as exc:
+                    return False, str(exc)
+
+            forget()
+            key, wanted = blend_beside.question(kind, shape, base, *how)
+            question = tries_outside.ask(*wanted)
+            while question.answer() is None:
+                time.sleep(0.005)
+            there = question.answer()
+            with asked() as count:
+                blend_beside.heard(key, there)
+                again = here()
+            forget()
+            real, blend_beside.harmless = blend_beside.harmless, lambda *args: True
+            try:
+                mine = here()
+            finally:
+                blend_beside.harmless = real
+            ok = (there.fits, there.why) == mine == again and not count[0]
+            words = "there %s, here %s, asked %d more" % ((there.fits, there.why[:40]), (mine[0], mine[1][:40]), count[0])
+            _print(ok, "%s: %s %g: %s" % (name.split(":")[0], kind, size, words))
+
+    silent = lambda *args, **more: None
+    kept = cuts._blend, cuts._after_refusal, cuts._print, cuts._points
+    cuts._blend, cuts._after_refusal, cuts._print, cuts._points = compared, silent, silent, lambda *args, **more: []
+    try:
+        # (the bracket with two threads and the patterned holes take minutes: the same there as here on 2026-12-31)
+        cuts.case_tapped_rim()
+        cuts.case_rod()
+    finally:
+        cuts._blend, cuts._after_refusal, cuts._print, cuts._points = kept
+
+    # a thread, a chamfer after it, and then the other end
+    doc, body = cuts._rod()
+
+    def rim(z):
+        """The edges of the rod's end there (a face picked is never carried to the part under a thread)."""
+        boxes = [edge.BoundBox for edge in body.Tip.Shape.Edges]
+        return ["Edge%d" % n for n, box in enumerate(boxes, 1) if max(abs(box.ZMin - z), abs(box.ZMax - z)) < 1e-6]
+
+    compared("T", body, "chamfer", 1.0, rim(30))
+    blend.make_best(body, body.Tip, rim(30), "chamfer", dict(blend.default_options("chamfer"), distance=1.0))
+    doc.recompute()
+    compared("T, its other end", body, "fillet", 0.5, rim(0))
+    # the same as a dialog does it, in a design just opened: the chamfer in between has to be tried itself first
+    base, shape = body.Tip, body.Tip.Shape
+    row, spec = fillet_core.new_set("fillet"), fillet_core.default_spec("fillet")
+    row["count"], row["radius"], spec["sets"] = len(rim(0)), 0.5, [row]
+    how = [spec, [rim(0)], [], [], [], True]
+    forget()
+    for name in ("between", "told", "twins", "ungrooved"):
+        fillet_robust._STATE[name].clear()
+    real, blend_beside.harmless = blend_beside.harmless, lambda *args: False
+    waits, said = 0, None
+    try:
+        while said is None and waits < 20:
+            with tries_outside.no_wait(lambda: blend_beside.question("fillet", shape, base, *how)) as asked_for:
+                try:
+                    fillet_sets.check_blend("fillet", blend.info_of(shape), base, *how)
+                    said = "built"
+                except blend.BlendError as exc:
+                    said = str(exc)
+            if asked_for:
+                said, waits = None, waits + 1
+                key, question = asked_for[-1]
+                while question.answer() is None:
+                    time.sleep(0.005)
+                blend_beside.heard(key, question.answer())
+    finally:
+        blend_beside.harmless = real
+    _print(said == "built" and waits < 5, "a chamfer between them that has to be tried too: %s after %d waits" % (said, waits))
+    App.closeDocument(doc.Name)
+
+    # it was not told of a thread the blend does come near: nobody can say, never "too big"
+    doc, body = cuts._design("NotTold", Part.makeBox(30, 30, 16))
+    cuts._tapped(body, cuts._face(body.Tip.Shape, lambda f: cuts._flat(f, "z", 16)), V(15, 15, 16), size="8", designation="M8x1.25", depth=12.0)
+    base, shape = body.Tip, body.Tip.Shape
+    circle = max((e.Length, n) for n, e in enumerate(shape.Edges, 1) if e.BoundBox.ZMin > 16 - 1e-6 and 5 < e.BoundBox.XMin and e.BoundBox.XMax < 25)[1]
+    forget()
+    real, blend_beside._largest = blend_beside._largest, lambda spec: -100.0
+    fillet_robust._STATE["told"].clear()
+    try:
+        key, wanted = blend_beside.question("fillet", shape, base, spec, [["Edge%d" % circle]], [], [], [], True)
+    finally:
+        blend_beside._largest = real
+    question = tries_outside.ask(*wanted)
+    while question.answer() is None:
+        time.sleep(0.005)
+    ok = question.answer().fits is None and not blend_beside.heard(key, question.answer())
+    _print(ok, "not told of a thread it comes near: %s" % (question.answer(),))
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import tries_outside
 
@@ -597,7 +721,7 @@ def main():
     if tries_outside.warm() is None:
         _print(False, "no command-line FreeCAD found beside this one")
     else:
-        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, after_red, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, alone):
+        for check in (ordinary, dialog_sizes, _changed_elsewhere, waiting, steps, behind, after_red, renumbered, stopped, seen, angles, by_itself, own_step, surfaces, threaded, alone):
             try:
                 check()
             except Exception as exc:

@@ -12,7 +12,9 @@ when the test says (a clock the test drives, docs/fission180/dev/gui-tests.md):
   gap 1  that preview refused the first size and the search for its largest size that fits
          has started (0.1 - 0.3 s: the search rests while keys come);
   gap 2  the search two builds in;
-  gap 3  the search ended: the first size held at its limit and previewed (1 s and more).
+  gap 3  the search ended: the first size held at its limit and previewed (1 s and more);
+  gap 4  (TRIED, a case that has it) the first size is still being tried in the program beside this one, as one that
+         OpenCASCADE may never come back from is, and the dialog says so (gap 1 comes after that).
 
 Then, whatever the gap: every size past what fits is held at the largest that fits (each found
 with the others as they are now), the blue note names what was held, no red text, OK is not
@@ -24,6 +26,7 @@ round_of(case, gap) gives the steps of one race: open the dialog, pick the front
 the type up, the race, the checks and OK, the result, Ctrl+Z."""
 
 import math
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -33,6 +36,7 @@ from PySide6 import QtTest
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import fillet2_steps as f2
 from Fission180Tests.gui import harness as h
+from fission180 import blend_beside, fillet_sets, tries_outside, value_limits
 
 V = App.Vector
 THICK = 5.0
@@ -41,6 +45,7 @@ PLATE = 100.0 * 100.0 * THICK
 FRONT = V(50, 0, THICK)
 BACK = V(50, 100, THICK)
 GAPS = (0, 1, 2, 3)
+TRIED = 4
 s = {}
 
 
@@ -80,8 +85,17 @@ def drive(panel, gap):
     timer is fired now, its search stepped here. Nothing waits for time."""
     if gap == 0:
         return True
+    if gap == TRIED:
+        _forget_tries()
     panel.settle_now()  # the preview waiting for the typing to rest runs now
     QtWidgets.QApplication.processEvents()
+    if gap == TRIED:
+        waits = panel._beside is not None and panel.limits.note == value_limits.TRYING
+        return h.check("gap %d: the first size is being tried" % gap, waits, (red(panel), panel.limits.note))
+    until = time.monotonic() + 60  # (against a hang of the other program)
+    while panel._beside is not None and time.monotonic() < until:
+        panel._beside._look()  # (no turn of the event loop: the search it starts is not to run on)
+        time.sleep(0.002)
     if not h.check(
         "gap %d: the preview refused the first size and its search started" % gap,
         panel._limit_searching(),
@@ -99,6 +113,12 @@ def drive(panel, gap):
         job.finish()  # the search to its end (as OK does)
         h.caught_up(panel, "the first size held at its limit to be previewed")
     return True
+
+
+def _forget_tries():
+    """No size was tried in the program beside this one yet."""
+    for known in (tries_outside._FATE, blend_beside._TOLD, fillet_sets._FAILED, fillet_sets._RESULTS):
+        known.clear()
 
 
 # -- what the dialog shows -------------------------------------------------------------------
@@ -169,9 +189,9 @@ class Case:
     a step after it (the second set's edge). removed(sizes): the volume the step takes, or
     None (only "less than the plate")."""
 
-    def __init__(self, tag, command, a, b, setup, removed=None, more=None, both=False):
+    def __init__(self, tag, command, a, b, setup, removed=None, more=None, both=False, gaps=GAPS):
         self.tag, self.command, self.a, self.b = tag, command, a, b
-        self.setup, self.more, self.removed, self.both = setup, more, removed, both
+        self.setup, self.more, self.removed, self.both, self.gaps = setup, more, removed, both, gaps
 
     @property
     def same(self):

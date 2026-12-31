@@ -1743,6 +1743,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **`tries_outside.Later` is a `BaseException`.** As an `Exception` it was taken for "this size does not fit" by whoever tries several ways, and kept
   as such. FreeCAD still catches it when a step is computed: that step is in error and says nothing of the size, so ask
   `tries_outside.end_if_later()` before you judge a step.
+- **The program beside this one has a solid, not the steps it comes from.** Whatever looks at the steps (a modeled thread or tapped hole, whose
+  grooves are taken off and cut again) finds none there and says "too big" about sizes that fit; the search for a smaller one then goes on for minutes.
+  Send along what is read from the steps (`fillet_robust.thread_facts`), and where something is missing raise `tries_outside.CannotSay`: nobody could
+  say, so it is made here (2026-12-31).
 - **A text that names the same shape in two programs** must round what is nothing but noise: a middle at 1e-17 differs from one at -3e-17.
 - **`slotBeforeRecomputeDocument` comes only with a window**, and `obj.recompute()` tells nobody beforehand.
 - **A program forked from one that has made a cut hangs in its first cut** (OpenCASCADE's threads are not there): in a hunt over made-up parts, make the
