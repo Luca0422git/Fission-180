@@ -374,7 +374,32 @@ def check_turned():
     App.closeDocument(doc.Name)
 
 
-GROUPS = (("programs", check_programs), ("files", check_files), ("turned", check_turned))
+def check_without_window():
+    """The Quest app's program has no FreeCADGui module, which FreeCAD's Custom operation imports at its top."""
+    import sys
+
+    from fission180 import manufacture_engine
+
+    kept = {name: sys.modules.pop(name, None) for name in ("FreeCADGui", "Path.Op.Custom")}
+    try:
+        sys.modules["FreeCADGui"] = None  # (what "import FreeCADGui" fails with)
+        manufacture_engine._window_module()
+        import Path.Op.Custom as custom
+
+        _print(callable(custom.Create), "no window module: Custom opens all the same")
+    finally:
+        for name, module in kept.items():
+            sys.modules.pop(name, None)
+            if module is not None:
+                sys.modules[name] = module
+
+
+GROUPS = (
+    ("programs", check_programs),
+    ("files", check_files),
+    ("turned", check_turned),
+    ("window", check_without_window),
+)
 
 
 def main():

@@ -974,6 +974,17 @@ def engine_info():
     return info
 
 
+def _window_module():
+    """FreeCAD's CAM imports FreeCADGui at the top of some modules without a window to use it for (its Custom operation,
+    ShopBot's post). The Quest app's program has no such module: an empty one takes its place there."""
+    try:
+        import FreeCADGui  # noqa: F401
+    except ImportError:
+        import types
+
+        sys.modules["FreeCADGui"] = types.ModuleType("FreeCADGui")
+
+
 def run(folder):
     """Run the job in `folder`; returns (and writes to result.json) {"ok", "error",
     "operations": {id: {"gcode", "error", "messages", "seconds"}}, "post": {...},
@@ -982,6 +993,7 @@ def run(folder):
     before = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     engine = None
     try:
+        _window_module()
         engine = Engine(folder)
         result["info"] = engine_info()
         _progress(folder, 0, len(engine.job_data.get("operations") or []))  # (it runs: manufacture.Run.poll)

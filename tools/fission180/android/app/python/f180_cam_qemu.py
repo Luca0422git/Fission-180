@@ -75,7 +75,12 @@ def main():
     try:
         posted = cam.post_process(setup, "linuxcnc", ops=made)
         RESULTS["program_lines"] = len(posted["gcode"].splitlines())
-        say("OK   program: %d lines" % RESULTS["program_lines"])
+        info = cam.engine_info()
+        RESULTS["posts"], RESULTS["ocl"] = len(info.get("posts") or []), info.get("ocl")
+        say("OK   program: %d lines, %d posts to choose from, 3D cutting (OpenCAMLib): %s"
+            % (RESULTS["program_lines"], RESULTS["posts"], RESULTS["ocl"]))
+        if not RESULTS["posts"]:
+            raise RuntimeError("no post processors found")
     except Exception as exc:  # noqa: BLE001
         say(traceback.format_exc())
         RESULTS["failed"].append("program")
