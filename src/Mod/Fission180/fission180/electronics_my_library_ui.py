@@ -323,7 +323,9 @@ class LibrariesWindow(Window):
             folder = my_library.electronics_folder()
         if not os.path.isdir(folder):
             raise LibraryError("%s is not there." % folder)
-        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder))
+        from . import export_ui
+
+        export_ui.open_folder(folder)  # (the Quest has no file browser: it says where the folder is)
 
 
 def show_libraries(parent=None):

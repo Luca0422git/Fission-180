@@ -53,6 +53,7 @@ class _Shown:
         self.leaders = []  # [(action id, pin, text point)] the callouts' leader lines (tests)
         self.trails = 0
         self.homes = (None, {})  # (doc_epoch count, {component name: _key(its Placement)})
+        self.drawn = (None, {})  # (doc_epoch count, {component name: (offset, opacity) as drawn})
 
 
 def view_of(doc):
@@ -86,14 +87,29 @@ def show(doc, board, t, camera=False):
     state = _STATE.setdefault(doc.Name, _Shown())
     try:
         t = float(t)
-        local = animation.placements_of(doc, board, t)
+        offsets = core.offsets_at(board, t)
         opacity = animation.opacity_of(doc, board, t)
+        epoch = _epoch()
+        if epoch is None or state.drawn[0] != epoch:
+            state.drawn = (epoch, {})
+        drawn = state.drawn[1]
         for comp in animation.movables(doc):
+            # (what moves or fades now only: a playback of a big assembly asked every part's view
+            # for its state at every picture, and the headset has a few ms for a picture)
+            name = comp.Name
+            now = (offsets.get(name), opacity.get(name, 1.0))
+            was = drawn.get(name)
+            if was == now:
+                continue
             vobj = _vobj(comp)
             if vobj is None:
                 continue
-            _place(state, comp, vobj, local[comp.Name])
-            _visible(state, comp, vobj, opacity.get(comp.Name, 1.0))
+            if was is None or was[0] != now[0]:
+                _place(state, comp, vobj, animation.placed(comp, now[0]))
+            if was is None or was[1] != now[1]:
+                _visible(state, comp, vobj, now[1])
+            if epoch is not None:
+                drawn[name] = now
         _hide_extras(doc, state)
         _overlay(doc, state, board, t)
         if camera:
@@ -169,16 +185,21 @@ def hidden_extras(doc):
     return set(state.extras) if state is not None else set()
 
 
+def _epoch():
+    """doc_epoch's count (it moves with every change of a design), or None without its watch."""
+    try:
+        from . import doc_epoch
+
+        return doc_epoch.value() if doc_epoch.installed() else None
+    except Exception:
+        return None
+
+
 def _home_key(state, comp):
     """_key(comp.Placement), kept per component while the design is unchanged: every frame
     of a playback asked it of every component. doc_epoch's count moves with any change of a
     Placement (and undo / redo); without that watch it is worked out every time."""
-    try:
-        from . import doc_epoch
-
-        epoch = doc_epoch.value() if doc_epoch.installed() else None
-    except Exception:
-        epoch = None
+    epoch = _epoch()
     if epoch is None:
         return _key(comp.Placement)
     if state.homes[0] != epoch:
@@ -558,7 +579,10 @@ def invalidate(doc):
     if state is not None:
         for name in list(state.moved):
             state.moved[name] = None
+        state.drawn = (None, {})
         state.overlay_key = None
+    if doc is not None:
+        animation.forget_eyes(doc.Name)
 
 
 def forget(doc_name):

@@ -10,18 +10,61 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ## 0.1.0-beta.7.2.1
 
+### New on the Quest: a Home page, drawings, electronics and Manufacture
+
+- **The Home page.** Start Fission 180 on the headset and Home is there, as a big screen in front of you: your recent designs, New design,
+  Open, the search. Two quick trigger pulls on a design open it; **≡ > Home** brings the page back at any time, and it comes by itself when you close your
+  last design. A design last saved on the PC shows its picture; one saved on the headset shows a plain cube.
+- **Drawings.** ≡ > File > New Drawing (or Create Drawing on a component in the browser): the sheet is a big screen in the room. Place views and
+  dimensions with the laser; every drawing tool is on the **Y** palette, and Export PDF and Export DXF save the sheet as a file.
+- **Electronics.** New Electronics Design, schematics, boards and the library editor work the same way, with their tools on the **Y** palette. A
+  board's 3D view is a design like any other.
+- **On these screens** the trigger is the mouse's left button and A its right one, the left trigger held is Shift, a tap on B is Esc, the right thumbstick zooms where the
+  laser points and the left one moves the page. Pins, traces and edges are caught from a little further away than with a mouse, as a hand is less
+  steady.
+- **Manufacture.** ≡ > Manufacture, then the milling tools on the **Y** palette: New Setup, every 2D, 3D and drilling toolpath the PC has, the Tool
+  Library, Simulate with the stock being cut in front of you, and Post Process, which writes the program for your machine. A toolpath is made beside
+  the picture, so your head's movement stays smooth meanwhile. The program is saved with your designs, in Documents. The app on phones and tablets has
+  it too.
+- Not on the headset: printing a drawing, DWG files, Simulation, Generative Design and Render.
+
+### New in VR, on the Quest and on the PC: screens you move and resize
+
+- **The grips move and resize a flat screen** (Home, a drawing, a schematic, a board) as they do the workspace: one grip carries and turns it, both make
+  it larger or smaller, from about 20 cm to 8 m wide. Buttons too small? Pull the screen larger. The text stays sharp.
+- Fission 180 remembers the size. **≡ > Reset to true size** brings the screen back in front of you at its normal size. Your design stays where it was
+  meanwhile.
+- On the PC drawings, schematics and boards now show in VR too (only Home did).
+
 ### Improved: VR on the Quest and on the PC
 
 - **The ≡ menu is short and wide.** It was one narrow column 59 cm tall; now it is 42 cm wide and 25 cm tall, with a row for each kind of thing: the open
-  designs side by side, Recent, File, New, Open, Save, Undo and Redo, the workspaces, the toolbar tabs, then the switches and the pages behind it. All is still there:
+  designs side by side, Home, File, New, Open, Save, Undo and Redo, the workspaces, the toolbar tabs, then the switches and the pages behind it. All is still there:
   the draw styles (As is, Shaded, Wireframe ...) are under **Display & grid**, with the navigation bar's entries; the green screen, the skybox, smoothing and the
   controllers under **VR settings**.
 - **The pages behind it are shorter too:** File, Display & grid and VR settings show their lists side by side.
+- **Render is no longer on the Quest and the phone.** There is no renderer for them, so all its tools were grey. The ≡ menu says that it is on the PC; a design with
+  scene settings and lamps still opens there and keeps them. On the PC, Render stays, in VR too.
 
 ### Fixed
 
+- **Animation in the headset.** The ANIMATION workspace had no timeline there, so no Play and no way to move through the animation. Now X shows the **ANIMATION
+  TIMELINE** in the design timeline's place: Play and Pause, the playhead and the bars to drag with the laser, the storyboards as tabs, a bar's times typed on the
+  number pad. While it plays, the parts move with every picture of the headset, not 30 times a second.
+- **Playing an animation of many parts** takes less than half the work for each picture, on the PC too.
+- **Animation in VR no longer records the view:** it said "View: recording" while nobody saw the view it recorded. Your head is the view there.
+- **The Quest's right-click menu** (A) in ANIMATION no longer offers Publish Video, and the command search there no longer finds what is on the PC.
+- **Ctrl+[ and Ctrl+]** on a keyboard at the Quest or the phone pass by the workspaces that are on the PC.
+- **The right stick in VR scrolls wherever the laser is on a list or a long dialog.** It did nothing while the laser was on something inside it, a field for instance.
+- **The ANIMATION TIMELINE's buttons** in the window: the one under the mouse no longer turns white on white, and they follow a change of the look (Dark, Light,
+  Neon Lights) at once.
 - **The timeline in VR** (X) is as tall as its row of steps. On the Quest it came with a large empty block above and below.
 - **The grey line on the Quest's ≡ menu** that says what is on the PC is no longer cut off.
+- **A sketch size typed in VR** no longer moves the shape. When the view behind VR was zoomed out, a rectangle or circle typed with the number pad could stick
+  to a line or circle up to a centimetre away, and moved to touch it.
+- **Next on the number pad in VR** no longer makes Fission lose track of its own window once the dialog is closed: the navigation bar stayed where it was
+  when the window changed, and "already deleted" stood in the report.
+- **Home** no longer opens a second time beside itself, with an empty page staying when the last design was closed.
 
 ## 0.1.0-beta.7.2
 

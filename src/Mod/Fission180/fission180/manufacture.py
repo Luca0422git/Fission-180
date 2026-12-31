@@ -40,7 +40,7 @@ from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
 from . import manufacture_thread as thread_mill
-from . import manufacture_surface
+from . import manufacture_ocl, manufacture_surface
 from . import manufacture_vcarve
 from . import merge_faces
 
@@ -770,6 +770,8 @@ def engine_info():
             from . import manufacture_engine
 
             _INFO.update(manufacture_engine.engine_info())
+            if not _INFO["ocl"]:  # (the Quest's app: manufacture_ocl stands in for it)
+                _INFO["ocl"] = manufacture_ocl.np is not None
         except Exception as exc:
             _INFO.update({"ocl": False, "posts": [], "error": str(exc)})
     return _INFO
@@ -2529,6 +2531,7 @@ class Run:
     def _write(self):
         fr = self._frame = Frame(self.setup)
         job = {"version": 1, "models": [], "tools": {}, "operations": [], "post": None}
+        job["drop_cutter"] = manufacture_ocl.__file__  # (for a FreeCAD without OpenCAMLib)
         for index, shape in enumerate(fr.shapes):
             name = "model_%d.brep" % index
             shape.exportBrep(os.path.join(self.folder, name))

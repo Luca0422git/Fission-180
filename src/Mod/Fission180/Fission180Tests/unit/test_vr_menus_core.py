@@ -424,15 +424,14 @@ def menu(**kw):
     return core.Menu(**args)
 
 
-QUEST_WORKSPACES = [("design", "Design"), ("render", "Render"), ("animation", "Animation"), ("view", "View")]
+QUEST_WORKSPACES = [("design", "Design"), ("electronics", "Electronics"), ("animation", "Animation"), ("view", "View")]
 
 
 def quest_menu(**kw):
-    """The ≡ menu as the headset shows it: its own quick row, note, Passthrough and Quit."""
+    """The ≡ menu as the headset shows it: its own note, Passthrough and Quit."""
     from fission180 import quest_shell_core as qs
 
-    args = dict(docs=["Untitled*"], current_doc=0, workspaces=QUEST_WORKSPACES, quick=qs.QUICK, note=qs.ON_THE_PC,
-                passthrough=True)
+    args = dict(docs=["Untitled*"], current_doc=0, workspaces=QUEST_WORKSPACES, note=qs.ON_THE_PC, passthrough=True)
     args.update(kw)
     before = core.QUIT_LABEL
     try:

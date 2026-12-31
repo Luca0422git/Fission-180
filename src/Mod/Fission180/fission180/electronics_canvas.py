@@ -413,6 +413,7 @@ class Canvas(QtWidgets.QWidget):
         self.box = None  # the InlineBox that is open
         self.slip = SLIP
         self.reach = REACH
+        self.sharp = 1.0  # VR (vr_home): its picture this much finer than the window's, for a screen made big
         self.crosshair = True  # while a tool runs
         self.may_pick = None  # a function of a key: the Selection Filter
         self.drag_tool = None  # (keys, x, y) -> the Tool that moves them, or None
@@ -610,13 +611,17 @@ class Canvas(QtWidgets.QWidget):
         self.update()
 
     # -- painting ------------------------------------------------------------------------------------------
+    def _fine(self):
+        """The picture's pixels for one of the window's."""
+        return max(self.devicePixelRatioF(), self.sharp)
+
     def _state(self):
-        return self.scene, self.scene.stamp, self.size(), self.lifted, self.palette_, self.devicePixelRatioF(), vars(self.grid).copy()
+        return self.scene, self.scene.stamp, self.size(), self.lifted, self.palette_, self._fine(), vars(self.grid).copy()
 
     def _paint_picture(self):
         began = time.perf_counter()
         width, height = self.width(), self.height()
-        image = draw.new_image(width, height, self.palette_.colour(self.scene.paper), self.devicePixelRatioF())
+        image = draw.new_image(width, height, self.palette_.colour(self.scene.paper), self._fine())
         painter = QtGui.QPainter(image)
         try:
             painter.setRenderHint(QtGui.QPainter.Antialiasing)
@@ -653,7 +658,7 @@ class Canvas(QtWidgets.QWidget):
     def _shift_picture(self):
         """The view only moved: the picture is pushed along and just the uncovered edges are painted. False: it cannot be."""
         image, was, state = self._picture
-        width, height, ratio = self.width(), self.height(), self.devicePixelRatioF()
+        width, height, ratio = self.width(), self.height(), self._fine()
         if was.scale != self.view.scale or was.flip != self.view.flip:
             return False
         dx, dy = (was.x0 - self.view.x0) * was.across * ratio, (was.y0 - self.view.y0) * was.scale * ratio
@@ -879,7 +884,7 @@ class Canvas(QtWidgets.QWidget):
         p = event.position()
         if self._pan is not None:
             dx, dy = p.x() - self._pan[0], p.y() - self._pan[1]
-            if self._pan[2] or abs(dx) + abs(dy) > SLIP:
+            if self._pan[2] or abs(dx) + abs(dy) > self.slip:
                 self._pan[:] = [p.x(), p.y(), True]
                 self.pan(dx, dy)
             return

@@ -26,7 +26,7 @@ N  (pretend headset) VR cannot start (the module answers as on a phone: no VR ru
    status screen (plain Android text; here its words reach a stand-in for the app's native
    module) says so at once, with the start steps reached (Python, FreeCAD, Fission, Quest mode),
    where designs go and where the logs are; when VR then starts (C) it is hidden.
-C  VR started by itself, with no design in front (an empty world); frames run; VR's text keyboard
+C  VR started by itself, with no design in front (the Home page's screen); frames run; VR's text keyboard
    and its message line are among its layers; every way out of VR is guarded.
 D  the VR command, View's VR button and Esc in View do not end VR (VR keeps showing frames), each
    refusal said once, in the report view and in VR's message line; the ≡ menu's Close VR reads
@@ -97,14 +97,14 @@ N  VR's message line (fission180/vr_messages.py) on the right controller: a tool
    is the line's text while the tool runs; with the sketch closed and a face selected, the
    selection read-out is. The ≡ menu's Messages page lists them, newest first (the refusal, the
    failed step, the tool's prompt); the stick scrolls it; Back goes back to the ≡ menu.
-N  the Quest's shell (fission180/quest_shell.py): with no design in front a start card stands in
-   front of you ("≡ › New, Open or Recent": one of VR's layers, before the panels), and goes once
-   a design is in front. The ≡ menu (opened, its buttons clicked where they are on its panel):
-   Recent in Home's place on the quick-access row; no Simulation, Manufacture or Electronics workspace, no
-   drawing, simulation or manufacture toolbar tab; the document rows list the designs only (no
-   Home tab); one line says "Drawings, Simulation, Generative Design, Manufacture and Electronics are on the PC"; the File page
-   has no New Drawing. The Recent page lists a design saved and closed, and a click on it opens
-   it: VR shows it. The Y palette's UTILITIES tab has no VR item. Updates (android_update, against
+N  the Quest's shell (fission180/quest_shell.py): with no design in front the Home page is a big screen
+   in front of you; its tab closed too, a start card says "≡ › Home, New or Open" (one of VR's layers,
+   before the panels); both go once a design is in front. The ≡ menu (opened, its buttons clicked where
+   they are on its panel): the PC's quick-access row, Home first; no Simulation or Render
+   workspace and no toolbar tab of theirs, Electronics, Manufacture and Drawings are there; the document rows are the PC's (Home,
+   the designs); one line says what is on the PC; the File page has New Drawing. A design saved and closed:
+   ≡ > Home shows its tile, two trigger pulls on it open it: VR shows it. The Y palette's UTILITIES tab
+   has no VR item. Updates (android_update, against
    a fake GitHub with a newer release and its .apk): the automatic check at start shows a box in VR
    "Fission 180 X is out." with the release's line of what changed, [Update now] [Later]; a laser
    click on Update now hands the .apk's address to the browser (a stand-in records it) and the next
@@ -113,7 +113,7 @@ N  the Quest's shell (fission180/quest_shell.py): with no design in front a star
    (every box closed with a laser click). Export offers no
    DWG and its "Open the folder afterwards" is unticked and out of sight; 3D Print saves a file
    only (no slicer rows, no folder box) and OK saves it; opening a folder (an export's, Show in
-   Folder, Open File Location) says where it is instead. The browser lists no drawings.
+   Folder, Open File Location) says where it is instead. The browser offers Create Drawing.
 P  the browser and the timeline rest while VR's X panel is closed (efficiency/qt-ui.md E8-03, its
    safe way): 5 changes of the design (undo steps, recomputes) and a command's refresh read the
    design for neither (their rows / steps marked stale); a component activated meanwhile still
@@ -163,8 +163,12 @@ from PySide import QtCore, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
 from Fission180Tests.gui import quest_hunt_steps  # noqa: E402
+from Fission180Tests.gui import quest_pages_steps  # noqa: E402
 from Fission180Tests.gui import quest_shaky_steps  # noqa: E402
 from Fission180Tests.gui import quest_journey_steps  # noqa: E402
+from Fission180Tests.gui import quest_left_out_steps  # noqa: E402
+from Fission180Tests.gui import quest_manufacture_steps  # noqa: E402
+from Fission180Tests.gui import vr_animation_steps  # noqa: E402
 
 S = {"paints": 0, "xr": None}
 
@@ -345,7 +349,7 @@ c_vr.timeout_s = 120
 def c_running():
     vr = vv()
     ctx = vr.context()
-    h.check("C VR started with no design in front (an empty world)", vr.STATE.get("view") is None
+    h.check("C VR started with no design in front (the design's world is empty)", vr.STATE.get("view") is None
             and ctx.view is None, vr.STATE.get("doc"))
     names = [slot.name for slot in ctx.slots]
     h.check("C VR's text keyboard is one of its layers (after the number pad), the message line, the working "
@@ -1581,20 +1585,35 @@ def _card():
     return _layer("start card")
 
 
-def n_card():
-    from fission180 import quest_shell
-    from fission180 import quest_shell_core as core
-    from fission180 import vr_math as m
+def _screen_kind():
+    """"home" or "page" while a flat page is a screen in the room, else None."""
+    shown = vv().context().screen
+    return shown.kind if shown is not None and shown.shown() else None
+
+
+def n_home():
+    from fission180 import home_ui, quest_shell
 
     status = quest_shell.status()
     h.check("N the Quest's shell is in, nothing of it missing", status["installed"] and not status["missing"], status)
-    from fission180 import vr_home_core
+    h.check("N no design is open: the Home page is a big screen in front of you",
+            vv().context().screen.panel.widget is home_ui.view())
+    h.check("N ... without the start card", _card() is not None and not _card().visible())
+    home_ui.subwindow().close()
 
-    h.check("N ... the PC's Home screen in VR (the VR round 4) is off: the start card is the Quest's Home",
-            vr_home_core.HOME_SCREEN is False and not vv().home_in_front(), vr_home_core.HOME_SCREEN)
+
+n_home.ready = lambda: _screen_kind() == "home"
+n_home.ready_what = "the Home page's screen (no design in front)"
+
+
+def n_card():
+    from fission180 import quest_shell_core as core
+    from fission180 import vr_math as m
+
     card = _card()
-    h.check("N the start card is shown while no design is in front", card is not None and card.visible())
-    h.check("N ... it says ≡ › New, Open or Recent", card.text() == core.START_CARD, card.text())
+    h.check("N Home's tab closed too: the start card, no screen", card is not None and card.visible()
+            and _screen_kind() is None)
+    h.check("N ... it says ≡ › Home, New or Open", card.text() == core.START_CARD, card.text())
     h.check("N ... painted", card.painted is not None)
     head = vv().context().frame.head
     at = card.panel.pose[0]
@@ -1605,7 +1624,7 @@ def n_card():
 
 
 n_card.ready = lambda: _card() is not None and _card().visible()
-n_card.ready_what = "the start card shown (no design in front)"
+n_card.ready_what = "the start card shown (Home's tab closed, no design in front)"
 
 
 def n_card_gone():
@@ -1649,22 +1668,24 @@ n_menu_open.done_what = "the ≡ menu open on its main page"
 
 def n_menu_main():
     from fission180 import quest_shell_core as core
+    from fission180 import ribbon_ui
 
     st = _menu_state()
     entries = st.get("menu", [])
-    quick = [label for action, label, _c in entries if action[0] in ("quick", "file_menu", "recent_page")]
-    h.check("N the ≡ menu's quick-access row has Recent where Home was", quick == list(core.QUICK), quick)
+    quick = [label for action, label, _c in entries if action[0] in ("quick", "file_menu")]
+    h.check("N the ≡ menu's quick-access row is the PC's, Home first", quick == list(vr_menus_core().QUICK), quick)
     workspaces = [action[1] for action, _l, _c in entries if action[0] == "workspace"]
-    h.check("N ... no Simulation, Manufacture or Electronics workspace (Design, Render, Animation and View stay)",
-            workspaces == ["design", "render", "animation", "view"], workspaces)
+    offered = [key for key, _label in ribbon_ui.WORKSPACES if not core.left_out_workspace(key)]
+    h.check("N ... the workspaces that work here, Electronics and Manufacture among them, no Simulation or Render",
+            workspaces == offered and {"electronics", "manufacture"} <= set(workspaces)
+            and not {"simulation", "render"} & set(workspaces), (workspaces, offered))
     tabs = [action[1] for action, _l, _c in entries if action[0] == "tab"]
-    h.check("N ... no drawing, simulation or manufacture toolbar tab", bool(tabs)
+    h.check("N ... no simulation or render toolbar tab", bool(tabs)
             and not any(core.left_out_tab(t) for t in tabs), tabs)
     docs = [label for action, label, _c in entries if action[0] == "doc"]
     texts = _tab_texts()
     h.note("tabs", "tab bar: %s; ≡ rows: %s" % (texts, docs))
-    h.check("N ... the document rows list the designs only (no Home tab)", bool(docs) and "Home" not in docs
-            and all(d in texts for d in docs), (docs, texts))
+    h.check("N ... the document rows are the PC's tabs", bool(docs) and docs == texts, (docs, texts))
     h.check("N ... one line says where the rest is", st.get("menu_notes") == [core.ON_THE_PC], st.get("menu_notes"))
     _click_menu(("file_menu",))
 
@@ -1674,15 +1695,11 @@ n_menu_main.done_what = "the ≡ menu's File page"
 
 
 def n_file_page():
-    from fission180 import quest_shell_core as core
-
     st = _menu_state()
     labels = list(st.get("file_enabled", {}))
-    h.check("N the File page offers no New Drawing", "New Drawing" not in labels
-            and "New Drawing From Animation" not in labels, labels)
+    h.check("N the File page offers New Drawing", "New Drawing" in labels, labels)
     h.check("N ... the rest of the File menu is there", all(label in labels for label in (
         "New Design", "Open", "Save", "Export", "3D Print", "Insert STEP")), labels)
-    h.check("N ... and says where drawings are", st.get("menu_notes") == [core.ON_THE_PC], st.get("menu_notes"))
     _click_menu(("back",))
 
 
@@ -1690,25 +1707,26 @@ n_file_page.done = lambda: _menu_state().get("menu_page") == "main"
 n_file_page.done_what = "back on the ≡ menu's main page"
 
 
-def n_recent_prepare():
-    """A design saved and closed (Home's recent list has it), then the Recent page."""
+def n_saved():
+    """A design saved and closed (Home's Recent has it), then ≡ > Home."""
     from fission180 import home_ui
 
-    folder = tempfile.mkdtemp(prefix="fission180-quest-recent-")
-    path = os.path.join(folder, "QuestRecent.FCStd")
-    doc = App.newDocument("QuestRecent")
+    folder = tempfile.mkdtemp(prefix="fission180-quest-saved-")
+    path = os.path.join(folder, "QuestSaved.FCStd")
+    doc = App.newDocument("QuestSaved")
     doc.addObject("Part::Box", "Box")
     doc.recompute()
     doc.saveAs(path)
     App.closeDocument(doc.Name)
     home_ui.record(path)
-    S["recent_path"] = path
-    _click_menu(("recent_page",))
+    S["saved_path"] = path
+    _click_menu(("quick", "Home"))
 
 
-n_recent_prepare.done = lambda: (_menu_state().get("menu_page") == "recent"
-                                 and S["recent_path"] in [row[1] for row in _menu_state().get("recent", [])])
-n_recent_prepare.done_what = "the Recent page, the design just saved on it"
+def _saved_tile():
+    from fission180 import home_ui
+
+    return home_ui.view().item_for(S["saved_path"], "recent")
 
 
 def _doc_of_file(path):
@@ -1718,30 +1736,35 @@ def _doc_of_file(path):
     return None
 
 
-def n_recent_page():
-    rows = _menu_state().get("recent", [])
-    paths = [row[1] for row in rows]
-    index = paths.index(S["recent_path"])
-    h.check("N the Recent page lists Home's recent designs, the one saved last found", rows[index][2], rows)
-    _click_menu(("recent", index))
+n_saved.done = lambda: _screen_kind() == "home" and _saved_tile()[1] is not None
+n_saved.done_what = "≡ > Home: the page's screen, the design just saved on it"
 
 
-n_recent_page.done = lambda: (_doc_of_file(S["recent_path"]) is not None
-                              and vv().STATE.get("doc") == _doc_of_file(S["recent_path"]))
-n_recent_page.done_what = "the design chosen on the Recent page open, VR showing it"
-n_recent_page.timeout_s = 60
+def n_tile():
+    """Two trigger pulls on the tile (a double-click, as on the PC), sent as the laser sends them."""
+    tiles, item = _saved_tile()
+    tiles.scrollToItem(item)
+    panel = vv().context().screen.panel
+    x, y = panel.panel_pixel(tiles.viewport().mapTo(panel.widget, tiles.visualItemRect(item).center()))
+    for _ in range(2):
+        panel.on_press("left", x, y)
+        panel.on_release("left", x, y)
 
 
-def n_recent_opened():
-    h.check("N a design chosen on the Recent page opens, and VR shows it",
-            vv().STATE.get("doc") == _doc_of_file(S["recent_path"]), vv().STATE.get("doc"))
-    h.check("N ... the ≡ menu is back on its main page", _menu_state().get("menu_page") == "main",
-            _menu_state().get("menu_page"))
+n_tile.done = lambda: (_doc_of_file(S["saved_path"]) is not None
+                       and vv().STATE.get("doc") == _doc_of_file(S["saved_path"]) and _screen_kind() is None)
+n_tile.done_what = "two trigger pulls on Home's tile: the design open, VR showing it, the screen gone"
+n_tile.timeout_s = 60
+
+
+def n_tile_opened():
+    h.check("N a design's tile on Home opens it, and VR shows it",
+            vv().STATE.get("doc") == _doc_of_file(S["saved_path"]), vv().STATE.get("doc"))
     vv().context().open_panel.name = None
 
 
-n_recent_opened.done = lambda: not _menu_state().get("menu_shown")
-n_recent_opened.done_what = "the ≡ menu closed"
+n_tile_opened.done = lambda: not _menu_state().get("menu_shown")
+n_tile_opened.done_what = "the ≡ menu closed"
 
 
 def n_palette():
@@ -2027,12 +2050,12 @@ def n_folders():
     from fission180 import quest_shell_core as core
 
     h.check("N an export's 'open the folder' only says where the files are", _reported(S["saved_in"]))
-    versions_ui._show_in_folder(S["recent_path"])  # (Show in Folder: the Data Panel's, Home's)
+    versions_ui._show_in_folder(S["saved_path"])  # (Show in Folder: the Data Panel's, Home's)
     scripts_folder = tempfile.mkdtemp(prefix="fission180-quest-script-")
     scripts_ui.open_location({"kind": "script", "path": os.path.join(scripts_folder, "tool.py")})
-    S["where"] = [core.where_text(os.path.dirname(S["recent_path"])), core.where_text(scripts_folder)]
-    h.check("N the browser lists no drawings and offers no Create Drawing", not browser_core.DRAWINGS
-            and "Create Drawing" not in browser_core.menu_for({"kind": "component", "visible": True}))
+    S["where"] = [core.where_text(os.path.dirname(S["saved_path"])), core.where_text(scripts_folder)]
+    h.check("N the browser offers Create Drawing", "Create Drawing" in
+            browser_core.menu_for({"kind": "component", "visible": True}))
 
 
 n_folders.done = lambda: _reported(*S["where"])
@@ -2594,7 +2617,7 @@ def vr_menus_core():
     return core
 
 
-STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n_card, d_ways_out, d_still_on,
+STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n_home, n_card, d_ways_out, d_still_on,
          e_design, n_card_gone, e_quiet_view, e_no_paint,
          e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen,
          f_closed, f_box, f_box_seen, f_box_gone, f_fallback_box, f_fallback_seen, f_fallback_gone, j_menu,
@@ -2607,17 +2630,27 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          p_closed_again, q_viewcube, r_set_aside, s_idle, s_flat, n_refused, n_refused_seen, n_failure,
          n_failure_seen,
          n_sketch, n_tool, n_tool_seen, n_readout, n_readout_seen, n_menu, n_messages, n_messages_seen, n_back,
-         n_closed, n_menu_open, n_menu_main, n_file_page, n_recent_prepare,
-         n_recent_page, n_recent_opened, n_palette, n_palette_seen, n_updates, n_update_offer, n_update_downloading,
+         n_closed, n_menu_open, n_menu_main, n_file_page, n_saved, n_tile, n_tile_opened,
+         n_palette, n_palette_seen, n_updates, n_update_offer, n_update_downloading,
          n_update_again, n_update_later, n_update_skipped, n_update_current, n_update_offline,
          n_update_offline_said, n_export_open,
          n_export_seen, n_print_open, n_print_seen, n_print_saved, n_folders,
          n_folders_said]
 STEPS += quest_journey_steps.STEPS  # (the Quest journey, in a design of its own)
 STEPS += quest_hunt_steps.STEPS  # (what the bug hunt of 2026-12-21 found)
+STEPS += quest_pages_steps.STEPS  # (Home, drawings and circuits on a big screen one moves and resizes)
+STEPS += vr_animation_steps.steps(quest=True)  # (the ANIMATION workspace: its timeline on X, Play, the bars)
+STEPS += quest_manufacture_steps.STEPS  # (a setup, toolpaths, Simulate and the machine's file)
+STEPS += quest_left_out_steps.STEPS  # (Render is on the PC; a design with a scene keeps it)
 STEPS += quest_shaky_steps.STEPS  # (last: sketching with a hand that shakes)
 if os.environ.get("FISSION180_QUEST_ONLY") == "hunt":  # (while working on them)
     STEPS = [c_vr] + quest_hunt_steps.STEPS
+if os.environ.get("FISSION180_QUEST_ONLY") == "pages":
+    STEPS = [c_vr] + quest_pages_steps.STEPS
+if os.environ.get("FISSION180_QUEST_ONLY") == "animation":
+    STEPS = [c_vr] + vr_animation_steps.steps(quest=True) + quest_left_out_steps.STEPS
+if os.environ.get("FISSION180_QUEST_ONLY") == "manufacture":
+    STEPS = [c_vr] + quest_manufacture_steps.STEPS
 if os.environ.get("FISSION180_QUEST_ONLY") == "shaky":
     STEPS = [c_vr] + quest_shaky_steps.STEPS
 h.run("quest_mode", STEPS, paced_by="state")

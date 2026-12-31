@@ -377,6 +377,13 @@ test there only checks that the border is asked for.
   view that raised "Internal C++ object (QTreeView) already deleted" at once, with the view on the
   screen: the child's Python side died with the dialog's temporary Python object. Hold the dialog
   in a variable for as long as the child is used.
+- **PySide: `nextInFocusChain()` makes what it answers a child of the widget asked.** (2026-12-31) The Tab
+  order runs through the window itself, so FreeCAD's main window became, for Python, the child of the last box of a
+  dialog. The dialog closed, and the main window's Python object and all found through it and kept (the tabs'
+  area: the navigation bar, Home) counted as deleted, with the window on the screen. Only
+  `focus_chain.along` asks for the chain, and puts it right after. How it was found: `shiboken6.isValid` of the
+  object after every call (`sys.setprofile`) during the one step, then `shiboken6.dump` (it lists parent and
+  children) in a small program with `QT_QPA_PLATFORM=offscreen`.
 - **Qt keeps its file dialog's columns, history and view mode in `~/.config/QtProject.conf`**
   (QSettings "QtProject", group FileDialog): outside the throw-away FreeCAD profile, so a test of
   Qt's file dialog sees what an earlier run (or a person) left there. A fix to the columns "passed"
