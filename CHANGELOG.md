@@ -108,6 +108,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
   reference could move to another edge or face without a word. It could also happen after dragging the history marker back and forward, or behind a red step.
 - **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern: after opening the design, after Undo or
   Cancel, and when you picked it again on another copy because the step was red. It could move to another copy without a word.
+- **A hole that is moved over the side of its part and back again** keeps its fillet or chamfer. The step stayed red with a lost edge, although the edge
+  was there again.
 - **A closed hollow inside a part** is no longer filled when a step merges the faces of the hollow's own walls. The step ended with an error, or the part
   came out too heavy.
 - **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
