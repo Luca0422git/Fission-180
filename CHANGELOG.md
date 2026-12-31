@@ -52,6 +52,8 @@ worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compil
 
 ### Fixed
 
+- **A Fillet or Chamfer size that FreeCAD's geometry kernel never finishes** no longer freezes Fission, such as a hair more than the radius of the
+  round beside it. It is tried on the side first while you go on, Cancel works at once, and you are told if it does not work.
 - **Thicken and Offset of several faces at once** no longer freeze Fission. Three sides of a plain box could be enough. Corners that are not square come
   out exact.
 - **A suppressed fillet, chamfer or sketch** keeps its edge or face when the design changes several times before it is switched on again.

@@ -1742,8 +1742,8 @@ def problem(obj, broken_before=None):
         return "error", said
     if _repeats_nothing(obj):
         return "warning", (
-            "What it repeated was deleted: its copies stay as they were. Edit it and pick a "
-            "feature again, or delete it."
+            "What it repeated was deleted: its copies stay as they were, and changes to the steps "
+            "before it no longer reach the part. Edit it and pick a feature again, or delete it."
         )
     from . import idle_steps
 
