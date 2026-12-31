@@ -19,6 +19,7 @@ ON_PARTS = ("_known",)
 KEPT = {
     "ai.geometry_facts": ("_KEPT",),
     "blend": ("_INFOS",),
+    "blend_beside": ("_KNOWN", "_TOLD"),
     "blend_seam": ("_NONE_IN",),
     "code_design": ("_READ",),
     "decal": ("_MESHES", "_MASSES"),
@@ -66,6 +67,7 @@ KEPT = {
     "taken_over": ("_ORIGINS",),
     "thread": ("_PARTS",),
     "thread_turns": ("_AXES",),
+    "tries_outside": ("_SENT",),
 }
 
 # ... and these are dictionaries whose names stay: only what stands under them goes (None: under all of them)
@@ -73,7 +75,7 @@ NOTES = {
     # (not "source" and "pick": they are of the blend being made, and go with it. A design closed while one of another
     # design is made in pieces must not take them away: the blend would skip a look at its result)
     "fillet_robust": ("_STATE", ("blockers", "twins", "ungrooved", "between", "refined", "fails", "memo", "suspects",
-                                 "tables", "clean", "passed", "corners", "tokens")),  # fmt: skip
+                                 "tables", "clean", "passed", "corners", "tokens", "told")),  # fmt: skip
     "merge_faces": ("_LAST", None),
     "properties_readout_ui": ("_STATE", ("measured",)),
 }

@@ -94,6 +94,8 @@ _STATE = {
     "twins": [],
     "ungrooved": [],  # the part without its threads' grooves (_without_threads)
     "between": [],  # the part under a thread with the blends since it (_blank_with_blends)
+    "told": [],  # what a program without the steps is told of a part's threads (thread_facts)
+    "given": None,  # and in that program: (the part, what it was told)
     "refined": [],
     "fails": {},  # (part token, kind, sizes) -> True: groups that failed on their own
     "sections": 0,
@@ -1248,9 +1250,8 @@ def _cut_by(step, move=None):
     return tool, again
 
 
-def _reaches_thread(steps, shape, items):
-    """True when a picked edge, or the blend on it, comes near a modeled thread of `steps`
-    (their boxes): elsewhere the threads are not in the blend's way."""
+def _thread_boxes(steps):
+    """The boxes of what the modeled threads of `steps` take away."""
     from . import pattern, thread
 
     boxes = []
@@ -1264,6 +1265,12 @@ def _reaches_thread(steps, shape, items):
             for original, move in _repeated(step) or []:
                 if original.TypeId == "PartDesign::Hole" and _hole_threaded(original):
                     boxes.extend(solid.BoundBox for solid in _cut_by(original, move)[1])
+    return boxes
+
+
+def _reaches_thread(boxes, shape, items):
+    """True when a picked edge, or the blend on it, comes near a modeled thread (_thread_boxes):
+    elsewhere the threads are not in the blend's way."""
     for index, a, b in items:
         edge = _edge(shape, index).BoundBox
         if any(_boxes_meet(edge, box, max(a, b) + ON_TOL) for box in boxes):
@@ -1377,15 +1384,20 @@ def _under_threads(kind, shape, items, tag, once):
     when no thread is near the picked edges or it cannot be built so."""
     import Part
 
-    steps = _history(shape)
-    if not steps:
+    given = _given(shape)
+    steps = _history(shape) if given is None else ()
+    if not steps and given is None:
         return None
     try:
-        if not _reaches_thread(steps, shape, items):
+        if not _reaches_thread(_thread_boxes(steps) if given is None else given["boxes"], shape, items):
             return None
     except Exception:
         return None
-    found = _without_threads(steps, shape)
+    if given is not None and given["under"] is UNSAID:
+        from . import tries_outside
+
+        raise tries_outside.CannotSay()
+    found = _without_threads(steps, shape) if given is None else given["under"]
     if found is None:
         return None
     blank, tools = found
@@ -1423,7 +1435,11 @@ def _through_thread(kind, shape, items, tag, once):
     return result
 
 
-def _on_thread(kind, shape, items, tag, once):
+def _under_its_thread(shape):
+    """(the part `shape` as it is under its modeled thread, the grooves to cut again), or None."""
+    given = _given(shape)
+    if given is not None:
+        return given["on"]
     feature = _thread_source(shape)
     if feature is None:
         return None
@@ -1441,6 +1457,14 @@ def _on_thread(kind, shape, items, tag, once):
         blank = _blank_with_blends(feature, shape, blank, grooves)
         if blank is None:
             return None
+    return blank, grooves
+
+
+def _on_thread(kind, shape, items, tag, once):
+    found = _under_its_thread(shape)
+    if found is None:
+        return None
+    blank, grooves = found
     carried = [_carry_item(shape, item, blank) for item in items]
     carried = _merge([c for c in carried if c is not None])
     return _blend_then_groove(kind, shape, blank, grooves, carried, tag, once)
@@ -1497,6 +1521,20 @@ def _crests_whole(result, shape):
     solid the blend was asked of; its step and those before it are looked through."""
     from . import thread
 
+    try:
+        given = _given(shape)
+        return thread.tidied(result, _crests(shape) if given is None else given["bands"])
+    except Exception as exc:
+        from . import log
+
+        log("the crest of the thread stays in pieces (%s)" % exc)
+        return result
+
+
+def _crests(shape):
+    """What the crests of the modeled threads under `shape` lie on (thread.crest_bands)."""
+    from . import thread
+
     steps, seen = [], set()
     step = _STATE["source"] or _step_of(shape) or _thread_source(shape)
     while step is not None and step.Name not in seen:
@@ -1504,13 +1542,78 @@ def _crests_whole(result, shape):
         if thread.is_thread(step) and step.Modeled and not getattr(step, "Suppressed", False):
             steps.append(step)
         step = getattr(step, "BaseFeature", None)
-    try:
-        return thread.tidied(result, steps) if steps else result
-    except Exception as exc:
-        from . import log
+    return [band for step in steps for band in thread.crest_bands(step)]
 
-        log("the crest of the thread stays in pieces (%s)" % exc)
-        return result
+
+# -- the same in a program that has the part and not its steps ----------------------------------------
+UNSAID = "not looked for: no edge of the blend is near a thread"
+
+
+def thread_facts(shape, names, reach):
+    """What the routes read from the steps under `shape` (source()) about its modeled threads, for the program beside this
+    one, which has only its solid (given): (shapes in one compound, the rest), or None without such a thread. (Without it that
+    program knew no thread, and called each size on the rim of a tapped hole too big, 2026-12-31.) `names`: the edges and
+    faces of the blend, `reach`: how far it goes at most; the part without grooves is made only where that is near."""
+    if _history(shape):
+        boxes = _thread_boxes(_history(shape))
+    elif _thread_source(shape) is not None:
+        boxes = []
+    else:
+        return None
+    around = [blend.element(shape, name) for name in names]
+    near = any(_boxes_meet(one.BoundBox, box, reach) for one in around if one is not None for box in boxes)
+    key = (_shape_key(shape), near)
+    for known, source_shape, found in _STATE["told"]:
+        if known == key and source_shape.isSame(shape):
+            return found
+    import Part
+
+    on, under = _under_its_thread(shape), _without_threads(_history(shape), shape) if near else UNSAID
+    bands = _crests(shape)
+    shapes = list(on or ())
+    if near and under is not None:
+        shapes += [under[0], _compound(under[1])]
+    shapes += [Part.Face(band["surface"]) for band in bands]
+    facts = {
+        "on": on is not None,
+        "under": near and under is not None,
+        "near": near,
+        "boxes": [[b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax] for b in boxes],
+        "bands": [
+            dict(band, surface=None, origin=list(band["origin"]), axis=list(band["axis"])) for band in bands
+        ],
+    }
+    found = _compound(shapes), facts
+    _STATE["told"].insert(0, (key, shape, found))
+    del _STATE["told"][_KEEP_TWINS:]
+    return found
+
+
+@contextlib.contextmanager
+def given(shape, shapes, facts):
+    """In that program, while a blend of `shape` is tried: thread_facts() of it."""
+    import FreeCAD as App
+
+    parts = shapes.SubShapes
+    on = (parts.pop(0), parts.pop(0)) if facts["on"] else None
+    under = None if facts["near"] else UNSAID
+    if facts["under"]:
+        under = parts.pop(0), parts.pop(0).SubShapes
+    boxes = [App.BoundBox(*box) for box in facts["boxes"]]
+    bands = [
+        dict(band, surface=face.Surface, origin=App.Vector(*band["origin"]), axis=App.Vector(*band["axis"]))
+        for band, face in zip(facts["bands"], parts)
+    ]
+    _STATE["given"] = shape, {"on": on, "under": under, "boxes": boxes, "bands": bands}
+    try:
+        yield
+    finally:
+        _STATE["given"] = None
+
+
+def _given(shape):
+    known = _STATE["given"]
+    return known[1] if known is not None and known[0].isSame(shape) else None
 
 
 def _blank_with_blends(feature, shape, blank, grooves):

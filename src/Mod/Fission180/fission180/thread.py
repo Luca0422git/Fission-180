@@ -1349,14 +1349,13 @@ def crest_bands(obj):
     return [band for kind in kinds if kind for band in kind]
 
 
-def tidied(shape, steps):
+def tidied(shape, bands):
     """`shape`, a part whose grooves were cut again (fillet_robust), with the crest of each
-    modeled thread of `steps` as the Thread step has it: one face on a surface of its own. Left
+    modeled thread (`bands`: crest_bands) as the Thread step has it: one face on a surface of its own. Left
     as pieces of a cylinder, the next Refine merged them into one cylinder face that went
     round six times: a cylinder is round only once, so that face lay over itself, and later
     steps went wrong without a word (an M20 bolt chamfered after its thread: a slot across it
     took nothing away, 2026-12-22)."""
-    bands = [band for step in steps for band in crest_bands(step)]
     if not bands:
         return shape
     done = _join(_onto_bands(shape, bands))

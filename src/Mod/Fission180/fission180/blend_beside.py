@@ -296,8 +296,8 @@ def _whole(kind, spec, groups, refs2, route_only):
 
 def question(kind, shape, base, spec, groups, refs2, features, features2, route_only, search=False):
     """(key, tries_outside.ask()'s arguments): fillet_sets.check_blend with these arguments, in the program beside this
-    one. None when that has said it already, or cannot say it: a rule by features, a part with a modeled thread (their steps
-    are here). `search`: one of a search's sizes, not the one the person gave."""
+    one. None when that has said it already, or cannot say it: a rule by features (their steps are here). `search`: one of a
+    search's sizes, not the one the person gave."""
     from . import browser_core, fillet_robust
 
     if features or features2:
@@ -305,26 +305,49 @@ def question(kind, shape, base, spec, groups, refs2, features, features2, route_
     key = _whole(kind, spec, groups, refs2, route_only)
     if any(known[1] == key and known[2] is not None and known[0].isSame(shape) for known in _TOLD):
         return None
-    with fillet_robust.source(base):
-        if fillet_robust._thread_source(shape) is not None:
-            return None
+    try:
+        with fillet_robust.source(base):
+            threads = fillet_robust.thread_facts(shape, _all_along(shape, groups, refs2), 2.0 * _largest(spec))
+    except Exception as exc:
+        log("the threads under a part cannot be told: %s" % exc)
+        return None
     doc = App.ActiveDocument
     unit = browser_core.doc_length_unit(doc) if doc is not None else "mm"
     patience = tries_outside.RISK_S[0] if search else _patience(shape)
     _TOLD.insert(0, [shape, key, None])
     del _TOLD[64:]
-    arguments = [kind, spec, groups, refs2, bool(route_only), unit, patience]
+    arguments = [kind, spec, groups, refs2, bool(route_only), unit, patience] + ([threads[1]] if threads else [])
     # (a size the person gave is worth the time it takes: the window lives, and Cancel ends it)
-    return key, (__name__, "checked", [shape], arguments, None if search else 600.0)
+    return key, (__name__, "checked", [shape] + ([threads[0]] if threads else []), arguments, None if search else 600.0)
 
 
-def checked(shapes, kind, spec, groups, refs2, route_only, unit, patience):
+def _all_along(shape, groups, refs2):
+    """The picked edges and faces, and the edges that go on from them smoothly."""
+    names = [name for group in list(groups) + [refs2] for name in group]
+    near = _near(shape)
+    for name in [name for name in names if name.startswith("Edge")]:
+        names += ["Edge%d" % number for number in near.chain(int(name[4:]))]
+    return list(dict.fromkeys(names))
+
+
+def _largest(spec):
+    """The largest number in it."""
+    if isinstance(spec, dict):
+        spec = list(spec.values())
+    if isinstance(spec, (list, tuple)):
+        return max((_largest(one) for one in spec), default=0.0)
+    return abs(float(spec)) if isinstance(spec, (int, float)) else 0.0
+
+
+def checked(shapes, kind, spec, groups, refs2, route_only, unit, patience, threads=None):
     """question() in the other program: raises why it does not fit."""
-    from . import fillet_sets
+    from . import fillet_robust, fillet_sets
 
     PATIENCE[0], blend.UNIT[0] = patience, unit
     info = blend.info_of(shapes[0])
-    fillet_sets.check_blend(kind, info, None, spec, groups, refs2, [], [], route_only)
+    known = fillet_robust.given(shapes[0], shapes[1], threads) if threads else contextlib.nullcontext()
+    with known:
+        fillet_sets.check_blend(kind, info, None, spec, groups, refs2, [], [], route_only)
 
 
 def heard(key, answer):
