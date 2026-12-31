@@ -51,6 +51,20 @@ def as_sheet(shape, face):
     return _detect(solid, found), solid
 
 
+def from_any_wall(shape):
+    """as_sheet, and the face it was seen from, for a step whose picked face FreeCAD has lost ("?Face3": the sketch was
+    drawn anew). Its number may be the sheet's edge by now, and any wall says the same: the biggest flat faces are tried."""
+    flat = [(-face.Area, index) for index, face in enumerate(shape.Faces, 1) if face.Surface.TypeId == "Part::GeomPlane"]
+    said = None
+    for _area, index in sorted(flat)[:6]:
+        name = "Face%d" % index
+        try:
+            return as_sheet(shape, name) + (name,)
+        except ConvertError as exc:
+            said = said or exc  # (what the biggest one says)
+    raise said or ConvertError("the part has no flat wall any more")
+
+
 def _detect(shape, face):
     """Thickness and bends of the solid seen from face ('FaceN'): checks that it is one
     sheet of even thickness made of flat walls and round bends. Nothing is laid flat (a
@@ -218,8 +232,12 @@ class ConvertFeature:
             if obj.Face:
                 subs = obj.Face[1]
                 subs = [subs] if isinstance(subs, str) else subs
-                face = (subs[0] if subs else "").lstrip("?")
-            info, sheet = as_sheet(base.Shape, face)
+                face = subs[0] if subs else ""
+            if face.startswith("?"):
+                info, sheet, face = from_any_wall(base.Shape)
+                obj.Face = (base, [face])  # (so the timeline does not say that it is gone)
+            else:
+                info, sheet = as_sheet(base.Shape, face)
             if abs(info["thickness"] - obj.Thickness.Value) > 1e-4:
                 raise ConvertError(
                     "the body is %.3f mm thick now, its rule says %.3f mm"

@@ -43,7 +43,7 @@ import json
 
 import FreeCAD as App
 
-from . import extrude
+from . import extrude, stood
 from . import primitives_core as core
 from . import merge_faces
 from . import primitive_sizes, shape_checks
@@ -215,8 +215,8 @@ def frame(ref, options=None):
 def body_placement(obj):
     body = owner_body(obj)
     if body is None or body is obj:
-        return App.Placement()
-    return body.getGlobalPlacement()
+        return stood.loose_place(obj)
+    return stood.place_of(body)
 
 
 def global_frame(ref, options=None):
@@ -398,7 +398,7 @@ def base_shape(body, before=None):
     if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
         return None
     shape = tip.Shape.copy()
-    shape.Placement = body.getGlobalPlacement().multiply(shape.Placement)
+    shape.Placement = stood.place_of(body).multiply(shape.Placement)
     return shape
 
 
@@ -481,7 +481,7 @@ class PlacingPoints:
                 if not bodies.on_screen(obj):
                     continue
                 parent = obj.getParentGeoFeatureGroup()
-                place = parent.getGlobalPlacement() if parent is not None else App.Placement()
+                place = stood.place_of(parent) if parent is not None else App.Placement()
                 self._add(_edge_points(obj), place)
             except Exception:  # (deleted meanwhile, a shape that cannot be read)
                 continue
@@ -829,6 +829,8 @@ def build_step(
         target.insertObject(new, extrude_bodies.insert_point(target, after, feature), True)
     else:
         new = insert(target, type_id, name, before)
+    if feature is not None:
+        extrude._keep_timeline_place(new, feature)
     if hasattr(new, "Refine"):
         new.Refine = True
     if setup_new is not None:
@@ -873,7 +875,7 @@ def local_support(body, feature, ref, helpers, old_helpers):
     if obj.TypeId == "App::Plane":
         role = (getattr(obj, "Role", "") or obj.Name)[:2]
         mine = _origin_plane(body, role)
-        if mine is not None and body_placement(obj).isSame(body.getGlobalPlacement(), 1e-9):
+        if mine is not None and body_placement(obj).isSame(stood.place_of(body), 1e-9):
             return (mine, "")
         return (_origin_plane(body, "XY"), "")
     existing = None
@@ -912,7 +914,7 @@ def attachment_offset(body, support, ref, offset, options=None):
     if support[0] is ref[0] and (support[1] or "") == (ref[1] or ""):
         return lift(ref, options).multiply(offset)
     wanted = global_frame(ref, options).multiply(offset)
-    have = body.getGlobalPlacement().multiply(frame(support))
+    have = stood.place_of(body).multiply(frame(support))
     return have.inverse().multiply(wanted)
 
 
@@ -993,6 +995,7 @@ class PrimitiveFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, lambda: self.tool(obj))
 
     def execute(self, obj):
         kind = KIND_OF_TYPE.get(obj.Fission180Type, "box")
@@ -1008,7 +1011,7 @@ class PrimitiveFeature:
                 "The %s does not overlap the body, so Intersect would leave nothing."
                 % TITLES[kind].lower()
             )
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
     def tool(obj):
@@ -1097,6 +1100,7 @@ def is_ours(feature):
     return kind_of(feature) is not None and bool(load_meta(feature).get("ref"))
 
 
+@stood.asked_for("feature")
 def build(kind, ref, options, feature=None, name=None):
     """Create the primitive, or rebuild `feature` with a new plane/options. Returns the
     step (another object when the operation changed its kind)."""

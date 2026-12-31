@@ -206,8 +206,11 @@ def check_fins():
 
 
 def check_wavy():
-    """A part by code with a rim of 8 waves and a round hole: TechDraw shows the rim as a circle; the sheet must not
-    call it one, and must still give the hole."""
+    """A part by code with a rim of 8 waves and a round hole: plain FreeCAD's TechDraw shows the rim as a circle; the
+    sheet must not call it one, and must still give the hole. Our own program shows the waves (core patch 80), and then
+    nothing is said."""
+    from fission180 import drawing
+
     must("new_design", name="Knob")
     must("code_part", name="Knob", code="""rim = polygon([((20 + cos(8 * a)) * cos(a), (20 + cos(8 * a)) * sin(a))
                for a in [i * 3.75 for i in range(96)]], smooth=True)
@@ -216,7 +219,12 @@ make(rim.extrude(10) - cylinder(8, 10))""")
     _print("\u23008" in text, "the hole's size is there: %s" % text[-420:-200])
     _print("\u230042" not in text and "R42" not in text and "R21" not in text, "the wavy rim gets no diameter")
     text = must("get_drawing")
-    _print("the part's outline is wavy" in text, "and it says that the view shows it wrong")
+    view = next(v for v in drawing.all_views(App.ActiveDocument.getObject("Drawing")) if v.Label == "Top View")
+    rim = max(view.getVisibleEdges(), key=lambda edge: edge.Length)
+    far = [math.hypot(p.x, p.y) / view.Scale for p in rim.discretize(200)]
+    waves = abs(min(far) - 19) < 0.05 and abs(max(far) - 21) < 0.05
+    _print(("the part's outline is wavy" in text) != waves,
+           "it says that the view shows it wrong, or the view shows the waves: %.2f to %.2f" % (min(far), max(far)))
     App.closeDocument(App.ActiveDocument.Name)
 
 

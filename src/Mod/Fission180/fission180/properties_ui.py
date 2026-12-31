@@ -215,7 +215,7 @@ def mesh_analysis(obj):
     return [("Mesh Analysis", [(name, "Yes" if yes else "No") for name, yes in answers])]
 
 
-_MEASURED = {}  # (design, body) -> (the body where it stands, its shape's plain volume, its solids without a mass)
+_MEASURED = {}  # (design, body) -> (the body where it stands, its solids without a mass)
 MEASURED_KEPT = 4096  # bodies
 
 
@@ -245,17 +245,16 @@ def measure_steps(body):
         if kept is None or not kept[0].isEqual(stands):
             # (all of it from the shapes as they are now: the design may change between two pieces, and an
             # Undo brings the very same shape back)
-            own, shape = body.Shape, bodies.global_shape(body, copy=False)
+            shape = bodies.global_shape(body, copy=False)
             solids = yield from _solids_steps(shape)
-            kept = (stands, own.Volume, solids)
+            kept = (stands, solids)
             _keep(key, kept)
     except Exception:
         return []
-    _stands, plain, solids = kept
+    _stands, solids = kept
     total = sum(s["volume"] for s in solids)
-    kg = None if rho is None else plain * rho  # (material.mass, with the volume kept)
-    known = kg is not None and total > 0
-    return [dict(s, mass=(kg * s["volume"] / total) if known else None) for s in solids if s.get("box")]
+    known = rho is not None and total > 0
+    return [dict(s, mass=s["volume"] * rho if known else None) for s in solids if s.get("box")]  # (as material.mass)
 
 
 def _keep(key, kept):

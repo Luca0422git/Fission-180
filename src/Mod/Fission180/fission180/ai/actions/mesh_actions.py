@@ -18,7 +18,7 @@ picked triangles (or their face groups)."""
 import math
 import time
 
-from .. import bridge_core
+from .. import bridge_core, geometry_facts
 from ..executor import UserError, _broken, broke_text, json_result, summary
 from . import action
 
@@ -365,7 +365,7 @@ def convert_mesh(ctx, args):
     seconds = time.perf_counter() - began
     ctx.host.set_active_body(body)
     shape = body.Shape
-    volume = shape.Volume
+    volume = geometry_facts.volume(shape)
     reference = facts.get("volume") or _mesh().volume(m)
     apart = abs(volume - reference) / reference * 100.0 if reference else 0.0
     faces = shape.Faces

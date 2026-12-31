@@ -54,6 +54,9 @@ jobs:
   tests:
     name: tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     # (a repeat run of a few scenarios fits; GitHub's own limit for a job is 6 hours. 120: unit 1/2 took 73
     # minutes on a slow machine, 2026-12-25; the patch release's tests have 120 too)
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.repeat != '1' && 360 || 120 }}
@@ -155,6 +158,13 @@ jobs:
         if: matrix.id == 'base'
         run: python3 tools/fission180/check_waits.py
 
+      # "Re-run failed jobs": of a share of the scenarios only what was red (run_tests.sh --red-of)
+      - name: What was red the last time
+        if: github.run_attempt != 1 && startsWith(matrix.id, 'scenarios-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "fission180-test-output-${{ matrix.id }}" --dir last-time || true
+
       - name: Tests (${{ matrix.part }})
         env:
           REPEAT: ${{ inputs.repeat || '1' }}
@@ -179,6 +189,7 @@ jobs:
             if [ "${REPEAT}" != 1 ]; then extra+=(--repeat "${REPEAT}"); fi
             if [ -n "${ONLY_SCENARIOS}" ]; then extra+=(--scenario "${ONLY_SCENARIOS}"); fi
             if [ -n "${STRESS}" ]; then extra+=("${STRESS}"); fi
+            if [ -z "${trial}" ]; then extra+=(--red-of last-time/scenarios_red.json); fi
           fi
           tools/fission180/run_tests.sh --freecad .fission180-cache/freecad --out test-output ${{ matrix.args }} "${extra[@]}"
 
@@ -194,6 +205,7 @@ jobs:
           name: fission180-test-output-${{ matrix.id }}
           path: test-output/
           retention-days: 14
+          overwrite: true
 
   # The Quest app without a headset (a pretend one in Python: drawing with a hand that shakes,
   # the panels, the number pad, leaving without losing work) and the same app on a phone. About

@@ -27,7 +27,7 @@ parametric the same way).
 
 import FreeCAD as App
 
-from . import bodies, curves, presspull_core as pp
+from . import bodies, curves, presspull_core as pp, stood
 from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
@@ -493,7 +493,7 @@ def _local_target(obj, sub, body):
             "Its target is gone (deleted?). Edit the Replace Face and pick a target."
         )
     if obj.TypeId in PLANE_TYPES or (not sub and obj.TypeId.endswith("Plane")):
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         normal = place.Rotation.multVec(App.Vector(0, 0, 1))
         face = Part.Plane(place.Base, normal).toShape(-1, 1, -1, 1)
     else:
@@ -516,7 +516,7 @@ def _global_face(obj, sub):
     except Exception:
         parent = None
     if parent is not None:
-        place = parent.getGlobalPlacement()
+        place = stood.place_of(parent)
         if not place.isIdentity():
             face.transformShape(place.toMatrix(), True)
     return face
@@ -548,6 +548,7 @@ class ReplaceFaceFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             self._build(obj)
@@ -606,6 +607,7 @@ def check(options):
         raise NeedsPick("Select the target: a face of any body, or a plane.")
 
 
+@stood.asked_for("feature")
 def build(options, feature=None, name="ReplaceFace"):
     """Create the Replace Face step (or update ``feature``). Returns it."""
     options = with_defaults(options)

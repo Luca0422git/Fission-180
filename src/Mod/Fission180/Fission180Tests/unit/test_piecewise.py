@@ -103,3 +103,18 @@ def test_dropped_work_stops_where_it_was():
     next(turns)
     turns.close()
     assert log == [0]
+
+
+def test_the_window_of_a_long_job_is_looked_at_in_work_done_at_once():
+    log, looked = [], []
+    look = lambda: looked.append(len(log))  # noqa: E731
+    piecewise.BETWEEN.append(look)
+    try:
+        assert inner(log, 4) == 40
+        pieces = inner.pieces([], 2)  # (whoever goes from stop to stop looks itself)
+        assert sum(1 for _stop in pieces) == 2
+    finally:
+        piecewise.BETWEEN.remove(look)
+    assert looked == [1, 2, 3, 4]
+    inner(log, 2)
+    assert len(looked) == 4

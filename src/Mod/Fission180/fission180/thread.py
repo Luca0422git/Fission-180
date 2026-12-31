@@ -29,7 +29,7 @@ import math
 
 import FreeCAD as App
 
-from . import thread_core as core
+from . import stood, thread_core as core
 from . import thread_tables as tables
 from . import merge_faces
 
@@ -537,9 +537,13 @@ def _onto_bands(shape, bands):
 def _join(shape):
     """The faces of the thread that lie on one surface joined into one face (their edges kept
     one turn long: see the note above TURNS_PER_FACE); the rest as removeSplitter leaves it."""
+    return merge_faces.comes_back(shape, ["fission180.thread", "join_made"], lambda: join_made([shape]))
+
+
+def join_made(shapes):
     import Part
 
-    keep = []
+    shape, keep = shapes[0], []
     for face in shape.Faces:
         if face.Surface.__class__.__name__ == "BSplineSurface":
             keep.extend(face.Vertexes)
@@ -1349,14 +1353,13 @@ def crest_bands(obj):
     return [band for kind in kinds if kind for band in kind]
 
 
-def tidied(shape, steps):
+def tidied(shape, bands):
     """`shape`, a part whose grooves were cut again (fillet_robust), with the crest of each
-    modeled thread of `steps` as the Thread step has it: one face on a surface of its own. Left
+    modeled thread (`bands`: crest_bands) as the Thread step has it: one face on a surface of its own. Left
     as pieces of a cylinder, the next Refine merged them into one cylinder face that went
     round six times: a cylinder is round only once, so that face lay over itself, and later
     steps went wrong without a word (an M20 bolt chamfered after its thread: a slot across it
     took nothing away, 2026-12-22)."""
-    bands = [band for step in steps for band in crest_bands(step)]
     if not bands:
         return shape
     done = _join(_onto_bands(shape, bands))
@@ -1560,7 +1563,7 @@ def axes_in_design(obj):
     found = []
     try:
         source, names = obj.Faces
-        turn = owner_body(obj).getGlobalPlacement().Rotation
+        turn = stood.place_of(owner_body(obj)).Rotation
         for name in names:
             found.append(turn.multVec(source.Shape.getElement(name.lstrip("?")).Surface.Axis))
     except Exception:

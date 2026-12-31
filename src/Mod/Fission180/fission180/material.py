@@ -1073,7 +1073,9 @@ def mass(body):
     label, rho = effective(body)
     if rho is None or not bodies.has_solid(body):
         return None
-    return body.Shape.Volume * rho
+    from . import mass_exact
+
+    return mass_exact.volume(body.Shape) * rho  # (FreeCAD's own: up to twice too much for a spring or a hose)
 
 
 # A mesh body's Physical Material (Autodesk help, "Mesh properties reference": a mesh body has
@@ -1202,14 +1204,14 @@ def _remember_user_material(body, row):
         setattr(body, USER_PROP, "")
 
 
-def restore_user_materials(doc):
+def restore_user_materials(doc, among=None):
     """A design opened where its bodies' own materials are not in the User library (another
     computer): they are made again from what the bodies keep, and given back. Returns the
-    bodies fixed."""
+    bodies fixed. `among`: only these bodies are looked at."""
     import json
 
     fixed = []
-    for body in bodies.list_bodies(doc):
+    for body in bodies.list_bodies(doc) if among is None else among:
         text = getattr(body, USER_PROP, "") if USER_PROP in body.PropertiesList else ""
         if not text:
             continue

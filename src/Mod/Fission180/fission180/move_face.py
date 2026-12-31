@@ -24,7 +24,7 @@ Move of bodies (move.FORMULA_PROPS, move.follow_formulas).
 
 import FreeCAD as App
 
-from . import bodies, merge_faces, move
+from . import bodies, merge_faces, move, stood
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "MoveFace"
@@ -232,6 +232,8 @@ def _move_open(shape, faces, place):
 class MoveFaceFeature:
     """The Move step of faces. Saved as "fission180.move_face.MoveFaceFeature"."""
 
+    MOVES_IN_DESIGN = True  # (stood.py)
+
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
@@ -253,6 +255,7 @@ class MoveFaceFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             self._build(obj)
@@ -291,7 +294,7 @@ class MoveFaceFeature:
                     "the Move and pick the faces again." % name.lstrip("?")
                 )
         notes = []
-        result = move_faces(shape, faces, obj.Movement, notes)
+        result = move_faces(shape, faces, stood.as_meant(obj.Movement), notes)
         self.note = " ".join(notes)  # shown by the dialog
         obj.Shape = bodies.to_local(result, body)
         try:

@@ -3,7 +3,8 @@
 
 The same design as headless/red_step_users_check.py, changed once with a rounding that fails and once without that
 rounding: analyses, sections, the overlap, decals and drawing views draw the same, and Measure and the body's
-Properties read the same."""
+Properties read the same. The drawing's sheet is seen by nobody at first: beside a red step it waits as it does without
+one (2026-12-30: there it was drawn at each change), and is right when it is read. Then once more with the sheet in front."""
 
 import FreeCAD as App
 
@@ -45,12 +46,26 @@ def drawn(made):
 
 
 def idle():
-    """The window has done what it does after a recompute, and TechDraw has drawn the views."""
-    from fission180 import drawing_exploded, drawing_ui, timeline_ops
+    """The window has done what it does after a recompute, and TechDraw has drawn the views, but those that wait."""
+    from fission180 import drawing_exploded, drawing_late, drawing_ui, timeline_ops
 
     if timeline_ops._guard["observer"]._pending or drawing_ui.hlr_busy() or drawing_exploded.STALE:
         return False
+    if drawing_late._drawing or any(drawing_late.waiting(p) and drawing_late.seen(p) for p in [S["made"]["page"]]):
+        return False
     return not h.busy()
+
+
+class Drawn:
+    """Which views TechDraw really drew."""
+
+    names = []
+
+    def slotRecomputedObject(self, obj):
+        from fission180 import drawing, drawing_late
+
+        if drawing.is_view(obj) and not drawing_late.held():
+            self.names.append(obj.Name)
 
 
 def make(name, red):
@@ -68,10 +83,17 @@ def change():
     if S["red"]:
         S["made"]["rounding"].Radius = 1000.0
     S["made"]["block"].Length = 30
+    Drawn.names.clear()
     App.ActiveDocument.recompute()  # (nothing else: the window does the rest itself)
 
 
 def read():
+    from fission180 import drawing_late
+
+    design = "beside a red step" if S["red"] else "without one"
+    waits = drawing_late._waits.get(drawing_late._key(S["made"]["page"]), ())
+    h.check("a sheet nobody sees waits, %s" % design, not Drawn.names and {"BaseView", "ProjectedView"} <= set(waits), (Drawn.names, waits))
+    h.check("it is drawn when it is read, %s" % design, drawing_late.ready(S["made"]["page"]) and "BaseView" in Drawn.names, Drawn.names)
     left = [o.Name for o in App.ActiveDocument.Objects if "Touched" in o.State and "Invalid" not in o.State
             and not o.TypeId.startswith("TechDraw::")]  # fmt: skip  (a view drawn by itself stays marked)
     h.check("nothing waits for another recompute", not left, left)
@@ -80,7 +102,31 @@ def read():
     S["Red" if S["red"] else "Plain"] = facts
 
 
+def to_sheet():
+    """The sheet in front, as a double click on it does."""
+    from fission180 import drawing_ui
+
+    drawing_ui.open_drawing(S["made"]["page"])
+
+
+def change_seen():
+    from fission180 import drawing_late
+
+    h.check("the sheet is seen", drawing_late.seen(S["made"]["page"]))
+    Drawn.names.clear()
+    S["made"]["block"].Length = 26
+    App.ActiveDocument.recompute()
+
+
+def read_seen():
+    facts = S["Red" if S["red"] else "Plain"]
+    for name in ("front", "side"):
+        facts[name + " in sight"] = same.view_box(S["made"][name])
+    h.check("the sheet in front was drawn", "BaseView" in Drawn.names, Drawn.names)
+
+
 def with_red():
+    App.addDocumentObserver(S.setdefault("drawn", Drawn()))
     make("Red", True)
 
 
@@ -89,7 +135,9 @@ def plain():
 
 
 def compared():
+    App.removeDocumentObserver(S["drawn"])
     red, want = S["Red"], S["Plain"]
+    h.check("the view in sight shows the last change", want["front in sight"][:2] == [-13.0, 13.0], want["front in sight"])
     there = [k for k, v in want.items() if k.startswith("drawn ") and v]
     h.check("things are drawn", len(there) >= 8, there)
     for key in want:
@@ -105,6 +153,12 @@ def again(step, name):
 
 
 changed, looked, changed_plain, looked_plain = again(change, "changed"), again(read, "looked"), again(change, "changed_plain"), again(read, "looked_plain")
-for one in (changed, looked, changed_plain, looked_plain):
+seen, changed_seen, looked_seen = again(to_sheet, "seen"), again(change_seen, "changed_seen"), again(read_seen, "looked_seen")
+seen_plain, changed_seen_plain, looked_seen_plain = (
+    again(to_sheet, "seen_plain"), again(change_seen, "changed_seen_plain"), again(read_seen, "looked_seen_plain")
+)  # fmt: skip
+red = [changed, looked, seen, changed_seen, looked_seen]
+without = [changed_plain, looked_plain, seen_plain, changed_seen_plain, looked_seen_plain]
+for one in red + without:
     one.ready = idle
-h.run("red_step_analyses", [with_red, changed, looked, plain, changed_plain, looked_plain, compared], paced_by="state")
+h.run("red_step_analyses", [with_red, *red, plain, *without, compared], paced_by="state")

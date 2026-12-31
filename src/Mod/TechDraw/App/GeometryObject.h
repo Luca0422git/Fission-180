@@ -30,6 +30,7 @@
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,12 @@ public:
     void setFocus(double f) { m_focus = f; }
     double getFocus() { return m_focus; }
     void setScrubCount(int count) { m_scrubCount = count; }
+    // FISSION180: the middle, on the page and from the middle of the view, of each part that is not drawn because its
+    // outline was not found (core-patches.md #84)
+    const std::vector<Base::Vector3d>& partsLeftOut() const { return m_leftOut; }
+    /// FISSION180: the view is about to be deleted. When this returns, projectShape() does not ask it any more, also
+    /// on another thread (core-patches.md #85)
+    void forgetView();
 
 
     void pruneVertexGeom(Base::Vector3d center, double radius);
@@ -165,6 +172,9 @@ protected:
     double m_focus;
     bool m_usePolygonHLR;
     int m_scrubCount;
+    std::vector<Base::Vector3d> m_leftOut;
+    std::mutex m_viewMutex;  // (held only while the view's settings are read)
+    bool m_viewIsGone {false};
 };
 
 using GeometryObjectPtr = std::shared_ptr<GeometryObject>;

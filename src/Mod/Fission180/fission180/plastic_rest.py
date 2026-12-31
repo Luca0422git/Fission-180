@@ -21,7 +21,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, curves, extrude, warn
+from . import bodies, curves, extrude, stood, warn
 from . import merge_faces
 
 FP_TYPE = "PartDesign::FeaturePython"
@@ -350,6 +350,7 @@ class RestFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             compute(obj)
@@ -407,7 +408,7 @@ def profile_plane(refs):
     sketch = refs[0][0]
     if not curves.is_sketch(sketch):
         raise RestError("Pick a closed profile of a sketch.")
-    placement = sketch.getGlobalPlacement()
+    placement = stood.place_of(sketch)
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     normal.normalize()
     return sketch, App.Vector(placement.Base), normal

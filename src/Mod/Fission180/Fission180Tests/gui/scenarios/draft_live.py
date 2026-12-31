@@ -244,7 +244,7 @@ def exact_ok(label, volume=None):
         h.check("%s: its volume" % label, sd.close(got.Volume, volume), (got.Volume, volume))
 
 
-def drag(to_deg, label, hold_ms=600, moves=30, check=True):
+def drag(to_deg, label, hold_ms=600, moves=30, check=True, calm_s=None):
     """Turn the angle disc to `to_deg` with the button held; samples after every move."""
     p = panel()
     if p is None or p.handle is None:
@@ -285,6 +285,7 @@ def drag(to_deg, label, hold_ms=600, moves=30, check=True):
         every_ms=16,
         hold_ms=hold_ms,
         sample=sample,
+        calm_s=calm_s,
     )
     S["drag"].run()
 
@@ -615,7 +616,11 @@ def steep_open():
 def steep_drag():
     # past what fits, not known yet: the picture follows (nothing tells it apart before the
     # exact solid is tried) until the mouse rests; the limit is looked for then
-    drag(20.0, "past the steepest angle", hold_ms=1500, check=False)
+    # (about ten drafts from 8 to 11.3 degrees, 5 s of work each: the walls cross the holes)
+    drag(20.0, "past the steepest angle", hold_ms=1500, check=False, calm_s=220)
+
+
+steep_drag.timeout_s = 240
 
 
 def steep_dragged():
@@ -627,7 +632,9 @@ def steep_dragged():
         except Exception:
             pass
     angle = float(p.options.get("angle", 0.0)) if p else 0.0
-    h.check("held at the steepest angle that fits (6-8 deg)", 6.0 <= angle < 8.0, angle)
+    # (11.31: there the r 6 corners of the block, 30 high, come to a point at the top. The walls go through the
+    # chamfered holes from 8 on: draft_cells_check "rim" holds that against an exact part)
+    h.check("held at the steepest angle that fits (11.3 deg)", 11.2 <= angle < 11.31, angle)
     h.check("said so", p is not None and p.limits.note.startswith("Largest"), p and p.limits.note)
     h.check("the handle is there too", p is not None and abs(p.handle.angle() - angle) < 0.05)
     h.check("the picture is gone", p is not None and not (p._live and p._live.shown))
@@ -659,7 +666,7 @@ def steep_again():
         and (top < wall or (abs(wall - limit) < 1e-9 and top <= limit + 1e-9)),
         (max(angles) if angles else None, max(shown) if shown else None, limit, wall),
     )
-    h.check("held at the steepest angle again", 6.0 <= limit < 8.0, limit)
+    h.check("held at the steepest angle again", 11.2 <= limit < 11.31, limit)
     if p is not None:
         try:
             del p._preview

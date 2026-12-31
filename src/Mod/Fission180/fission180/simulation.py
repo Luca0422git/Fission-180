@@ -54,7 +54,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, body_gap, change_log, log, warn
+from . import bodies, body_gap, change_log, log, mass_exact, warn
 from . import shape_box, shape_id, shape_print
 from . import simulation_balance
 from . import simulation_core as core
@@ -1678,9 +1678,10 @@ def _measured(study, found, key):
         _MEASURED.clear()
     for body, row in zip(found, key[0]):
         at = (study.Document.Name, row, more)
-        if at not in _MEASURED:
-            _MEASURED[at] = body_gap.Measured(simplify.shape_of(study, body))
-        out.append(_MEASURED[at])
+        made = _MEASURED.get(at)  # (a design may be closed meanwhile, which empties it: let_go)
+        if made is None:
+            made = _MEASURED[at] = body_gap.Measured(simplify.shape_of(study, body))
+        out.append(made)
     return out
 
 
@@ -4643,8 +4644,8 @@ def _thin_wall_note(femmesh, owners, groups, sample=2000):
     nodes = femmesh.Nodes
     rows = []
     for label, owned, elements in rows_in:
-        volume = sum(b.Shape.Volume for b in owned)
-        area = sum(b.Shape.Area for b in owned)
+        volume = sum(mass_exact.volume(b.Shape) for b in owned)
+        area = sum(mass_exact.area(b.Shape) for b in owned)
         if area <= 0 or volume <= 0:
             continue
         step = max(1, len(elements) // sample)

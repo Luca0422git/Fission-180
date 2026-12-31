@@ -38,8 +38,8 @@ import json
 
 import FreeCAD as App
 
-from . import curves, extrude
-from . import merge_faces
+from . import bodies, curves, extrude, stood
+from . import blend_beside, merge_faces
 
 KINDS = ("rib", "web")
 SIDES = ("symmetric", "one_side")
@@ -127,7 +127,7 @@ def plane_of(sketch):
     """(a point, unit normal) of a sketch's plane, global. A sketch on the Front plane that
     counts Fusion's way (extrude.fusion_side) has its normal turned round, as for Extrude:
     One Side goes away from the front, where a positive extrude of such a sketch went."""
-    placement = sketch.getGlobalPlacement()
+    placement = stood.place_of(sketch)
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     normal.normalize()
     return App.Vector(placement.Base), normal * extrude.fusion_side(sketch)
@@ -478,7 +478,7 @@ def _pull(options, default, sketch):
             raise RibError("Pull direction: %s" % exc)
         body = owner_body(sketch)
         if body is not None:
-            pull = body.getGlobalPlacement().Rotation.multVec(pull)
+            pull = stood.place_of(body).Rotation.multVec(pull)
     else:
         pull = App.Vector(default)
     pull.normalize()
@@ -865,7 +865,7 @@ def join(base, tool, options, refine=True):
         if not edges:
             raise RibError("The %s meets the part nowhere a fillet can go." % word(options))
         try:
-            rounded = result.makeFillet(radius, edges)
+            rounded = blend_beside.round_edges(result, edges, radius)
             ok = rounded.isValid() and rounded.Solids and rounded.Volume > result.Volume - 1e-9
         except Exception:
             ok = False
@@ -962,6 +962,7 @@ class RibFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base_feature = obj.BaseFeature
         base = None
@@ -977,13 +978,13 @@ class RibFeature:
         result = join(base, tool, options, refine=obj.Refine)
         body = owner_body(obj)
         if body is not None:
-            inverse = body.getGlobalPlacement().inverse()
+            inverse = stood.place_of(body).inverse()
             if not inverse.isIdentity():
                 result = result.copy()
                 result.transformShape(inverse.toMatrix(), True)
         if result.isNull() or not result.Solids:
             raise RibError("The %s could not be joined to the part." % word(options))
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     def dumps(self):
         return None
@@ -1043,6 +1044,7 @@ def _attach_view_provider(obj):
 
 
 # -- building ----------------------------------------------------------------------------------------------
+@stood.asked_for("feature")
 def build(refs, options, name=None, feature=None, hide=True):
     """Create the rib / web, or rebuild `feature` with new curves / options."""
     options = options_with_defaults(options)

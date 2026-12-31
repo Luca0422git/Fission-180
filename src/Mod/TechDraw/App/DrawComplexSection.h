@@ -57,7 +57,9 @@ class TechDrawExport DrawComplexSection: public DrawViewSection
 
 public:
     DrawComplexSection();
-    ~DrawComplexSection() override = default;
+    ~DrawComplexSection() override;  // FISSION180: core-patches.md #85
+    void endJobs() override;
+    void endReaders() override;
 
 //NOLINTBEGIN
     App::PropertyLink CuttingToolWireObject;

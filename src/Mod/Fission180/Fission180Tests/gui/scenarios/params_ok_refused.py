@@ -7,7 +7,8 @@ A  "nope" typed for w and OK clicked at once, without Enter: the dialog stays an
    click ended the cell, the value was refused, and the same click closed the dialog with the
    reason). OK again closes it. 0 the same: the Extrude would break.
 B  Nothing was changed, so there is nothing to undo: Ctrl+Z takes back the step before (w was
-   made), not an empty "Change Parameters".
+   made), not an empty "Change Parameters". Nor does anything wait to be computed: the next change
+   built the part twice.
 C  30 typed and OK clicked at once: 30 mm, one undo step.
 D  A comment typed, then Cancel: the comment is as it was.
 """
@@ -106,7 +107,11 @@ ok.done_what = "the Parameters dialog closed"
 
 
 def b_undo_list():
+    from fission180 import edit_marker
+
     h.check("B: no empty undo step", list(doc().UndoNames) == s["undo"], doc().UndoNames)
+    waits = [o.Name for o in edit_marker._to_compute(doc())]
+    h.check("B: nothing is left for the next change to compute", not waits, waits)
     h.check("B: the part is whole", abs(h.solid_volume() - 24000) < 1e-3, h.solid_volume())
 
 

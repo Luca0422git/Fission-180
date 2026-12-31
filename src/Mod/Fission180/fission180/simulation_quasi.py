@@ -7,7 +7,7 @@ it and the solver never finds back. The rules and what was measured: simulation_
 
 import math
 
-from . import log
+from . import log, mass_exact
 from . import simulation_bends as bends
 from . import simulation_contact_core as contact
 from . import simulation_core as core
@@ -65,7 +65,7 @@ class Quasi(simulation_motion.Moving):
             for n in nodes:
                 far = max(far, float(((held - np.array(plain.nodes[n])) ** 2).sum(axis=1).min()) ** 0.5)
             mine = [solids[k - 1] for k, body in enumerate(job._owners, 1) if body.Name == name]
-            size = sum(s.Volume for s in mine), sum(s.Area for s in mine)
+            size = sum(map(mass_exact.volume, mine)), sum(map(mass_exact.area, mine))
             log("simulation: %s can touch %.4g mm from where it is held, 2 V / A %.4g mm"
                 % (name, far, 2.0 * size[0] / size[1]))  # fmt: skip
             if contact.gives_way(far, *size):

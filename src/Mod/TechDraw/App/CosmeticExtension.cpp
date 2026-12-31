@@ -112,6 +112,11 @@ void CosmeticExtension::clearCosmeticVertexes()
 /// add the cosmetic verts in the property list to view's vertex geometry list
 void CosmeticExtension::addCosmeticVertexesToGeom()
 {
+    // FISSION180: here and below: a view that is not computed yet has no geometry to add to or to
+    // take from; the null pointer in its place ended the program (core-patches.md #74)
+    if (!getOwner()->getGeometryObject()) {
+        return;
+    }
     const std::vector<TechDraw::CosmeticVertex*> cVerts = CosmeticVertexes.getValues();
     for (auto& cv : cVerts) {
         double scale = getOwner()->getScale();
@@ -130,6 +135,9 @@ int CosmeticExtension::add1CVToGV(const std::string& tag)
         Base::Console().message("CE::add1CVToGV - cv %s not found\n", tag.c_str());
         return 0;
     }
+    if (!getOwner()->getGeometryObject()) {
+        return 0;
+    }
     double scale = getOwner()->getScale();
     double rotDegrees = getOwner()->Rotation.getValue();
     Base::Vector3d cvPosition = cv->rotatedAndScaled(scale, rotDegrees);
@@ -141,6 +149,9 @@ int CosmeticExtension::add1CVToGV(const std::string& tag)
 /// update the parent view's vertex geometry with all the cosmetic vertices in the list property
 void CosmeticExtension::refreshCVGeoms()
 {
+    if (!getOwner()->getGeometryObject()) {
+        return;
+    }
     std::vector<TechDraw::VertexPtr> gVerts = getOwner()->getVertexGeometry();
     std::vector<TechDraw::VertexPtr> newGVerts;
     for (auto& gv : gVerts) {
@@ -282,6 +293,9 @@ void CosmeticExtension::clearCosmeticEdges()
 /// add the cosmetic edges to geometry edge list
 void CosmeticExtension::addCosmeticEdgesToGeom()
 {
+    if (!getOwner()->getGeometryObject()) {
+        return;
+    }
     const std::vector<TechDraw::CosmeticEdge*> cEdges = CosmeticEdges.getValues();
     for (auto& ce : cEdges) {
         double scale = getOwner()->getScale();
@@ -302,6 +316,9 @@ int CosmeticExtension::add1CEToGE(const std::string& tag)
         Base::Console().message("CEx::add1CEToGE 2 - ce %s not found\n", tag.c_str());
         return -1;
     }
+    if (!getOwner()->getGeometryObject()) {
+        return -1;
+    }
     double scale = getOwner()->getScale();
     double rotDegrees = getOwner()->Rotation.getValue();
     TechDraw::BaseGeomPtr scaledGeom = ce->scaledAndRotatedGeometry(scale, rotDegrees);
@@ -313,6 +330,9 @@ int CosmeticExtension::add1CEToGE(const std::string& tag)
 /// update Edge geometry with current CE's
 void CosmeticExtension::refreshCEGeoms()
 {
+    if (!getOwner()->getGeometryObject()) {
+        return;
+    }
     std::vector<TechDraw::BaseGeomPtr> gEdges = getOwner()->getEdgeGeometry();
     std::vector<TechDraw::BaseGeomPtr> oldGEdges;
     for (auto& ge : gEdges) {
@@ -429,7 +449,7 @@ void CosmeticExtension::clearCenterLines()
 int CosmeticExtension::add1CLToGE(const std::string& tag)
 {
     TechDraw::CenterLine* cl = getCenterLine(tag);
-    if (!cl) {
+    if (!cl || !getOwner()->getGeometryObject()) {
         return -1;
     }
     TechDraw::BaseGeomPtr scaledGeom = cl->scaledAndRotatedGeometry(getOwner());
@@ -441,6 +461,9 @@ int CosmeticExtension::add1CLToGE(const std::string& tag)
 //update Edge geometry with current CL's
 void CosmeticExtension::refreshCLGeoms()
 {
+    if (!getOwner()->getGeometryObject()) {
+        return;
+    }
     std::vector<TechDraw::BaseGeomPtr> gEdges = getOwner()->getEdgeGeometry();
     std::vector<TechDraw::BaseGeomPtr> newGEdges;
     for (auto& ge : gEdges) {
@@ -455,6 +478,9 @@ void CosmeticExtension::refreshCLGeoms()
 //add the center lines to geometry Edges list
 void CosmeticExtension::addCenterLinesToGeom()
 {
+    if (!getOwner()->getGeometryObject()) {
+        return;
+    }
     const std::vector<TechDraw::CenterLine*> lines = CenterLines.getValues();
     for (auto& cl : lines) {
         TechDraw::BaseGeomPtr scaledGeom = cl->scaledAndRotatedGeometry(getOwner());

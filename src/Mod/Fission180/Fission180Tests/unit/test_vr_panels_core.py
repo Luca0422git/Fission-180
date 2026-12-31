@@ -346,6 +346,22 @@ class Tiles(unittest.TestCase):
                 self.assertTrue(0 < r - l <= side * 1.25 + 1 and 0 < b - t <= side * 1.25 + 1, (l, t, r, b))
 
 
+class PictureFirst(unittest.TestCase):
+    def pictures(self, times):
+        """Whether each picture that begins at these times (and ends a little later) draws panels."""
+        one, out = core.PictureFirst(), []
+        for now in times:
+            out.append(not one.put_off(now))
+            one.ended(now + 0.005)
+        return out
+
+    def test_the_picture_after_a_long_work_comes_first(self):
+        self.assertEqual(self.pictures([0.0, 0.014, 0.028, 0.5, 0.514, 0.528]), [True, True, True, False, True, True])
+
+    def test_never_twice_running(self):
+        self.assertEqual(self.pictures([0.0, 1.0, 2.0, 3.0, 4.0]), [True, False, True, False, True])
+
+
 class Typing(unittest.TestCase):
     def test_note(self):
         self.assertTrue(core.needs_typed_name("save_file"))

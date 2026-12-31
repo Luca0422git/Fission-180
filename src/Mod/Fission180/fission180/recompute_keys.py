@@ -19,6 +19,8 @@ import time
 
 import FreeCAD as App
 
+from . import in_pieces
+
 PARAMS = "User parameter:BaseApp/Preferences/Document"
 KEY = "CanAbortRecompute"
 LONG_S = [5.0]  # (a list: the tests set it)
@@ -45,6 +47,7 @@ class _Watch:
     def __init__(self):
         self.off = None  # the document whose recompute runs with the setting off
         self.began = {}  # design's name -> when its recompute began
+        self.pieces = {}  # design's name -> how long the pieces of its recompute took until now (in_pieces.py)
 
     def slotBeforeRecomputeDocument(self, doc):
         try:
@@ -62,8 +65,11 @@ class _Watch:
         try:
             began = self.began.pop(doc.Name, None)
             if began is not None:
-                times = _took.setdefault(doc.Name, collections.deque(maxlen=RECENT))
-                times.append(time.monotonic() - began)
+                took = time.monotonic() - began + self.pieces.pop(doc.Name, 0.0)
+                if in_pieces.unfinished(doc):
+                    self.pieces[doc.Name] = took
+                else:
+                    _took.setdefault(doc.Name, collections.deque(maxlen=RECENT)).append(took)
             if self.off == doc.Name:
                 self._back()
         except Exception:
@@ -72,6 +78,7 @@ class _Watch:
     def slotDeletedDocument(self, doc):
         try:
             self.began.pop(doc.Name, None)
+            self.pieces.pop(doc.Name, None)
             _took.pop(doc.Name, None)
         except Exception:
             pass

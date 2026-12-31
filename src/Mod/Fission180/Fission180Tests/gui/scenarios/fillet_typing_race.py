@@ -6,7 +6,7 @@ the red text stayed, OK did nothing). Only real input.
 
 On the front top edge of a 100 x 100 x 5 plate (Constant: and on its back top edge, in a second
 selection set), at each gap of blend_race_steps (before the first preview, the search started,
-two builds in, the search ended):
+two builds in, the search ended; Variable: while the first is still tried in the program beside):
 
   * Constant, two sets: set 1's Radius 50, then set 2's Radius 2 (the sets picked with Up /
     Down in the list): set 1 held at the largest radius that fits, "Set 1 Radius: 50 mm does
@@ -90,6 +90,7 @@ CASES = [
         (0, "start", "Start Radius", start_radius, "50"),
         (0, "end", "End Radius", end_radius, "1"),
         radius_type("Variable"),
+        gaps=r.GAPS + (r.TRIED,),
     ),
     r.Case(
         "fillet variable point",
@@ -98,6 +99,7 @@ CASES = [
         (0, "pt0", "Radius point 1", point_radius, "2"),
         variable_with_point,
         more=point_made,
+        gaps=r.GAPS + (r.TRIED,),
     ),
     r.Case(
         "fillet asymmetric",
@@ -120,7 +122,7 @@ CASES = [
 
 steps = r.plate_steps("FilletTypingRace")
 for _case in CASES:
-    for _gap in r.GAPS:
+    for _gap in _case.gaps:
         steps += r.round_of(_case, _gap)
 
 h.run("fillet_typing_race", steps, paced_by="state")

@@ -23,10 +23,12 @@
  ***************************************************************************/
 
 
+#include <cmath>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeShell.hxx>
 #include <Geom_BSplineSurface.hxx>
 #include <Geom_Geometry.hxx>
+#include <Geom_Plane.hxx>
 #include <Geom_Surface.hxx>
 #include <GeomAPI_IntSS.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
@@ -156,7 +158,30 @@ PyObject* GeometrySurfacePy::toShell(PyObject* args, PyObject* kwds) const
     Handle(Geom_Surface) s = Handle(Geom_Surface)::DownCast(g);
     try {
         if (!s.IsNull()) {
+            // FISSION180: a surface that goes on for ever (a cylinder, a cone, a swept line)
+            // ended the program; only a plane can be a shell without an end
+            auto endless = [&s](double u1, double u2, double v1, double v2) {
+                if (s->IsKind(STANDARD_TYPE(Geom_Plane))) {
+                    return false;
+                }
+                for (double at : {u1, u2, v1, v2}) {
+                    if (std::isnan(at) || Precision::IsInfinite(at)) {
+                        PyErr_SetString(
+                            PyExc_ValueError,
+                            "This surface has no end: Bounds=(u1, u2, v1, v2) must say where the "
+                            "shell ends"
+                        );
+                        return true;
+                    }
+                }
+                return false;
+            };
             if (segm) {
+                double u1, u2, v1, v2;
+                s->Bounds(u1, u2, v1, v2);
+                if (endless(u1, u2, v1, v2)) {
+                    return nullptr;
+                }
                 Standard_Boolean segment = Base::asBoolean(segm);
                 BRepBuilderAPI_MakeShell mkBuilder(s, segment);
                 TopoDS_Shape sh = mkBuilder.Shape();
@@ -174,6 +199,9 @@ PyObject* GeometrySurfacePy::toShell(PyObject* args, PyObject* kwds) const
                     v2 = double(Py::Float(tuple[3]));
                 }
 
+                if (endless(u1, u2, v1, v2)) {
+                    return nullptr;
+                }
                 BRepBuilderAPI_MakeShell mkBuilder(s, u1, u2, v1, v2);
                 TopoDS_Shape sh = mkBuilder.Shape();
                 return new TopoShapeShellPy(new TopoShape(sh));

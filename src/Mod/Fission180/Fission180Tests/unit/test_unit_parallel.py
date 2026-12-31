@@ -28,6 +28,7 @@ FILES = {
     "test_broken.py": "import not_a_module\n",
     "test_skips.py": HEAD + "self.skipTest('no FreeCAD')\n",
     "test_alone.py": "ALONE = True\n" + HEAD + "self.assertTrue(True)\n",
+    "test_patient.py": HEAD + "import subprocess; self.assertTrue(hasattr(subprocess.run, '__wrapped__'))\n",
     "test_plain.py": "import pytest\n\n\n@pytest.mark.parametrize('n', (1, 2))\ndef test_it(n):\n    assert n\n\n\n"
     "@pytest.mark.skipif(True, reason='x')\ndef test_not():\n    pass\n",
     "test_plain_bad.py": "def test_good():\n    pass\n\n\ndef test_it():\n    assert 1 == 2, 'one is not two'\n",
@@ -129,6 +130,19 @@ class Runner(unittest.TestCase):
         with up.Diary(every=0.0, say=lambda line, flush: said.set()):
             self.assertTrue(said.wait(30))
         self.assertIsNone(up.memory_left("/no/such/file"))
+
+    def test_a_test_has_patience_with_the_programs_it_starts(self):
+        """A limit of a minute or more is for a program that hangs, and is longer where the files run side by side."""
+        import unit_one
+
+        asked = []
+        run = unit_one.patient(lambda *_a, timeout=None, **_k: asked.append(timeout), 3)
+        for limit in (None, 0, 5, 60, 900):
+            run(["x"], timeout=limit)
+        run(["x"])
+        self.assertEqual(asked, [None, 0, 5, 180, 2700, None])
+        code, said = self.play("test_patient.py")
+        self.assertEqual(code, 0, said)
 
     def test_side_by_side_the_solver_gets_one_processor(self):
         with mock.patch.dict(os.environ):

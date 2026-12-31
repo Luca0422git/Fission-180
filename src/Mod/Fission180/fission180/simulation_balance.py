@@ -11,6 +11,7 @@ stresses alone look fine.
 
 Forces in N, moments in N mm. compare and sentence are pure Python."""
 
+from . import mass_exact
 from . import simulation_core as core
 from . import simulation_motion_core as motion
 
@@ -333,14 +334,10 @@ def _on_mass(study, label, kind, field, shapes):
         found = shapes.get("densities", {}).get(body.Name)
         props = props if found is None else dict(props, density=found)
         for solid, part in simulation.lattices.weighed(study, body, shape):
-            density, c = _tonnes(props) * part, list(solid.CenterOfMass)
-            mass = density * solid.Volume
-            own = solid.MatrixOfInertia  # (about its middle, for a density of 1)
-            own = [
-                (own.A11, own.A12, own.A13),
-                (own.A21, own.A22, own.A23),
-                (own.A31, own.A32, own.A33),
-            ]
+            found = mass_exact.solid_properties(solid)
+            density, c = _tonnes(props) * part, list(found["center"])
+            mass = density * found["volume"]
+            own = found["inertia"]  # (about its middle, for a density of 1)
             half = (own[0][0] + own[1][1] + own[2][2]) / 2.0
             p = [
                 [

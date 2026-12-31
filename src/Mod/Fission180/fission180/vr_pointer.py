@@ -541,6 +541,12 @@ class Pointer:
         gl = self.widget()
         if gl is None or self.camera is None or name in self.held:
             return
+        if name == "left" and not self.busy:
+            # bodies that still show their old picture while a preview is computed: the press finds the new ones. (The
+            # click's own filter does the same, but with the pointer's camera in the view: held_picture.py)
+            held = sys.modules.get(__package__ + ".held_picture")
+            if held is not None:
+                held.finish_now()
         if not self.held:
             self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed (the drawn laser)
             aim = self.hand if self.hand is not None else (self.ray[:2] if self.ray is not None else None)

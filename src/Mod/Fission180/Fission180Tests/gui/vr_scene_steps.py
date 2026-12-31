@@ -788,6 +788,12 @@ def look_at_origin():
 def s5_axes_seen():
     """The sketch's two axis lines: until 2026-12-23 they had no ends in VR (nothing was drawn, or
     a line to anywhere)."""
+    from fission180 import sketch_mode, vr_grid
+
+    grid, session = vr_grid._STATE["root"], vr_grid._STATE["session"]
+    near = vr_grid._grid_in(sketch_mode.edit_root(session.view, {})) if session is not None else None
+    h.check("S5 the grid drawn for VR is found among what is edited, without a walk through all of the design",
+            grid is not None and near is not None and int(grid.this) == int(near.this), (grid, near))
     picture = W["pictures"].get("vr-sketch-axes")
     if picture is None:
         return

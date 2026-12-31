@@ -38,6 +38,7 @@
 
 #include "HLRBRep/HLRBRep_AlgoPy.h"
 #include "HLRBRep/HLRBRep_AlgoPy.cpp"
+#include "HlrUpdate.h"
 #include "TopoShapePy.h"
 #include "Tools.h"
 
@@ -276,6 +277,12 @@ PyObject* HLRBRep_AlgoPy::initEdgeStatus(PyObject* args)
         return nullptr;
     }
 
+    // FISSION180: before update() there is nothing to set and the program ended
+    if (getHLRBRep_AlgoPtr()->DataStructure().IsNull()) {
+        PyErr_SetString(PyExc_RuntimeError, "There are no edges yet: call update() first");
+        return nullptr;
+    }
+
     getHLRBRep_AlgoPtr()->InitEdgeStatus();
     Py_Return;
 }
@@ -286,7 +293,7 @@ PyObject* HLRBRep_AlgoPy::update(PyObject* args)
         return nullptr;
     }
 
-    getHLRBRep_AlgoPtr()->Update();
+    updateHlr(*getHLRBRep_AlgoPtr());  // FISSION180: core-patches.md #84
     Py_Return;
 }
 

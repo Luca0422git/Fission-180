@@ -531,14 +531,14 @@ def draw_again(view, gone):
     if not gone and not drawing_drawn.waits(view):
         drawing_drawn.nothing_to_draw(view)
         return
-    if App.GuiUp:
-        from . import drawing_exploded
-
-        drawing_exploded.STALE.add((view.Document.Name, view.Name))
     try:
         view.recompute()
     except Exception as exc:
         log("%s not drawn again: %s" % (view.Label, exc))
+    if App.GuiUp and drawing_drawn.lost(view):
+        from . import drawing_exploded
+
+        drawing_exploded.STALE.add((view.Document.Name, view.Name))
 
 
 def _signature(lines):

@@ -136,17 +136,21 @@ def code_part(ctx, args):
     text, read = _program(args, now["code"])
     given = dict(args.get("values") or {})
 
-    # a first run tells which values there are; a second one has the values given
+    # a first run tells which values there are, and ends once it has met those given; a second one has them. (It went to
+    # its end, so a program of 10 s took 20 with one value given.) A step whose program stays knows them already.
     options = _options(ctx, args, step, now)
-    seen = code_step.view(doc, step, options, components.active_component(doc))
-    result = code_run.run(text, now["values"], design=seen)
+    known = code_step.params_of(step) if step is not None and text == now["code"] else []
+    if not given or not set(given) <= {one["name"] for one in known}:
+        seen = code_step.view(doc, step, options, components.active_component(doc))
+        result = code_run.run(text, now["values"], design=seen, learn=given)
+        known = result.params
     values = dict(now["values"])
     formulas = dict(now["formulas"])
     if given:
-        if result.shape is None and not result.params:
+        if not known and result.shape is None:
             raise UserError(_mistake(text, result) + read)
         try:
-            typed, tied = code_step.typed_values(doc, result.params, given)
+            typed, tied = code_step.typed_values(doc, known, given)
         except code_step.CodeStepError as exc:
             raise UserError("Not done: %s Nothing was changed." % exc)
         for name in typed:

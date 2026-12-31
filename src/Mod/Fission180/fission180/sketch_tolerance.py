@@ -21,6 +21,8 @@ try:
 except ImportError:  # (undo_fast's ledger is tested without FreeCAD)
     App = None
 
+from . import in_pieces
+
 EXACT = 1e-6
 _own = {}  # {(document, sketch): how loose its own compute left it}
 _alone = []  # the sketches being computed without what is made from them (alone)
@@ -131,7 +133,8 @@ class _Watch:
 
     def slotBeforeRecomputeDocument(self, doc):
         try:
-            before_compute(doc)
+            if not in_pieces.later(doc):  # (the first piece looked at all that waits)
+                before_compute(doc)
         except Exception as exc:
             from . import warn
 
@@ -148,6 +151,8 @@ class _Watch:
             pass
 
     def slotRecomputedDocument(self, doc):
+        if in_pieces.unfinished(doc):
+            return
         _mending.pop(doc.Name, None)
         try:
             names = self.computed.pop(doc.Name, None)

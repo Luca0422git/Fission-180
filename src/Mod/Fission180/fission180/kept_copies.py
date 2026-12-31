@@ -97,6 +97,12 @@ def _sizes(shape):
         yield one.CenterOfMass, one.Area
 
 
+def _finds(shape, names):
+    """Every name in `names` {name: element} is that element's in `shape`. (A corner may have two names: the list
+    of them holds only one, and not always the same one, but both are found.)"""
+    return names == shape.ElementMap or all(shape.getElementName(name) == what for name, what in names.items())
+
+
 def _as_first(first, copy):
     """Computes the binder `copy`. True when it then has the shape of its original, which is what the steps that stand
     on it were copied with (FreeCAD brings a binder up to date as it copies it), and the names it was given."""
@@ -108,7 +114,7 @@ def _as_first(first, copy):
     after = copy.Shape
     if any(len(getattr(before, kind)) != len(getattr(after, kind)) for kind in ("Vertexes", "Edges", "Faces")):
         return False
-    return names == after.ElementMap and all(
+    return _finds(after, names) and all(
         a.isEqual(b, 1e-9) and abs(m - n) <= 1e-9 * max(1.0, m)
         for (a, m), (b, n) in zip(_sizes(before), _sizes(after))
     )

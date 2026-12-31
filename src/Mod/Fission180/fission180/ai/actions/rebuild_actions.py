@@ -6,6 +6,7 @@ fission180/recognize.py (describe), the same code as the window's Rebuild comman
 (rebuild_ui.py). start and finish are one undo step each; describe and compare change
 nothing."""
 
+from .. import geometry_facts
 from ..executor import UserError, json_result
 from . import action
 
@@ -134,7 +135,7 @@ def start_rebuild(ctx, args):
             ref.SourceLabel,
             ref.Name,
             shape.countElement("Face"),  # counted, no list of faces made
-            _num(sum(s.Volume for s in shape.Solids)),
+            _num(geometry_facts.volume(shape) if shape.Solids else 0.0),
             _size(shape),
             ("; " + note) if note else "",
             target.Label if target is not None else "?",
@@ -421,7 +422,7 @@ def _volumes_only(ref, target, careful):
     rebuilt = 0.0
     try:
         if body is not None and bodies.has_solid(body):
-            rebuilt = body.Shape.Volume
+            rebuilt = geometry_facts.volume(body.Shape)
     except Exception:
         rebuilt = 0.0
     return {
@@ -430,7 +431,7 @@ def _volumes_only(ref, target, careful):
         "facet_copying": True,
         "compared": False,
         "volume": {
-            "reference": round(sum(s.Volume for s in shape.Solids), 6),
+            "reference": round(geometry_facts.volume(shape) if shape.Solids else 0.0, 6),
             "rebuilt": round(rebuilt, 6),
         },
         "done": False,

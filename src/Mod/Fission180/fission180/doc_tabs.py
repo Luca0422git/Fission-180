@@ -148,16 +148,19 @@ class DocumentTabs(QtWidgets.QTabBar):
         try:
             hide_mdi_tabs(True)  # (a new tab bar after a view mode change)
             items, current = self.entries()
-            texts = [self.tabText(i) for i in range(self.count())]
-            if texts != [t for t, _i in items]:
-                while self.count():
-                    self.removeTab(0)
-                for text, icon in items:
+            # (each tab is kept and gets its new name: all were made anew when a title changed, a design marked as
+            # changed or saved, and a press on an x just then was lost, as its button was another one when let go)
+            for i, (text, icon) in enumerate(items):
+                if i >= self.count():
                     self.setTabToolTip(self.addTab(icon, text), text)
-            else:  # (the same tabs in a new look: Home's icon kept the old look's colour)
-                for i, (_text, icon) in enumerate(items):
-                    if self._icons[i : i + 1] != [icon.cacheKey()]:
-                        self.setTabIcon(i, icon)
+                    continue
+                if self.tabText(i) != text:
+                    self.setTabText(i, text)
+                    self.setTabToolTip(i, text)
+                if self._icons[i : i + 1] != [icon.cacheKey()]:  # (Home's icon kept the old look's colour)
+                    self.setTabIcon(i, icon)
+            while self.count() > len(items):
+                self.removeTab(self.count() - 1)
             self._icons = [icon.cacheKey() for _text, icon in items]
             if 0 <= current < self.count() and self.currentIndex() != current:
                 self.setCurrentIndex(current)

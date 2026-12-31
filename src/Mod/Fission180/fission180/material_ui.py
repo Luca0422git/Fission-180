@@ -22,7 +22,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, design_units, material, pointer, properties_core
+from . import bodies, bodies_gui, design_units, mass_exact, material, pointer, properties_core
 from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
@@ -342,7 +342,7 @@ class MaterialPanel(BodyPanel):
         kept = self._volumes.get(body.Name)
         if kept is not None and kept[0].isEqual(shape):
             return kept[1]
-        volume = shape.Volume
+        volume = mass_exact.volume(shape)
         self._volumes[body.Name] = (shape, volume)
         return volume
 

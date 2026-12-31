@@ -3,7 +3,7 @@
 "printed": {body name: settings}) and what a solve does with them. The rules and the numbers with
 their sources are in simulation_print_core.py."""
 
-from . import bodies
+from . import bodies, mass_exact
 from . import simulation_core as core
 from . import simulation_print_core as print_core
 
@@ -72,7 +72,7 @@ def rough_share(body, opts):
                 lies = 0.5
             level += face.Area * lies
             upright += face.Area * (1.0 - lies**2) ** 0.5
-        found = print_core.rough_share(shape.Volume, upright, level, opts)
+        found = print_core.rough_share(mass_exact.volume(shape), upright, level, opts)
         if key is None:
             return found
         if len(_SHARES) > 200:

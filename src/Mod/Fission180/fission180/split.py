@@ -30,7 +30,7 @@ import functools
 import FreeCAD as App
 import Part
 
-from . import bodies, flat_faces, made_bodies, split_core
+from . import bodies, flat_faces, made_bodies, split_core, stood
 
 TYPE = "PartDesign::FeaturePython"
 PIECE_TYPE = "Part::FeaturePython"
@@ -85,7 +85,7 @@ def tool_shape(tool, extend, around, fit=False):
     obj, sub = tool
     size = max(around.BoundBox.DiagonalLength, 1.0) * 4.0 + _far(obj, around)
     if obj.TypeId in PLANE_TYPES:
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         normal = place.Rotation.multVec(App.Vector(0, 0, 1))
         return _plane_face(place.Base, normal, around, size, fit)
     if obj.TypeId == "Sketcher::SketchObject":
@@ -127,7 +127,7 @@ def _sketch_tool(sketch, sub, extend, around, size, fit=False):
     """A sketch curve cuts straight through, along the sketch's normal (Fusion). Extend
     Splitting Tool: a line is taken as its whole plane, an arc as its whole cylinder."""
     edge = _global_face(sketch, sub)
-    normal = sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+    normal = stood.place_of(sketch).Rotation.multVec(App.Vector(0, 0, 1))
     curve = edge.Curve
     if fit:
         around = _with(around, edge)
@@ -174,7 +174,7 @@ def _box(shape):
 def _far(obj, around):
     """How far the tool is from the shape (an endless plane must still reach it)."""
     try:
-        return around.BoundBox.Center.Length + obj.getGlobalPlacement().Base.Length
+        return around.BoundBox.Center.Length + stood.place_of(obj).Base.Length
     except Exception:
         return 0.0
 
@@ -214,14 +214,9 @@ def _global_face(obj, sub):
             "Split Body and pick the splitting tool again."
         )
     face = face.copy()
-    try:
-        parent = obj.getParentGeoFeatureGroup()
-    except Exception:
-        parent = None
-    if parent is not None:
-        place = parent.getGlobalPlacement()
-        if not place.isIdentity():
-            face.transformShape(place.toMatrix(), True)
+    place = stood.frame_of(obj)
+    if not place.isIdentity():
+        face.transformShape(place.toMatrix(), True)
     return face
 
 
@@ -369,6 +364,57 @@ def order(pieces, centers=None):
     return out + left
 
 
+def move_pieces(step, move):
+    """`step` is to split the same shape somewhere else: the pieces it holds and remembers (order) lie there too."""
+    if not step.OtherPieces.isNull():
+        step.OtherPieces = bodies.moved_by(step.OtherPieces, move)
+    for prop in [p for p in ("Fission180Split", "Fission180Pieces") if p in step.PropertiesList]:  # (extrude_pieces)
+        meta = bodies.load_meta(step, prop)
+        if meta.get("centers"):
+            meta["centers"] = [list(move.multVec(App.Vector(*center))) for center in meta["centers"]]
+            if meta.get("at"):
+                meta["at"] = list(move.multiply(_place(meta["at"])).toMatrix().A)
+            bodies.save_meta(step, prop, meta)
+
+
+def _place(numbers):
+    return App.Placement(App.Matrix(*numbers))
+
+
+def remember(step, prop, pieces, body, **more):
+    """Which piece goes to which body (order): where each lies in the design, and where the split body stood then."""
+    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    centers = [list(p.CenterOfMass) for p in pieces]
+    bodies.save_meta(step, prop, {"v": 1, "centers": centers, "at": list(place.toMatrix().A), **more})
+
+
+def in_order(step, prop, pieces, body):
+    """`pieces` (design coordinates) as `step` gave them to its bodies before, wherever its body stands by now. (The
+    halves changed places when their component was moved by half the body and computed again, until 2026-12-30.)"""
+    meta = bodies.load_meta(step, prop) if step is not None else {}
+    centers = [App.Vector(*center) for center in meta.get("centers") or []]
+    if not centers:
+        return order(pieces)
+    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    if meta.get("at"):
+        moved = place.multiply(_place(meta["at"]).inverse())
+        return order(pieces, [moved.multVec(center) for center in centers])
+    found = order(pieces, centers)
+    # made before "at" was kept: the piece it gives its own body is the one that body has now, else it was moved
+    have = [place.multVec(solid.CenterOfMass) for solid in step.Shape.Solids]
+    if not have:
+        return found
+
+    def off(piece):
+        return min((piece.CenterOfMass - center).Length for center in have)
+
+    own = min(found, key=off)
+    if own is found[0] or off(own) > off(found[0]) - 1e-6:
+        return found
+    by = own.CenterOfMass - centers[0]
+    return order(pieces, [center + by for center in centers])
+
+
 # -- the features ---------------------------------------------------------------------------------
 class SplitFeature:
     """The Split Body step in the body that is split. Saved as "fission180.split.SplitFeature"."""
@@ -400,23 +446,21 @@ class SplitFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         body = bodies.body_of(obj)
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or base.Shape.countElement("Face") == 0:
             raise SplitError("There is no body before this step to split.")
         refs = feature_tools(obj)
-        if not refs:
-            raise SplitError(
-                "Its splitting tool is gone (deleted?). Edit the Split Body and pick a tool."
-            )
+        if tools_missing(obj):
+            raise SplitError(tool_gone(refs))
         shape = bodies.global_shape(base)
         tools = [tool_shape(ref, bool(obj.Extend), shape) for ref in refs]
         pieces, untouched = split_parts(shape, tools)
         if len(pieces) < 2:
             raise SplitError(not_in_two(obj.Extend))
-        meta = bodies.load_meta(obj, META)
-        pieces = order(pieces, meta.get("centers"))
+        pieces = in_order(obj, META, pieces, body)
         refine = bool(obj.Refine) and bool(shape.Solids)  # surface pieces keep their faces
         first = bodies.as_result([pieces[0]] + untouched, refine)
         obj.Shape = bodies.to_local(first, body)
@@ -447,6 +491,7 @@ class SplitPiece:
             )
         bodies.hide_from_timeline(obj)
 
+    @stood.lays
     def execute(self, obj):
         split = obj.Split
         if split is None:
@@ -454,6 +499,8 @@ class SplitPiece:
         if made_bodies.off_of(obj):
             obj.Shape = Part.Shape()  # (the split is suppressed: there is no such piece)
             return
+        if "Invalid" in split.State and not obj.Shape.isNull():
+            return  # (in error the split keeps its pieces: each where it is in its body, moved since or not)
         others = _pieces_in(split.OtherPieces)
         if obj.Index - 1 >= len(others):
             return  # fewer pieces now: keeps its last shape (the dialog says so)
@@ -461,6 +508,9 @@ class SplitPiece:
         # body in a moved component would otherwise be moved twice: components-2).
         body = piece_body(obj)
         piece = others[obj.Index - 1]
+        since = bodies.moved_since(obj, body, split)
+        if since is not None:
+            piece = bodies.moved_by(piece, since.inverse())
         obj.Shape = bodies.to_local(piece, body) if body is not None else piece.copy()
         from . import sheetmetal
 
@@ -556,6 +606,25 @@ def not_in_two(extend):
     )
 
 
+def tools_missing(step):
+    """True when something `step` splits with was deleted."""
+    return len(feature_tools(step)) < (bodies.load_meta(step, META).get("tools") or 1)
+
+
+def tool_gone(others):
+    """Why a split does not go on when what it was split with was deleted. `others`: the tools it still has."""
+    if not others:
+        return (
+            "What it was split with is gone (deleted?): the pieces stay as they were. Edit the Split Body and pick a "
+            "splitting tool."
+        )
+    return (
+        "One of its splitting tools is gone (deleted?): the pieces stay as they were. Edit the Split Body: pick that "
+        "one again, or press OK to split without it."
+    )
+
+
+@stood.asked_for("feature")
 def preview_pieces(options, feature=None):
     """The pieces the split makes now, in order (design coordinates)."""
     options = with_defaults(options)
@@ -566,10 +635,10 @@ def preview_pieces(options, feature=None):
     pieces, _untouched = split_parts(shape, tools)
     if len(pieces) < 2:
         raise SplitError(not_in_two(options["extend"]))
-    meta = bodies.load_meta(feature, META) if feature is not None else {}
-    return order(pieces, meta.get("centers"))
+    return in_order(feature, META, pieces, body)
 
 
+@stood.asked_for("feature")
 def tool_preview(options, feature=None):
     """The splitting tool(s) as the dialog draws them in red (design coordinates): with
     Extend Splitting Tool a face's whole plane or cylinder, cut down to the body to split
@@ -626,9 +695,7 @@ def build(options, feature=None, name="SplitBody"):
         feature.MoreTools = [(obj, [sub]) for obj, sub in more]
     if bool(feature.Extend) != bool(options["extend"]):
         feature.Extend = bool(options["extend"])
-    # Remembered in design coordinates: the pieces are matched in the same frame.
-    centers = [list(p.CenterOfMass) for p in pieces]
-    bodies.save_meta(feature, META, {"v": 1, "centers": centers})
+    remember(feature, META, pieces, body, tools=len(links))
     _sync_bodies(feature, len(pieces) - 1)
     return feature
 

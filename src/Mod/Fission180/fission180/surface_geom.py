@@ -16,7 +16,7 @@ import math
 import FreeCAD as App
 import Part
 
-from . import kernel_offset
+from . import kernel_offset, runs_through, thick_rim, tries_outside
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 from . import merge_faces
@@ -1659,7 +1659,10 @@ def _anchored(curves, wire, faces, vs):
 
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
-def patch(boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5):
+def patch(
+    boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5, beside=None,
+    closer=False,
+):
     """Fusion's Patch: a surface filling closed boundary loops.
 
     boundary: [(edge, support face or None[, order[, weight]])]; a support face (the face of a body
@@ -1668,7 +1671,9 @@ def patch(boundary, continuity="connected", interior=(), points=(), reverse=Fals
     2: Group Edges off) replaces `continuity` for that edge. interior: curves the patch
     must pass through; points: Part.Vertex / App.Vector it must pass through. weight: Fusion's
     Tangency Weight (surface_patch_weight.py), a weight per edge replaces it. reverse:
-    Fusion's Reverse Normal in the Patch dialog (the patch faces the other way)."""
+    Fusion's Reverse Normal in the Patch dialog (the patch faces the other way). beside: a list
+    that takes how far (mm) the patch passes beside its inner curves and points, for each loop.
+    closer: see _fill."""
     group = core.CONTINUITY[continuity]
     weights = [float(weight) if len(b) < 4 or b[3] is None else float(b[3]) for b in boundary]
     boundary = [(b[0], b[1], group if len(b) < 3 or b[2] is None else int(b[2])) for b in boundary]
@@ -1695,8 +1700,11 @@ def patch(boundary, continuity="connected", interior=(), points=(), reverse=Fals
     if result is None:
         faces = []
         for wire in wires:
-            face = _fill(wire, boundary, order, interior, points)
-            faces.append(_weighed(face, wire, boundary, weights, order, interior, points))
+            face, off = _fill(wire, boundary, order, interior, points, closer)
+            face, off = _weighed(face, off, wire, boundary, weights, order, interior, points, closer)
+            faces.append(face)
+            if beside is not None:
+                beside.append(off)
         result = compound(faces)
     if reverse:
         result = result.copy()
@@ -1753,13 +1761,95 @@ def _off_the_boundary(edge, wire):
         return edge
 
 
-def _fill(wire, boundary, order, interior, points):
+# How far a patch may pass beside its inner curves and points (mm) before other settings are tried,
+# and before the step says it.
+MISS = 0.01
+# OpenCASCADE's filling with other settings, tried in this order when the usual one passes beside an
+# inner curve (2026-12-30: up to 0.4 mm on a 20 mm square, and the face was valid) or comes out broken
+# with one. First more rounds and more room for the same surface: a curve close to an edge. Then the
+# surface that bends least (degree 2) in place of the one that changes its bend least (3): a curve that
+# starts in a corner of the boundary, where the usual one swings up and down (a flat L sank 2 mm). More
+# rounds than these gain nothing and take up to a minute.
+OTHER_WAYS = (
+    {"NbIter": 3, "MaxSegments": 40},
+    {"Degree": 2, "NbPtsOnCur": 30, "MaxSegments": 100},
+)
+WAVES = 1.02  # another way that holds the curve with this much more surface only waves more
+NEAR = 0.001  # of the patch's size: what is taken in place of a broken one is not further beside
+
+
+class PatchBroken(SurfaceError):
+    """OpenCASCADE gave no whole surface."""
+
+
+def _fill(wire, boundary, order, interior, points, closer=False):
+    """(the patch in one loop, how far it passes beside its inner curves and points). One that holds
+    them is the usual filling, always the same; else, with `closer`, the nearest that the other
+    settings give. Without: the usual one all the same (a patch of a design from before 2026-12-30: a
+    shell on it may not stand the sharper bend where a curve starts in a corner), if there is one."""
+    refused = None
+    try:
+        face = _filled(wire, boundary, order, interior, points)
+        off, most = _missed(face, interior, points), WAVES * face.Area
+    except PatchBroken as exc:
+        if not interior and not points:
+            raise
+        face, off, most, refused = None, NEAR * wire.copy(False).BoundBox.DiagonalLength, None, exc
+    if face is not None and (off <= MISS or not closer):
+        return face, off
+    for way in OTHER_WAYS:
+        try:
+            other = _filled(wire, boundary, order, interior, points, way)
+            now = _missed(other, interior, points)
+        except Exception:
+            continue  # (this one does not work here)
+        if most is not None and other.Area > most:
+            continue
+        if now <= MISS:
+            return other, now
+        if now < 0.8 * off:  # (no change of the surface for next to nothing)
+            face, off = other, now
+    if face is None:
+        raise refused
+    return face, off
+
+
+# Where along an inner curve the patch is measured: evenly, and closer near its ends, where a patch
+# passes beside a curve that starts in a corner of the boundary most. (Not in the last hundredth: such
+# a curve is given to the filling without its last 0.5 %, _off_the_boundary, the boundary holds the
+# patch there.)
+_PLACES = sorted({0.01, 0.99} | {i / 40.0 for i in range(41)})
+
+
+def _missed(face, interior, points):
+    """How far (mm) the patch passes beside its inner curves and points, where they lie over it (a
+    rail of another loop, or one that goes on past the boundary, says nothing here)."""
+    spots = [vec(p.Point if hasattr(p, "Point") else p) for p in points]
+    for edge in interior:
+        first, last = edge.FirstParameter, edge.LastParameter
+        spots += [edge.valueAt(first + (last - first) * at) for at in _PLACES]
+    worst = 0.0
+    for spot in spots:
+        try:
+            off, _where, on = face.distToShape(Part.Vertex(spot))
+            if off <= worst:
+                continue
+            # (nearest to an edge: over the patch or beside all of it?)
+            over = off <= MISS or on[0][0] == "Face"
+            if over or face.isPartOfDomain(*face.Surface.parameter(spot)):
+                worst = off
+        except Exception:
+            continue  # (a place that cannot be measured is no reason against the patch)
+    return worst
+
+
+def _filled(wire, boundary, order, interior, points, way=None):
     if any(o >= 2 and f is not None for _e, f, o in boundary) and not g2_available():
         raise SurfaceError(
             "Curvature continuity cannot be reached along these edges: this program passes it to "
             "OpenCASCADE as a setting OpenCASCADE ignores. Use Continuity Tangent."
         )
-    mk = Part.BRepOffsetAPI.MakeFilling()
+    mk = Part.BRepOffsetAPI.MakeFilling(**(way or {}))
     for edge in wire.OrderedEdges:
         support, own = None, 0
         for e, f, o in boundary:
@@ -1784,15 +1874,15 @@ def _fill(wire, boundary, order, interior, points):
                 "Continuity Connected, or patch a smaller opening."
                 % ("tangent" if order == 1 else "curvature-continuous", exc)
             )
-        raise SurfaceError("The boundary cannot be patched (%s)." % exc)
+        raise PatchBroken("The boundary cannot be patched (%s)." % exc)
     face = shape.Faces[0] if shape.Faces else None
     if face is None or not face.isValid():
         if order == 0:
-            raise SurfaceError(
+            raise PatchBroken(
                 "The patch came out broken: this boundary%s cannot be filled with one smooth "
                 "surface." % (" with its inner curves and points" if interior or points else "")
             )
-        raise SurfaceError("The patch came out broken. Try Continuity Connected.")
+        raise PatchBroken("The patch came out broken. Try Continuity Connected.")
     if order > 0 and any(f is not None and o > 0 for _e, f, o in boundary):
         # OpenCASCADE's patch bends a flat sheet along its normal: it cannot turn to meet
         # walls that rise square to it (a cylinder's rim), and then silently stays flat.
@@ -1862,7 +1952,7 @@ def _bend_off(face, boundary):
     return worst
 
 
-def _weighed(face, wire, boundary, weights, order, interior=(), points=()):
+def _weighed(face, off, wire, boundary, weights, order, interior=(), points=(), closer=False):
     """The patch with the Tangency Weight of its edges (surface_patch_weight.py). Interior rails
     and points hold: the patch goes through them lowered by what the weight then lifts it."""
     from . import surface_patch_weight
@@ -1875,11 +1965,11 @@ def _weighed(face, wire, boundary, weights, order, interior=(), points=()):
             own.append((edge, weight))
             smooth.append((edge, support, own_order))
     if all(abs(w - surface_patch_weight.START) < 1e-9 for _e, w in own):
-        return face
+        return face, off
     flat = plane_of([wire])
     base, normal = None, None
     if flat is None:
-        base = _fill(wire, [(e, None, 0) for e, _f, _o in boundary], 0, (), ())
+        base, _off = _fill(wire, [(e, None, 0) for e, _f, _o in boundary], 0, (), ())
         points = [e.valueAt(e.FirstParameter) for e in wire.OrderedEdges]
         points = wire.discretize(64) if len(points) < 64 else points
         normal = App.Vector()
@@ -1888,7 +1978,7 @@ def _weighed(face, wire, boundary, weights, order, interior=(), points=()):
     held = list(interior) + list(points)
     try:
         up = flat[1] if flat else normal
-        plain = _fill(wire, boundary, order, (), ()) if held else face
+        plain = _fill(wire, boundary, order, (), ())[0] if held else face
         bent = any(o > 1 for _e, _f, o in smooth)
         made = surface_patch_weight.weighted(plain, flat, base, own, up, bent)
         if held:
@@ -1897,10 +1987,10 @@ def _weighed(face, wire, boundary, weights, order, interior=(), points=()):
             spots = [
                 lifted.lowered(vec(p.Point if hasattr(p, "Point") else p)) for p in points
             ]
-            face = _fill(wire, boundary, order, rails, spots)
+            face, off = _fill(wire, boundary, order, rails, spots, closer)
             made = lifted.lift(face)
-        off = _tangency_off(made, [(e, f) for e, f, _o in smooth])
-        fine = made.isValid() and off <= max(
+        turned = _tangency_off(made, [(e, f) for e, f, _o in smooth])
+        fine = made.isValid() and turned <= max(
             TANGENCY_TOLERANCE, 1.5 * _tangency_off(face, [(e, f) for e, f, _o in smooth])
         )
     except Exception:
@@ -1909,7 +1999,7 @@ def _weighed(face, wire, boundary, weights, order, interior=(), points=()):
         raise SurfaceError(
             "The patch cannot take this Tangency Weight here. Use a weight nearer to 0.5."
         )
-    return made
+    return made, off
 
 
 def _tangency_off(face, boundary):
@@ -2119,11 +2209,14 @@ def _meet(pa, ta, pb, tb, inside=False):
 
 
 # -- CREATE: Offset --------------------------------------------------------------------------------
-def offset_faces(faces, distance, offset_type="sharp"):
+def offset_faces(faces, distance, offset_type="sharp", doubts=None):
     """New surfaces `distance` from the faces (positive along each face's normal). Offset
     Type Sharp: where the offset faces part at a convex corner they are carried on until
     they meet (OpenCASCADE's intersection join); Rounded: an arc of the distance about the
-    corner fills the gap (arc join)."""
+    corner fills the gap (arc join).
+
+    `doubts`: a list, for a step of a design from before: it is made as it was then, and what is wrong with it goes
+    in there, in words, where it is refused else."""
     if not faces:
         raise NeedsPick("Select the faces to offset.")
     d = float(distance)
@@ -2147,8 +2240,11 @@ def offset_faces(faces, distance, offset_type="sharp"):
                     "These faces cannot be offset by %g mm: %s. Use a smaller distance."
                     % (d, folded)
                 )
+            result = _corners_right(piece, result, d, join, doubts)
         except SurfaceError:
             raise
+        except tries_outside.Fatal:
+            raise SurfaceError(NEVER_ENDS % ("offset", d, "distance"))
         except Exception as exc:
             probe = math.copysign(min(OFFSET_PROBE, abs(d) / 2.0), d)
             if not _offsets_at(piece, probe, join) and not _offsets_at(piece, probe, 2 - join):
@@ -2174,6 +2270,38 @@ def offset_faces(faces, distance, offset_type="sharp"):
     return surface_result(sew(out))
 
 
+BESIDE = 0.02  # mm: a corner that may be farther from where it belongs is not left without a word
+BESIDE_ITS_PLACE = (
+    "One corner of the %s would be up to %.2g mm beside its place: FreeCAD's geometry kernel cannot join these faces "
+    "there. %s"
+)
+
+
+def _corners_right(piece, result, d, join, doubts):
+    """`result`, the offset of `piece`, with its corners where its edges end. (Where faces do not meet the rim squarely,
+    the top and a side of a hexagon, OpenCASCADE puts one corner half way between the two ends there.)"""
+    off = thick_rim.loose(result, piece)
+    if not off:
+        return result
+    if doubts is None and join == 2:
+        try:
+            return thick_rim.opened(piece, d)
+        except tries_outside.Later:
+            raise
+        except Exception:
+            pass  # (as it is, then)
+    if off > BESIDE:
+        other = "Try Offset Type Rounded Offset, or offset" if join == 2 else "Offset"
+        _doubt(doubts, BESIDE_ITS_PLACE % ("offset surface", off, other + " the faces one by one."))
+    return result
+
+
+def _doubt(doubts, words):
+    if doubts is None:
+        raise SurfaceError(words)
+    doubts.append(words)
+
+
 def _sharp_offset(piece, d):
     """OpenCASCADE's sharp offset of a face or shell. Every face of a body on which a curved
     face meets a flat one along two edges (a half-round block) crashed FreeCAD there (6 mm: a
@@ -2191,8 +2319,13 @@ def _sharp_offset(piece, d):
             made = shelling._offset(solid, depth, 2, "outside" if depth > 0 else "inside")
             shell = Part.Shell(merge_faces.refined(made).Faces)
             return shell if (shell.Volume > 0) == out else shell.reversed()
-    return kernel_offset.offset(piece, d, 1e-6, False, False, 0, 2, False)
+    return kernel_offset.sharp(piece, d)
 
+
+NEVER_ENDS = (
+    "These faces cannot be %s by %g mm: FreeCAD's geometry kernel never ends on that. Take a %s a little smaller or "
+    "larger, or do a few faces at a time."
+)
 
 OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
 
@@ -2252,10 +2385,10 @@ def _runaway(piece, result, d):
 
 
 # -- CREATE: Thicken -------------------------------------------------------------------------------
-def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
+def thicken(faces, thickness, direction="one_side", thicken_type="sharp", own=True, doubts=None):
     """A solid from faces given a thickness (One Side along the normal, Symmetric about the
     faces). Sharp corners meet in an edge, Rounded ones in an arc of the thickness (half of
-    it for Symmetric) about the corner."""
+    it for Symmetric) about the corner. `own`: see thick_rim.between. `doubts`: see offset_faces."""
     if not faces:
         raise NeedsPick("Select the faces (or a surface body) to thicken.")
     t = float(thickness)
@@ -2279,11 +2412,16 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
             if piece.ShapeType == "Shell" and piece.isClosed():
                 solid = _thick_closed(piece, t, direction, thicken_type)
             else:
-                solid = _thick_sharp(piece, t, direction)
+                solid = _thick_sharp(piece, t, direction, own)
                 if thicken_type == "rounded":
-                    solid = _round_corners(piece, solid, t, direction)
+                    sharp, solid = solid, _rounded(piece, solid, t, direction, doubts is not None)
+                    parts = _parts(piece, _sharp_edges(piece), t, direction) if doubts is not None else ()
+                    if parts and not runs_through.common_of(sharp, parts, solid, _reach(t, direction)):
+                        _doubt(doubts, _not_rounded(sharp, t))
         except SurfaceError:
             raise
+        except tries_outside.Fatal:
+            raise SurfaceError(NEVER_ENDS % ("thickened", t, "thickness"))
         except Exception as exc:
             raise SurfaceError(
                 "These faces cannot be thickened by %g mm. Use a smaller thickness: a "
@@ -2299,10 +2437,53 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
                     "The thickened shape is broken: the thickness is too big for these faces. "
                     "Use a smaller thickness."
                 )
-            solids.append(s)
+            solids.append(_sound(piece, s, t, thicken_type, doubts))
     if not solids:
         raise SurfaceError("Nothing could be thickened. Check the faces.")
     return compound(solids)
+
+
+THROUGH_ITSELF = (
+    "The walls would run through each other: %g mm is too big for the gap between these faces. Use a smaller thickness."
+)
+
+
+def _sound(piece, solid, t, thicken_type, doubts):
+    """`solid`, valid by OpenCASCADE's word, looked at for what that does not see: walls that run through each other,
+    and corners beside their edges."""
+    solid, off = _tightened(piece, solid)
+    if off > BESIDE:
+        other = "Try Thicken Type Sharp, or thicken" if thicken_type == "rounded" else "Thicken"
+        _doubt(doubts, BESIDE_ITS_PLACE % ("thickened body", off, other + " the faces one by one."))
+    if not runs_through.cannot(piece) and runs_through.place(solid, t):
+        _doubt(doubts, THROUGH_ITSELF % abs(t))
+    return solid
+
+
+def _tightened(piece, solid):
+    """(the solid, how far a corner may be beside its place): with the tolerances of its corners taken back where its
+    edges do end there (a boolean leaves them as wide as the thickness at times), else as it is."""
+    if thick_rim.loose(solid, piece):
+        tight = solid.copy()
+        tight.limitTolerance(0.0, thick_rim.LOOSE)
+        if tight.isValid():
+            solid = tight
+    return solid, thick_rim.loose(solid, piece)
+
+
+def thickens(shapes, thickness, direction, thicken_type):
+    """Raises when the faces of the one shape cannot have it (tries_outside: asked in a program beside this one)."""
+    thicken(shapes[0].Faces, thickness, direction, thicken_type)
+
+
+def offsets(shapes, distance, offset_type):
+    offset_faces(shapes[0].Faces, distance, offset_type)
+
+
+def may_not_end(faces, thick):
+    """Is there a thickness (`thick`) or a distance for these faces OpenCASCADE might never come back from?"""
+    pieces = [piece for piece in shells_or_faces(sew(faces)) if len(piece.Faces) > 1 and not piece.isClosed()]
+    return any(kernel_offset.flats(piece) or thick and thick_rim.risky(piece) for piece in pieces)
 
 
 def folds_at(piece, depth, samples=5):
@@ -2357,9 +2538,12 @@ def _thick_closed(piece, t, direction, thicken_type):
         raise SurfaceError(str(exc).replace("Shell Type", "Thicken Type"))
 
 
-def _offset_solid(piece, depth):
+def _offset_solid(piece, depth, own):
     """The solid between a face / shell and its offset by `depth` (corners meet sharp)."""
-    solid = kernel_offset.offset(piece, depth, 1e-6, False, False, 0, 2, True)
+    if len(piece.Faces) > 1:
+        solid = thick_rim.between(piece, depth, own)
+    else:
+        solid = kernel_offset.offset(piece, depth, 1e-6, False, False, 0, 2, True)
     found = list(solid.Solids)
     if not found:
         from .shell_solid import solid_of
@@ -2368,18 +2552,21 @@ def _offset_solid(piece, depth):
     return found[0] if len(found) == 1 else compound(found)
 
 
-def _thick_sharp(piece, t, direction):
+def _thick_sharp(piece, t, direction, own=True):
     if direction != "symmetric":
-        return _offset_solid(piece, t)
+        return _offset_solid(piece, t, own)
     try:  # half the thickness each way: offset back by t/2, then thicken by t
-        moved = kernel_offset.offset(piece, -t / 2.0, 1e-6, False, False, 0, 2, False)
-        base = moved.Shells[0] if moved.Shells else moved.Faces[0]
-        solid = _offset_solid(base, t)
-        if solid.isValid() and solid.Volume > 1e-9:
-            return solid
+        moved = kernel_offset.sharp(piece, -t / 2.0)
+        if not own or all(corner.Tolerance <= thick_rim.LOOSE for corner in moved.Vertexes):
+            base = moved.Shells[0] if moved.Shells else moved.Faces[0]
+            solid = _offset_solid(base, t, own)
+            if solid.isValid() and solid.Volume > 1e-9:
+                return solid
+    except tries_outside.Later:
+        raise
     except Exception:
         pass
-    both = _offset_solid(piece, t / 2.0).fuse(_offset_solid(piece, -t / 2.0))
+    both = _offset_solid(piece, t / 2.0, own).fuse(_offset_solid(piece, -t / 2.0, own))
     return merge_faces.refined(both)
 
 
@@ -2412,28 +2599,128 @@ def _tube(edge, radius):
     return Part.Wire([edge]).makePipeShell([circle], True, True)
 
 
-def _round_corners(piece, sharp, t, direction):
+NOT_ROUNDED = "The corners could not be rounded: use Thicken Type Sharp."
+
+
+def _not_rounded(sharp, t):
+    """Why not: no boolean is right with a solid that runs through itself."""
+    return THROUGH_ITSELF % abs(t) if any(runs_through.place(s, t) for s in sharp.Solids) else NOT_ROUNDED
+
+
+def _rounded(piece, sharp, t, direction, before):
+    """_round_corners; for a dialog that waits with its window alive, made in the program beside this one where the
+    booleans may take long (ten seconds and more with free-form or round sides)."""
+    if slow_to_round(piece.Faces):
+        try:
+            both = Part.makeCompound([piece, sharp])  # (one shape: what they have in common stays so on the way)
+            key = "round %s %d %s %s" % (direction, before, kernel_offset.named(piece, t), kernel_offset.named(sharp, t))
+            names = [dict(piece.ElementMap), dict(sharp.ElementMap)]
+            found = tries_outside.made(key, ["fission180.surface_geom", "rounded_there", [both], names + [t, direction, before]])
+        except tries_outside.NotMade as exc:
+            raise SurfaceError(str(exc))
+        if found is not None:
+            return found
+    return _round_corners(piece, sharp, t, direction, before)
+
+
+def slow_to_round(faces):
+    """May rounding the corners between these faces, thickened, take longer than a click may?"""
+    return len(faces) > 1 and (len(faces) > 8 or any(face.Surface.TypeId != "Part::GeomPlane" for face in faces))
+
+
+def rounded_there(shapes, names, sharp_names, t, direction, before):
+    """_round_corners in the program beside this one."""
+    piece, sharp = shapes[0].SubShapes
+    piece.ElementMap, sharp.ElementMap = names, sharp_names
+    return _round_corners(piece, sharp, t, direction, before)
+
+
+def _round_corners(piece, sharp, t, direction, before=False):
     """Rounded: where two faces meet at an angle, the outside corner of the sharp solid
     becomes an arc about the corner. The rounded solid is the sharp one cut down to the
     faces thickened one by one plus a round bar of the thickness along each corner and a
     ball where corners meet (OCC's own arc join cannot close an open surface into a
-    solid)."""
+    solid).
+
+    A corner that closes on the side the thickness goes to has no outside: nothing is rounded there. `before`: as it was
+    done until 2026-12-31, one way only, whatever came of it."""
     corners = _sharp_edges(piece)
     if not corners:
         return sharp
-    radius = abs(t) / 2.0 if direction == "symmetric" else abs(t)
+    opening = corners if before or direction == "symmetric" else [edge for edge in corners if _opens(piece, edge, t)]
+    if not opening:
+        tidy = merge_faces.refined(sharp)
+        return tidy if tidy.isValid() else sharp
+    parts, reach = _parts(piece, opening, t, direction), _reach(t, direction)
+    found = None
+    for way in _ROUNDED[:1] if before else _ROUNDED:
+        try:
+            out = merge_faces.refined(way(sharp, parts))
+        except Exception:
+            if before:
+                raise
+            continue
+        if before or out.isValid() and _tightened(piece, out)[1] <= BESIDE and runs_through.common_of(sharp, parts, out, reach):
+            found = out
+            break
+    if found is None or not found.Solids:
+        raise SurfaceError(_not_rounded(sharp, t))
+    if len(found.Solids) == 1:
+        return found.Solids[0]
+    return found
+
+
+def _parts(piece, corners, t, direction):
+    """What the rounded solid is in: its faces thickened one by one, bars along the corners, balls where corners meet."""
+    if not corners:
+        return []
+    reach, sharp = _reach(t, direction), _sharp_edges(piece)
     parts = [_thick_sharp(face, t, direction) for face in piece.Faces]
-    parts += [_tube(edge, radius) for edge in corners]
-    for vertex in piece.Vertexes:  # where corners meet, a ball rounds the corner off
-        if sum(1 for edge in corners if any(vertex.isSame(v) for v in edge.Vertexes)) >= 2:
-            parts.append(Part.makeSphere(radius, vertex.Point))
-    blob = parts[0].fuse(parts[1:]) if len(parts) > 1 else parts[0]
-    out = merge_faces.refined(sharp.common(blob))
-    if not out.Solids:
-        raise SurfaceError("The corners could not be rounded: use Thicken Type Sharp.")
-    if len(out.Solids) == 1:
-        return out.Solids[0]
-    return out
+    parts += [_tube(edge, reach) for edge in corners]
+    for vertex in piece.Vertexes:
+        if sum(1 for edge in sharp if any(vertex.isSame(v) for v in edge.Vertexes)) >= 2:
+            parts.append(Part.makeSphere(reach, vertex.Point))
+    return parts
+
+
+def _reach(t, direction):
+    """How far (mm) the thickened body goes from its faces."""
+    return abs(t) / 2.0 if direction == "symmetric" else abs(t)
+
+
+def _one_by_one(sharp, parts):
+    pieces = [found for found in (sharp.common(part) for part in parts) if found.Solids]
+    return pieces[0].fuse(pieces[1:])
+
+
+def _left_over(sharp, parts):
+    rest = sharp
+    for part in parts:
+        rest = rest.cut(part)
+        if not rest.Solids:
+            return sharp
+    return sharp.cut(rest)
+
+
+# OpenCASCADE's booleans lost whole walls of one rounded solid in thirty that way: another way is tried then.
+_ROUNDED = (
+    lambda sharp, parts: sharp.common(parts[0].fuse(parts[1:])),
+    lambda sharp, parts: sharp.common([parts[0].fuse(parts[1:], 1e-5)], 1e-5),
+    _one_by_one,
+    _left_over,
+)
+
+
+def _opens(piece, edge, t):
+    """Do the two faces, moved by `t`, part at the edge?"""
+    one, other = piece.ancestorsOfType(edge, Part.Face)
+    for share in (0.5, 0.1, 0.9):
+        u = edge.FirstParameter + share * (edge.LastParameter - edge.FirstParameter)
+        point = edge.valueAt(u)
+        into = away_in_face(other, edge, point, edge.tangentAt(u)) * -1.0
+        if t * face_normal_at(one, point).dot(into) < -1e-9:
+            return True
+    return False
 
 
 # -- cells -----------------------------------------------------------------------------------------

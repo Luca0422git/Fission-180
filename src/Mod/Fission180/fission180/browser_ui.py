@@ -21,7 +21,7 @@ import FreeCADGui as Gui
 from . import body_visibility, busy, change_log
 from . import transactions, turns
 from . import _remember, browser_core as core, direct_features_ui
-from . import commands, components, deleted_need, doc_epoch, hover_ghost, selectable, theme
+from . import commands, components, deleted_need, doc_epoch, hover_ghost, in_pieces_ui, selectable, theme
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
@@ -3049,11 +3049,25 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         ]
         drawings = [n["object"] for n in nodes if n["kind"] == "drawing"]
         Gui.Selection.clearSelection()
-        if steps or body_names or part_names:
-            whole = steps + body_names + part_names
-            labels = [doc.getObject(n).Label for n in whole if doc.getObject(n) is not None]
-            with deleted_need.watch(doc), ops.joined(doc, "Delete %s" % ", ".join(labels[:3])):
-                # (one undo step)
+        if (steps or body_names or part_names) and not self._delete_parts(doc, steps, body_names, part_names):
+            self.refresh(force=True)  # (cancelled: nothing of it goes)
+            return
+        if plain:
+            self._delete_plain(doc, plain)
+        for name in views:
+            self._delete_view(name)
+        if drawings:
+            _delete_drawings(doc, drawings)
+        self.refresh(force=True)
+
+    def _delete_parts(self, doc, steps, body_names, part_names):
+        """Delete steps, bodies and components, one undo step. False when the person cancelled it."""
+        whole = steps + body_names + part_names
+        labels = [doc.getObject(n).Label for n in whole if doc.getObject(n) is not None]
+        words = ", ".join(labels[:3])
+
+        def work():
+            with ops.joined(doc, "Delete %s" % words):
                 if steps:
                     ops.delete(doc, [s for s in steps if doc.getObject(s) is not None])
                 if body_names:
@@ -3064,13 +3078,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
                     parts = [doc.getObject(n) for n in part_names]
                     components_ui.delete_components(doc, [p for p in parts if p is not None])
-        if plain:
-            self._delete_plain(doc, plain)
-        for name in views:
-            self._delete_view(name)
-        if drawings:
-            _delete_drawings(doc, drawings)
-        self.refresh(force=True)
+            return True
+
+        with deleted_need.watch(doc):
+            return in_pieces_ui.operate(doc, "Deleting %s" % words, work, button="Cancel", cancelled=False)
 
     def _delete_plain(self, doc, names):
         """Delete mesh bodies (with the MESH steps that made only them) and canvases, one

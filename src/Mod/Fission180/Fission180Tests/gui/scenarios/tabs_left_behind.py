@@ -12,7 +12,8 @@ B  Extrude open with its profile and 12, a click on another design's tab: no dia
 C  A sketch open in the first design, the other tab in front: no Sketch Palette, no SKETCH tab, E
    there works on that design and closes the sketch; Cancel there leaves the first design as it
    was, its sketch showing. Its tab in between: palette and SKETCH tab back, the sketch still open.
-D  Home in front, the x of the other design's tab: Home stays in front (it went to the last design).
+D  Home in front, the x of the other design's tab: Home stays in front (it went to the last design). The
+   title loses its * while the x is pressed: the click counts all the same (the tabs were made anew then).
 """
 
 import FreeCAD as App
@@ -205,15 +206,38 @@ def c_kept():
     h.check("C no step left open", not s["doc"].HasPendingTransaction)
 
 
-def d_close():
+def d_changed():
+    from fission180 import versions_ui
+
+    versions_ui.set_modified(s["other"], True)
+
+
+d_changed.done = lambda: "Other*" in _titles()
+d_changed.done_what = "the other design's tab with a *"
+
+
+def _titles():
+    bar = h.document_tabs()  # (in step with FreeCAD's own tabs)
+    return [bar.tabText(i) for i in range(bar.count())]
+
+
+def d_press():
     from fission180 import versions_ui
 
     bar = h.document_tabs()
-    at = next(i for i in range(bar.count()) if bar.tabText(i).rstrip("*") == "Other")
     s["doc_count"] = len(App.listDocuments())
+    button = bar.tabButton(_titles().index("Other*"), QtWidgets.QTabBar.RightSide)
+    xi.move_to(button.mapTo(bar, button.rect().center()), bar)
+    xi.button(True)
     versions_ui.set_modified(s["other"], False)  # (no question)
-    button = bar.tabButton(at, QtWidgets.QTabBar.RightSide)
-    xi.click(button.mapTo(bar, button.rect().center()), widget=bar)
+
+
+d_press.done = lambda: "Other" in _titles()
+d_press.done_what = "the * gone while the x is pressed"
+
+
+def d_close():
+    xi.button(False)
 
 
 d_close.done = lambda: len(App.listDocuments()) < s["doc_count"] and tab() == "Home"
@@ -228,5 +252,5 @@ steps = [setup, a_extrude, a_value, to_tab("Home"), a_home, to_tab("Plate"), a_b
 steps += [to_tab("Other"), b_other, to_tab("Plate"), b_back]
 steps += [to_tab("Other"), b_extrude, b_made, to_tab("Plate"), c_edit, to_tab("Other"), c_other]
 steps += [to_tab("Plate"), c_again, to_tab("Other"), c_extrude, c_cancel, c_kept]
-steps += [to_tab("Home"), d_close, d_closed]
+steps += [to_tab("Home"), d_changed, d_press, d_close, d_closed]
 h.run("tabs_left_behind", steps, paced_by="state")

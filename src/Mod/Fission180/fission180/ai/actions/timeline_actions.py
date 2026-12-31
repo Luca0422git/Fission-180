@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import change_log, warn
-from .. import bridge_core, change_notes, executor, out_of_date, person_units, reply, step_words
+from .. import bridge_core, change_notes, compute, executor, out_of_date, person_units, reply, step_words
 from .. import progress, value_fit
 from .. import where_words
 from ..executor import UserError, _broken, json_result, jsonable, summary
@@ -949,7 +949,7 @@ def _edit_plan(ctx, args, obj):
         else:  # PartDesign's own features and Press Pull: the "edit" step's option names
             builder.ops[target] = kind
             builder.run({"op": "edit", "target": target, "set": changes})
-        doc.recompute()
+        compute.recompute(doc)
         if follows:
             made = builder.objects.get(target)
             formulas.bind_steps(doc, [made if executor._alive(made) else obj], follows)
@@ -1117,7 +1117,7 @@ def _later(doc, obj):
 def _settle(doc, records):
     from ... import follow
 
-    follow.recompute(doc, records)
+    follow.recompute(doc, records, lambda: compute.recompute(doc))
 
 
 def _edit_extrude(doc, feature, changes):
@@ -1580,7 +1580,7 @@ def set_model_parameter(ctx, args):
             parameters.set_model(doc, row, text, unit)
         except parameters_core.ParameterError as exc:
             raise UserError(str(exc))
-        doc.recompute()
+        compute.recompute(doc)
         held = parameters.keep_sketches(doc, shots, signs)
         if held:
             raise UserError(held)

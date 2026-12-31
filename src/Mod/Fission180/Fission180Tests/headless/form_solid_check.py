@@ -164,6 +164,26 @@ def hollowed():
         share = made.Volume / (skin * wall)
         check("%s cut and hollowed" % name, made.isValid() and len(made.Solids) == 1 and 0.85 < share < 1,
               "%.3f" % share)  # fmt: skip
+        folded(name, made.Solids[0])
+
+
+def folded(name, solid):
+    """The inside wall folds over past its outline, and what is summed there never settles: read anew it took all the
+    memory there is (2026-12-30)."""
+    from fission180 import volume_exact
+
+    places, grid = [], volume_exact._Patch._grid
+    volume_exact._Patch._grid = lambda self, u, v: places.append(len(u) * len(v)) or grid(self, u, v)
+    try:
+        origin = volume_exact._origin(solid, solid.Faces)
+        shares = [volume_exact._share(face, origin) for face in solid.Faces]
+    finally:
+        volume_exact._Patch._grid = grid
+    check("%s hollowed: its walls are read in few places" % name, 0 < sum(places) < 2e7 and max(places) < 2e6,
+          "%.2f million, %.2f at once" % (sum(places) / 1e6, max(places) / 1e6))  # fmt: skip
+    if name == "star of 5":  # (the others do not close to a hundred-thousandth: they keep FreeCAD's number)
+        volume = float(sum(shares)[0])
+        check("%s hollowed: its volume" % name, abs(volume / solid.Volume - 1) < 1e-3, "%.4f" % volume)
 
 
 def main():

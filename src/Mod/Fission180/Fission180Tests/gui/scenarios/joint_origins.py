@@ -339,6 +339,26 @@ def f_again():
     same("F a design made after all were closed")
 
 
+def g_turned():
+    """The view turned. Its picture is taken in the next step, once the ViewCube has turned with it."""
+    h.view().viewFront()
+    h.view().getCameraNode().orientation.setValue(0.4, 0.2, 0.1, 0.9)
+
+
+def cube_follows():
+    """The ViewCube in the corner shows the view as it is now. It follows it 25 times a second, not with each picture:
+    one taken at once still had the cube of the view before (6305 pixels, now and then)."""
+    from fission180 import viewcube, viewcube_ui
+
+    cube = viewcube_ui.cube_of(h.view())
+    return cube is not None and cube.camera is not None and viewcube.same_orientation(
+        viewcube_ui.orientation_of(h.view()), cube.camera, 1e-9)
+
+
+g_turned.done = cube_follows
+g_turned.done_what = "the ViewCube to turn with the view"
+
+
 def g_saved():
     from fission180 import commands
 
@@ -349,9 +369,6 @@ def g_saved():
         real(msg)
 
     commands.tell = tell
-    h.view().viewFront()
-    camera = h.view().getCameraNode()
-    camera.orientation.setValue(0.4, 0.2, 0.1, 0.9)
     S["camera"] = h.view().getCamera()
     S["as_saved"] = picture()
     path = os.path.join(tempfile.mkdtemp(), "origins.FCStd")
@@ -389,6 +406,7 @@ def g_opened():
     h.check("G opened again: its joints have the kept markers", len(S["joints"]) == 2
             and all(type(one) is kinds()[0] for one in made()), len(S["joints"]))
     h.view().setCamera(S["camera"])
+    h.wait_for(cube_follows, "the ViewCube to turn with the view of the design opened again")
     opened = same("G opened again")
     h.check("G ... it looks as it was saved", far_off(opened, S["as_saved"]) == 0, far_off(opened, S["as_saved"]))
     if far_off(opened, S["as_saved"]):
@@ -400,4 +418,5 @@ build.done = has_markers
 build.done_what = "the joints' markers"
 
 h.run("joint_origins", [build, a_looks, a_more, b_near, b_selected, b_lit, b_chosen, c_found, d_kept, e_off, f_second,
-                        f_two, f_one_closed, f_other, f_third, f_again, g_saved, g_quiet, g_opened], paced_by="state")
+                        f_two, f_one_closed, f_other, f_third, f_again, g_turned, g_saved, g_quiet, g_opened],
+      paced_by="state")

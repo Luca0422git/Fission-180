@@ -99,8 +99,9 @@ PyObject* PropertyInteger::getPyObject()
 void PropertyInteger::setPyObject(PyObject* value)
 {
     if (PyLong_Check(value)) {
+        const long number = Base::wholeNumberOf(value);  // FISSION180: here and below: core patch 76
         aboutToSetValue();
-        _lValue = PyLong_AsLong(value);
+        _lValue = number;
         hasSetValue();
     }
     else {
@@ -223,7 +224,7 @@ void PropertyPath::setPyObject(PyObject* value)
 {
     std::string path;
     if (PyUnicode_Check(value)) {
-        path = PyUnicode_AsUTF8(value);
+        path = Base::textOf(value);  // FISSION180: core patch 75
     }
     else {
         std::string error = std::string("type must be str or unicode, not ");
@@ -462,7 +463,7 @@ PyObject* PropertyEnumeration::getPyObject()
 void PropertyEnumeration::setPyObject(PyObject* value)
 {
     if (PyLong_Check(value)) {
-        long val = PyLong_AsLong(value);
+        long val = Base::wholeNumberOf(value);
         if (_enum.isValid()) {
             aboutToSetValue();
             _enum.setValue(val, true);
@@ -471,7 +472,7 @@ void PropertyEnumeration::setPyObject(PyObject* value)
         return;
     }
     else if (PyUnicode_Check(value)) {
-        std::string str = PyUnicode_AsUTF8(value);
+        std::string str = Base::textOf(value);  // FISSION180: core patch 75
         if (_enum.contains(str.c_str())) {
             aboutToSetValue();
             _enum.setValue(str);
@@ -694,7 +695,7 @@ long PropertyIntegerConstraint::getStepSize() const
 void PropertyIntegerConstraint::setPyObject(PyObject* value)
 {
     if (PyLong_Check(value)) {
-        long temp = PyLong_AsLong(value);
+        long temp = Base::wholeNumberOf(value);
         if (_ConstStruct) {
             if (temp > _ConstStruct->UpperBound) {
                 temp = _ConstStruct->UpperBound;
@@ -818,7 +819,7 @@ PyObject* PropertyIntegerList::getPyObject()
 long PropertyIntegerList::getPyValue(PyObject* item) const
 {
     if (PyLong_Check(item)) {
-        return PyLong_AsLong(item);
+        return Base::wholeNumberOf(item);
     }
     std::string error = std::string("type in list must be int, not ");
     error += item->ob_type->tp_name;
@@ -931,13 +932,13 @@ void PropertyIntegerSet::setPyObject(PyObject* value)
                 error += item.ptr()->ob_type->tp_name;
                 throw Base::TypeError(error);
             }
-            values.insert(PyLong_AsLong(item.ptr()));
+            values.insert(Base::wholeNumberOf(item.ptr()));
         }
 
         setValues(values);
     }
     else if (PyLong_Check(value)) {
-        setValue(PyLong_AsLong(value));
+        setValue(Base::wholeNumberOf(value));
     }
     else {
         std::string error = std::string("type must be int or list of int, not ");
@@ -1042,8 +1043,9 @@ void PropertyFloat::setPyObject(PyObject* value)
         hasSetValue();
     }
     else if (PyLong_Check(value)) {
+        const double number = Base::numberOf(value);
         aboutToSetValue();
-        _dValue = PyLong_AsLong(value);
+        _dValue = number;
         hasSetValue();
     }
     else {
@@ -1190,7 +1192,7 @@ void PropertyFloatConstraint::setPyObject(PyObject* value)
         hasSetValue();
     }
     else if (PyLong_Check(value)) {
-        double temp = static_cast<double>(PyLong_AsLong(value));
+        double temp = Base::numberOf(value);
         if (_ConstStruct) {
             if (temp > _ConstStruct->UpperBound) {
                 temp = _ConstStruct->UpperBound;
@@ -1322,7 +1324,7 @@ double PropertyFloatList::getPyValue(PyObject* item) const
         return PyFloat_AsDouble(item);
     }
     else if (PyLong_Check(item)) {
-        return static_cast<double>(PyLong_AsLong(item));
+        return Base::numberOf(item);
     }
     else {
         std::string error = std::string("type in list must be float, not ");
@@ -1492,7 +1494,7 @@ void PropertyString::setPyObject(PyObject* value)
 {
     std::string string;
     if (PyUnicode_Check(value)) {
-        string = PyUnicode_AsUTF8(value);
+        string = Base::textOf(value);  // FISSION180: core patch 75
     }
     else {
         std::string error = std::string("type must be str or unicode, not ");
@@ -1670,7 +1672,7 @@ void PropertyUUID::setPyObject(PyObject* value)
 {
     std::string string;
     if (PyUnicode_Check(value)) {
-        string = PyUnicode_AsUTF8(value);
+        string = Base::textOf(value);  // FISSION180: core patch 75
     }
     else {
         std::string error = std::string("type must be unicode or str, not ");
@@ -1776,7 +1778,7 @@ std::string PropertyStringList::getPyValue(PyObject* item) const
 {
     std::string ret;
     if (PyUnicode_Check(item)) {
-        ret = PyUnicode_AsUTF8(item);
+        ret = Base::textOf(item);  // FISSION180: core patch 75
     }
     else if (PyBytes_Check(item)) {
         ret = PyBytes_AsString(item);
@@ -1909,6 +1911,16 @@ void PropertyMap::setPyObject(PyObject* value)
         // get key and item list
         PyObject* keyList = PyMapping_Keys(value);
         PyObject* itemList = PyMapping_Values(value);
+        // FISSION180: a text, a list or a vector counts as a mapping for Python but has no keys:
+        // the null pointer in their place ended the program
+        if (!keyList || !itemList) {
+            PyErr_Clear();
+            Py_XDECREF(itemList);
+            Py_XDECREF(keyList);
+            std::string error("type must be a dict or object with mapping protocol, not ");
+            error += value->ob_type->tp_name;
+            throw Base::TypeError(error);
+        }
         Py_ssize_t nSize = PyList_Size(keyList);
 
         for (Py_ssize_t i = 0; i < nSize; ++i) {
@@ -1916,7 +1928,7 @@ void PropertyMap::setPyObject(PyObject* value)
             std::string keyStr;
             PyObject* key = PyList_GetItem(keyList, i);
             if (PyUnicode_Check(key)) {
-                keyStr = PyUnicode_AsUTF8(key);
+                keyStr = Base::textOf(key);  // FISSION180: core patch 75
             }
             else {
                 std::string error("type of the key need to be string, not ");
@@ -1927,7 +1939,7 @@ void PropertyMap::setPyObject(PyObject* value)
             // check on the item:
             PyObject* item = PyList_GetItem(itemList, i);
             if (PyUnicode_Check(item)) {
-                values[keyStr] = PyUnicode_AsUTF8(item);
+                values[keyStr] = Base::textOf(item);  // FISSION180: core patch 75
             }
             else {
                 std::string error("type in values must be string, not ");
@@ -2162,7 +2174,7 @@ void PropertyBoolList::setPyObject(PyObject* value)
     // string is also a sequence and must be treated differently
     std::string str;
     if (PyUnicode_Check(value)) {
-        str = PyUnicode_AsUTF8(value);
+        str = Base::textOf(value);  // FISSION180: core patch 75
         boost::dynamic_bitset<> values(str);
         setValues(values);
     }
@@ -2177,7 +2189,7 @@ bool PropertyBoolList::getPyValue(PyObject* item) const
         return Base::asBoolean(item);
     }
     else if (PyLong_Check(item)) {
-        return (PyLong_AsLong(item) ? true : false);
+        return (Base::wholeNumberOf(item) ? true : false);
     }
     else {
         std::string error = std::string("type in list must be bool or int, not ");
@@ -2333,17 +2345,17 @@ void PropertyColor::setPyObject(PyObject* value)
             }
         }
         else if (PyLong_Check(item)) {
-            cCol.r = PyLong_AsLong(item) / 255.0;
+            cCol.r = Base::numberOf(item) / 255.0;
             item = PyTuple_GetItem(value, 1);
             if (PyLong_Check(item)) {
-                cCol.g = PyLong_AsLong(item) / 255.0;
+                cCol.g = Base::numberOf(item) / 255.0;
             }
             else {
                 throw Base::TypeError("Type in tuple must be consistent (integer)");
             }
             item = PyTuple_GetItem(value, 2);
             if (PyLong_Check(item)) {
-                cCol.b = PyLong_AsLong(item) / 255.0;
+                cCol.b = Base::numberOf(item) / 255.0;
             }
             else {
                 throw Base::TypeError("Type in tuple must be consistent (integer)");
@@ -2351,7 +2363,7 @@ void PropertyColor::setPyObject(PyObject* value)
             if (PyTuple_Size(value) == 4) {
                 item = PyTuple_GetItem(value, 3);
                 if (PyLong_Check(item)) {
-                    cCol.a = PyLong_AsLong(item) / 255.0;
+                    cCol.a = Base::numberOf(item) / 255.0;
                 }
                 else {
                     throw Base::TypeError("Type in tuple must be consistent (integer)");
@@ -2363,7 +2375,12 @@ void PropertyColor::setPyObject(PyObject* value)
         }
     }
     else if (PyLong_Check(value)) {
-        cCol.setPackedValue(PyLong_AsUnsignedLong(value));
+        const unsigned long packed = PyLong_AsUnsignedLong(value);
+        if (PyErr_Occurred()) {  // FISSION180: -1 became the colour white and an error (core patch 76)
+            PyErr_Clear();
+            throw Base::ValueError("A colour as a number must not be negative or too large");
+        }
+        cCol.setPackedValue(packed);
     }
     else {
         std::string error =

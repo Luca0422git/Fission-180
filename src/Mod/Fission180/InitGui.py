@@ -94,6 +94,14 @@ try:
 except Exception as _exc:
     FreeCAD.Console.PrintWarning("[Fission 180] garbage collection on the window's thread: %s\n" % _exc)
 
+# TechDraw's jobs disturb each other when several run at once: views came out without lines (fission180/techdraw_threads.py).
+try:
+    from fission180 import techdraw_threads as _techdraw_threads
+
+    _techdraw_threads.one_at_a_time()
+except Exception as _exc:
+    FreeCAD.Console.PrintWarning("[Fission 180] TechDraw's jobs one after the other: %s\n" % _exc)
+
 # Once FreeCAD's window runs: follow workbench changes (see shell.startup).
 try:
     from PySide import QtCore

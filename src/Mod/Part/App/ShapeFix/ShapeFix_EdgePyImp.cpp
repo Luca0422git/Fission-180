@@ -32,6 +32,7 @@
 #include "ShapeFix/ShapeFix_EdgePy.h"
 #include "ShapeFix/ShapeFix_EdgePy.cpp"
 #include "GeometrySurfacePy.h"
+#include "PartPyCXX.h"
 #include "Tools.h"
 #include "TopoShapeEdgePy.h"
 #include "TopoShapeFacePy.h"
@@ -186,8 +187,7 @@ PyObject* ShapeFix_EdgePy::fixAddCurve3d(PyObject* args)
         return nullptr;
     }
 
-    TopoDS_Shape e = static_cast<TopoShapePy*>(edge)->getTopoShapePtr()->getShape();
-    bool ok = getShapeFix_EdgePtr()->FixAddCurve3d(TopoDS::Edge(e));
+    bool ok = getShapeFix_EdgePtr()->FixAddCurve3d(TopoDS::Edge(shapeIn(edge)));
     return Py::new_reference_to(Py::Boolean(ok));
 }
 

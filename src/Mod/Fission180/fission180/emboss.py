@@ -36,7 +36,7 @@ import math
 
 import FreeCAD as App
 
-from . import kernel_offset
+from . import kernel_offset, stood
 from . import emboss_core as core
 from . import extrude, flat_faces, warn
 from . import merge_faces
@@ -69,7 +69,7 @@ def profile_frame(profiles, body):
     the faces to wrap and the profile's own axes (its sketch's) at the middle of them."""
     if not profiles:
         raise EmbossError("Pick a sketch profile: click inside a closed sketch area or a text.")
-    to_body = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+    to_body = stood.place_of(body).inverse() if body is not None else App.Placement()
     faces = []
     for obj, sub in profiles:
         try:
@@ -87,7 +87,7 @@ def profile_frame(profiles, body):
         )
     first = profiles[0][0]
     if extrude.is_sketch(first) or _is_text(first):
-        rotation = to_body.Rotation.multiply(first.getGlobalPlacement().Rotation)
+        rotation = to_body.Rotation.multiply(stood.place_of(first).Rotation)
     else:
         rotation = App.Rotation(App.Vector(0, 0, 1), extrude.face_normal(faces[0]))
     normal = rotation.multVec(App.Vector(0, 0, 1))
@@ -793,6 +793,7 @@ class EmbossFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:

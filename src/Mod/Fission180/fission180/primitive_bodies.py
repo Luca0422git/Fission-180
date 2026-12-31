@@ -30,7 +30,7 @@ Saved documents store "fission180.primitive_bodies.PrimitiveFollower": keep the 
 
 import FreeCAD as App
 
-from . import bodies, extrude_bodies
+from . import bodies, coil_touch, extrude_bodies, stood
 from . import extrude_bodies_core as core
 from .extrude import ExtrudeError, owner_body
 
@@ -112,7 +112,7 @@ def lead_tool(lead):
         raise ExtrudeError("%s has no solid to act on other bodies with." % lead.Label)
     out = bodies.baked(local)
     body = owner_body(lead)
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     if not place.isIdentity():
         out.transformShape(place.toMatrix(), True)
     return out
@@ -144,9 +144,19 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
             extrude_bodies._set_note(obj, "")
             return
         before = bodies.global_shape(base)
+        since = bodies.moved_since(obj, body, lead)  # (a pasted copy: cut where it was)
+        if since is not None:
+            before = bodies.moved_by(before, since)
         tool = lead_tool(lead)
         what = lead.Label
-        if obj.Operation == "Intersect":
+        how = "intersect" if obj.Operation == "Intersect" else "cut"
+        home = owner_body(lead)
+        place = stood.place_of(home) if home is not None else App.Placement()
+        if coil_touch.touches(lead, before, place):
+            result = coil_touch.result(lead, before, tool, how, place)
+            if result is None:
+                raise ExtrudeError(coil_touch.SAID % how)
+        elif how == "intersect":
             result = before.common(tool)
         else:
             result = before.cut(tool)
@@ -168,6 +178,8 @@ class PrimitiveFollower(extrude_bodies.ExtrudeFollower):
         if abs(shape.Volume - before.Volume) < 1e-9 and obj.Operation == "Cut":
             note = "%s no longer reaches %s; it stays as it was." % (what, label)
         extrude_bodies._set_note(obj, note)
+        if since is not None:
+            shape = bodies.moved_by(shape, since.inverse())
         obj.Shape = bodies.to_local(shape, body)
 
 
@@ -216,6 +228,9 @@ def sync(lead, found, operation, prop, old=None):
         if obj not in have and owner_body(obj) is not None:
             have.append(obj)
     doc = lead.Document
+    places = stood.known(lead if old is None else old)
+    if old is not None:
+        stood.hand_over(old, lead)
     plan = core.follower_plan(
         operation,
         home.Name,
@@ -236,6 +251,7 @@ def sync(lead, found, operation, prop, old=None):
             if times is None:
                 times = extrude_bodies.step_times(doc)
             obj = _new_follower(body, lead, kind, times)
+            stood.enter(obj, places)
             touched.add(body.Name)
         else:
             obj = doc.getObject(name)

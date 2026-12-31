@@ -30,12 +30,26 @@
 #include "ShapeFix/ShapeFix_FacePy.h"
 #include "ShapeFix/ShapeFix_FacePy.cpp"
 #include "ShapeFix/ShapeFix_WirePy.h"
+#include "PartPyCXX.h"
 #include <Mod/Part/App/GeometrySurfacePy.h>
 #include <Mod/Part/App/TopoShapeFacePy.h>
 #include <Mod/Part/App/TopoShapeWirePy.h>
 
 
 using namespace Part;
+
+namespace
+{
+// FISSION180: without a face to work on the kernel used a null pointer and the program ended
+bool ready(const ShapeFix_Face& fix)
+{
+    if (fix.Face().IsNull()) {
+        PyErr_SetString(PyExc_RuntimeError, "There is no face to fix: call init() first");
+        return false;
+    }
+    return true;
+}
+}  // namespace
 
 // returns a string which represents the object e.g. when printed in python
 std::string ShapeFix_FacePy::representation() const
@@ -154,9 +168,10 @@ PyObject* ShapeFix_FacePy::add(PyObject* args)
         return nullptr;
     }
 
-    getShapeFix_FacePtr()->Add(
-        TopoDS::Wire(static_cast<TopoShapePy*>(wire)->getTopoShapePtr()->getShape())
-    );
+    if (!ready(*getShapeFix_FacePtr())) {
+        return nullptr;
+    }
+    getShapeFix_FacePtr()->Add(TopoDS::Wire(shapeIn(wire)));
     Py_Return;
 }
 
@@ -175,6 +190,9 @@ PyObject* ShapeFix_FacePy::fixAddNaturalBound(PyObject* args)
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
+    if (!ready(*getShapeFix_FacePtr())) {
+        return nullptr;
+    }
 
     Standard_Boolean ok = getShapeFix_FacePtr()->FixAddNaturalBound();
     return Py::new_reference_to(Py::Boolean(ok));
@@ -183,6 +201,9 @@ PyObject* ShapeFix_FacePy::fixAddNaturalBound(PyObject* args)
 PyObject* ShapeFix_FacePy::fixMissingSeam(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    if (!ready(*getShapeFix_FacePtr())) {
         return nullptr;
     }
 
@@ -194,6 +215,9 @@ PyObject* ShapeFix_FacePy::fixSmallAreaWire(PyObject* args)
 {
     PyObject* removeSmall;
     if (!PyArg_ParseTuple(args, "O!", &PyBool_Type, &removeSmall)) {
+        return nullptr;
+    }
+    if (!ready(*getShapeFix_FacePtr())) {
         return nullptr;
     }
 
@@ -232,6 +256,9 @@ PyObject* ShapeFix_FacePy::fixWiresTwoCoincidentEdges(PyObject* args)
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
+    if (!ready(*getShapeFix_FacePtr())) {
+        return nullptr;
+    }
 
     Standard_Boolean ok = getShapeFix_FacePtr()->FixWiresTwoCoincEdges();
     return Py::new_reference_to(Py::Boolean(ok));
@@ -242,6 +269,9 @@ PyObject* ShapeFix_FacePy::fixPeriodicDegenerated(PyObject* args)
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
+    if (!ready(*getShapeFix_FacePtr())) {
+        return nullptr;
+    }
 
     Standard_Boolean ok = getShapeFix_FacePtr()->FixPeriodicDegenerated();
     return Py::new_reference_to(Py::Boolean(ok));
@@ -250,6 +280,9 @@ PyObject* ShapeFix_FacePy::fixPeriodicDegenerated(PyObject* args)
 PyObject* ShapeFix_FacePy::perform(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    if (!ready(*getShapeFix_FacePtr())) {
         return nullptr;
     }
 

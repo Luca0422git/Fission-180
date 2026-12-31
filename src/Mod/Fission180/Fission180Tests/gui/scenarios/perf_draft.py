@@ -463,8 +463,8 @@ def part_dragged_far():
     p = panel()
     if s is not None and p is not None:
         h.check(
-            "part: held at the steepest angle that fits (6-8 deg)",
-            6.0 <= s["final"] < 8.0,
+            "part: held at the steepest angle that fits (11.3 deg: its r 6 corners end in a point at the top)",
+            11.2 <= s["final"] < 11.31,
             (s["final"], p.limits.note),
         )
         h.check("part: the note says so", p.limits.note.startswith("Largest"), p.limits.note)

@@ -189,7 +189,9 @@ void ViewProviderPreviewExtension::showPreview(bool enable)
 
 void ViewProviderPreviewExtension::extensionOnChanged(const App::Property* prop)
 {
-    if (prop == &PreviewColor) {
+    // FISSION180: before it is attached there is no such shape, as for a PartDesign::FeaturePython without a
+    // Proxy (core patch 74)
+    if (prop == &PreviewColor && pcPreviewShape) {
         pcPreviewShape->color.setValue(Base::convertTo<SbColor>(PreviewColor.getValue()));
     }
 

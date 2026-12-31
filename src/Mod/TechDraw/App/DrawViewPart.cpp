@@ -60,14 +60,17 @@
 #include <gp_Dir.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
+#include <optional>
 #include <sstream>
 
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <Base/BoundBox.h>
 #include <Base/Console.h>
 #include <Base/Converter.h>
 #include <Base/Exception.h>
+#include <Base/Interpreter.h>
 #include <Base/Parameter.h>
 #include <Base/Tools.h>
 
@@ -150,20 +153,68 @@ DrawViewPart::DrawViewPart()
 
     //initialize bbox to non-garbage
     bbox = Base::BoundBox3d(Base::Vector3d(0.0, 0.0, 0.0), 0.0);
+
+    // FISSION180: a detail is computed from its base view and a section along a line from that line, on a thread. When
+    // a design is closed its objects are deleted one by one, in any order: these end before the first one goes. And
+    // when one object is deleted it loses its links, and others lose theirs to it (core-patches.md #85)
+    [[maybe_unused]] static const auto beforeClosing = App::GetApplication().signalDeleteDocument.connect(
+        [](const App::Document& doc) {
+            for (auto* view : doc.getObjectsOfType<DrawViewPart>()) {
+                view->endJobs();
+            }
+        });
+    [[maybe_unused]] static const auto beforeDeleting = App::GetApplication().signalDeletedObject.connect(
+        [](const App::DocumentObject& obj) {
+            auto users = obj.getInList();  // (a copy)
+            users.push_back(const_cast<App::DocumentObject*>(&obj));  // NOLINT
+            for (auto* user : users) {
+                if (auto* view = freecad_cast<DrawViewPart*>(user)) {
+                    view->endReaders();
+                }
+            }
+        });
 }
 
 DrawViewPart::~DrawViewPart()
 {
     //don't delete this object while it still has dependent threads running
-    if (m_hlrFuture.isRunning()) {
-        Base::Console().message("%s is waiting for HLR to finish\n", Label.getValue());
-        m_hlrFuture.waitForFinished();
-    }
-    if (m_faceFuture.isRunning()) {
-        Base::Console().message("%s is waiting for face finding to finish\n", Label.getValue());
-        m_faceFuture.waitForFinished();
-    }
+    DrawViewPart::endJobs();  // NOLINT (FISSION180: core-patches.md #85)
     removeAllReferencesFromGeom();
+}
+
+// FISSION180: core-patches.md #85
+void DrawViewPart::endJob(QFuture<void>& job)
+{
+    if (!job.isRunning()) {  // (true also for one that waits for a free thread)
+        return;
+    }
+    job.cancel();  // one that waits ends at once then, one that runs does not see it
+    try {
+        // A script that closes the design holds Python's lock, and the job may need it (to read the line of a
+        // section): both would wait for good
+        std::optional<Base::PyGILStateRelease> withoutPython;
+        if (Py_IsInitialized() && PyGILState_Check()) {
+            withoutPython.emplace();
+        }
+        job.waitForFinished();
+    }
+    catch (...) {  // NOLINT (it ended with an exception: nobody needs what it computed)
+    }
+}
+
+void DrawViewPart::endJobs()
+{
+    QObject::disconnect(connectHlrWatcher);
+    QObject::disconnect(connectFaceWatcher);
+    // Finding hidden lines may take a minute, and needs nothing of this view but its settings, at the end. It has a
+    // copy of all else. So nobody waits for it
+    m_hlrFuture.cancel();
+    if (const auto result = m_hlrResult.lock()) {
+        result->forgetView();
+    }
+    waitingForHlr(false);
+    endJob(m_faceFuture);
+    waitingForFaces(false);
 }
 
 //! returns a compound of all the shapes from the DocumentObjects in the Source &
@@ -379,6 +430,10 @@ TechDraw::GeometryObjectPtr DrawViewPart::buildGeometryObject(const TopoDS_Shape
     // This is important because those variables might be local to the calling
     // function and might get destructed before the parallel processing finishes.
     auto lambda = [go, shape, viewAxis]{go->projectShape(shape, viewAxis);};
+    if (const auto before = m_hlrResult.lock()) {
+        before->forgetView();  // FISSION180: (a DrawViewMulti does not wait for the last one: core-patches.md #85)
+    }
+    m_hlrResult = go;
     m_hlrFuture = QtConcurrent::run(std::move(lambda));
     m_hlrWatcher.setFuture(m_hlrFuture);
     waitingForHlr(true);
@@ -401,6 +456,14 @@ void DrawViewPart::onHlrFinished()
     if (!hasGeometry()) {
         Base::Console().error("TechDraw did not retrieve any geometry for %s/%s\n",
                               getNameInDocument(), Label.getValue());
+    }
+
+    // FISSION180: core-patches.md #84
+    for (const Base::Vector3d& middle : geometryObject->partsLeftOut()) {
+        Base::Console().warning(
+            "[Fission 180] %s is drawn without one part, because its outline is not found from this direction. "
+            "On the page the part is %.0f mm to the right of the middle of the view and %.0f mm above it.\n",
+            Label.getValue(), middle.x, middle.y);
     }
 
     //the last hlr related task is to make a bbox of the results
@@ -1472,6 +1535,10 @@ void DrawViewPart::updateReferenceVert(std::string tag, Base::Vector3d loc2d)
 
 void DrawViewPart::addReferencesToGeom()
 {
+    // FISSION180: here and below: a view that is not computed yet (core-patches.md #74)
+    if (!getGeometryObject()) {
+        return;
+    }
     std::vector<TechDraw::VertexPtr> gVerts = getVertexGeometry();
     gVerts.insert(gVerts.end(), m_referenceVerts.begin(), m_referenceVerts.end());
     getGeometryObject()->setVertexGeometry(gVerts);
@@ -1509,7 +1576,7 @@ void DrawViewPart::removeReferenceVertex(std::string tag)
 void DrawViewPart::removeAllReferencesFromGeom()
 {
     //    Base::Console().message("DVP::removeAllReferencesFromGeom()\n");
-    if (!m_referenceVerts.empty()) {
+    if (!m_referenceVerts.empty() && getGeometryObject()) {
         std::vector<TechDraw::VertexPtr> gVerts = getVertexGeometry();
         std::vector<TechDraw::VertexPtr> newVerts;
         for (auto& gv : gVerts) {

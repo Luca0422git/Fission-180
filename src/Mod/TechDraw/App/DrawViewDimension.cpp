@@ -690,6 +690,26 @@ double DrawViewDimension::getDimValue()
 }
 
 //! retrieve the dimension value for "true" dimensions. The returned value is in internal units (mm).
+// FISSION180: core-patches.md #80. The radius of an edge, also when it is a round spline: Measurement knows
+// circles only, and says 0 for all else.
+static double trueRadius(const ReferenceVector& references, const Measure::Measurement& measurement)
+{
+    if (!references.empty()) {
+        const TopoDS_Shape geometry = references.front().getGeometry();
+        if (!geometry.IsNull() && geometry.ShapeType() == TopAbs_EDGE) {
+            const TopoDS_Edge& edge = TopoDS::Edge(geometry);
+            double radius{0.0};
+            Base::Vector3d center;
+            bool isArc{false};
+            if (BRepAdaptor_Curve(edge).GetType() == GeomAbs_BSplineCurve
+                && GeometryUtils::getCircleParms(edge, radius, center, isArc)) {
+                return radius;
+            }
+        }
+    }
+    return measurement.radius();
+}
+
 double DrawViewDimension::getTrueDimValue() const
 {
     double result = 0.0;
@@ -698,10 +718,10 @@ double DrawViewDimension::getTrueDimValue() const
         result = measurement->length();
     }
     else if (Type.isValue("Radius")) {
-        result = measurement->radius();
+        result = trueRadius(getReferences3d(), *measurement);  // FISSION180: #80
     }
     else if (Type.isValue("Diameter")) {
-        result = 2 * measurement->radius();
+        result = 2 * trueRadius(getReferences3d(), *measurement);  // FISSION180: #80
     }
     else if (Type.isValue("Angle") || Type.isValue("Angle3Pt")) {
         result = measurement->angle();
@@ -1170,7 +1190,7 @@ arcPoints DrawViewDimension::arcPointsFromEdge(const TopoDS_Edge& occEdge)
             if (adaptCircle.GetType() != GeomAbs_Circle) {
                 throw Base::RuntimeError("failed to get circle from B-spline");
             }
-            gp_Circ circle = adapt.Circle();
+            gp_Circ circle = adaptCircle.Circle();  // FISSION180: the spline has none (core-patches.md #80)
             // TODO: same code as above. reuse opportunity.
             pts.center = Base::convertTo<Base::Vector3d>(circle.Location());
             pts.radius = circle.Radius();

@@ -25,7 +25,8 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, change_log, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
+from . import bodies, change_log, edge_kind, flat_faces, in_pieces, joints_core as core, log, motion_core, seam_edges
+from . import stood as where_stood
 from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
@@ -2164,6 +2165,41 @@ class _only_active:
 
 
 _RENAMED = []  # (references_wait)
+_IN_TURN = {}  # {design's name: the joints whose references got other names while FreeCAD computes it (computed_late)}
+
+
+def computed_late(doc):
+    """A design was computed. When a body gets another shape, FreeCAD gives the faces picked on it their new names, in
+    the joints too: each joint was computed at that moment, and again in its turn (every joint of the body twice, in each
+    preview). Now it waits for its turn, and what had none (only a part of the design was computed, or something the
+    joint stands on failed) is computed here."""
+    for name in sorted(_IN_TURN.pop(doc.Name, ())):
+        joint = doc.getObject(name)
+        if joint is not None and "Touched" in joint.State:
+            joint.recompute()
+
+
+_WRITTEN = {}  # {design's name: {(joint, reference) written in the undo step that is open}}
+
+
+def before_taken_back(doc):
+    """The open undo step is about to be taken back (Cancel). Beside the element's name a reference holds a longer name
+    of it, by which FreeCAD finds it when the body changes. FreeCAD puts a reference back only when the short one is
+    another now: the long one of a joint stayed as it was with the marker at an earlier step, and the next change of the
+    body did not find it (each such joint was repaired and computed three times in every later preview, and the design
+    was not as it was). With one of its two elements less it is put back whole."""
+    written = _WRITTEN.pop(doc.Name, None)
+    if not written or not doc.HasPendingTransaction:  # (what is written outside an undo step stays)
+        return
+    try:
+        with references_wait():
+            for name, prop in sorted(written):
+                joint = doc.getObject(name)
+                ref = getattr(joint, prop, None) if joint is not None else None
+                if ref and ref[0] is not None and len(ref[1]) > 1:
+                    setattr(joint, prop, [ref[0], list(ref[1])[:1]])
+    except Exception as exc:
+        warn("the joints' references as they were: %s" % exc)
 
 
 @contextlib.contextmanager
@@ -2212,10 +2248,15 @@ class JointProxy(_JointBase):
             # wrong and stayed so: after Undo and Redo the pin no longer slid in its slot
             return
         if prop in ("Reference1", "Reference2"):
+            if joint.Document.HasPendingTransaction:
+                _WRITTEN.setdefault(joint.Document.Name, set()).add((joint.Name, prop))
             if (joint.Document.Name, joint.Name) in _GOING:
                 return
             if _RENAMED:
                 _RENAMED[-1].add(joint.Name)
+                return
+            if joint.Document.Recomputing and _DELETE_WATCH["observer"] is not None:
+                _IN_TURN.setdefault(joint.Document.Name, set()).add(joint.Name)
                 return
             try:
                 joint.recompute()
@@ -3059,6 +3100,30 @@ def align(joint, first=False):
     Fusion's offsets, Angle and Flip put component 1), then solve. `first`: the joint is
     new, so the component keeps its heading (no spin about the joint axis) and that heading
     becomes the joint's X. Returns the solver's result code (0 = fine)."""
+    if not first and where_stood.crossing(joint.Document):
+        try:
+            _drag_back(joint)
+        except Exception as exc:
+            warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
+    with where_stood.caused_by(joint.Document, joint, joint=True):
+        return _align(joint, first)
+
+
+def _drag_back(joint):
+    """An edit of a joint also puts a part that was dragged along it back to 0. That is no part of what the edit does to
+    the steps after the joint (stood.py), so it is done first: the part goes where the joint's values from before the
+    edit have it."""
+    seat, side = _json(joint, SEATED_PROP), moving_side(joint)
+    if not seat or side is None or seat.get("key", "").split("|")[3:] != _seat_key(joint).split("|")[3:]:
+        return  # (never seated, held on both sides, or it joins something else now)
+    refs = ((seat["p1"], joint.Reference1), (seat["p2"], joint.Reference2))
+    one, two = [to_frame(_utils().getJcsGlobalPlc(_plc_from_list(place), ref)) for place, ref in refs]
+    by = from_frame(core.mate_transform(one, two) if side == 0 else core.mate_transform(two, one))
+    if not by.isIdentity(1e-9):
+        move_part(part1(joint) if side == 0 else part2(joint), by, joint)
+
+
+def _align(joint, first):
     refresh_placements(joint)
     store_angle(joint, None)  # the joint starts counting again from where it is put
     side = moving_side(joint)
@@ -3202,6 +3267,23 @@ def follow_geometry(doc, skip=None):
     components goes along, the joint keeping its value (see above). `skip`: a joint left
     alone (the one an open dialog edits). Joints in a closed loop are the solver's. Returns
     the parts that moved."""
+    with _by_geometry(doc):
+        return _follow_geometry(doc, skip)
+
+
+def _by_geometry(doc):
+    """What moves in this block moves because a joint's origin did on its component: a step after the joint goes along
+    (stood.py). Nothing of the kind when no origin moved: a part a person dragged that the solver takes back."""
+    for joint in joints(doc):
+        seat = _json(joint, SEATED_PROP)
+        if seat and seat.get("key") == _seat_key(joint) and not rolled_back(joint):
+            old = [_plc_from_list(seat[key]) for key in ("p1", "p2")]
+            if not (same_place(old[0], joint.Placement1, 1e-9) and same_place(old[1], joint.Placement2, 1e-9)):
+                return where_stood.caused_by(doc, joint=True)
+    return contextlib.nullcontext()
+
+
+def _follow_geometry(doc, skip):
     before = None
     for joint in joints(doc):
         try:
@@ -3296,9 +3378,10 @@ def parts_follow(doc, step, skip=None):
     to be computed. `skip`: as for follow_geometry."""
     from . import preview
 
-    follow_geometry(doc, skip=skip)
-    if needs_solve(doc):
-        solve(doc)
+    with _by_geometry(doc):
+        follow_geometry(doc, skip=skip)
+        if needs_solve(doc):
+            solve(doc)
     if step.settle(more=True):
         return True
     preview.recompute(doc)
@@ -6246,8 +6329,20 @@ class _DeleteWatch:
         self.closing.discard(doc.Name)
         forget_marker(doc)
 
+    def slotRecomputedDocument(self, doc):
+        try:
+            if not in_pieces.unfinished(doc):  # (their turn is still to come)
+                computed_late(doc)
+        except Exception as exc:
+            warn("joints: %s" % exc)
+
+    def slotOpenTransaction(self, doc, _name):
+        _WRITTEN.pop(doc.Name, None)
+
     def slotDeletedDocument(self, doc):
         self.closing.add(doc.Name)
+        _IN_TURN.pop(doc.Name, None)
+        _WRITTEN.pop(doc.Name, None)
         forget_marker(doc)
         _GOING.difference_update([going for going in _GOING if going[0] == doc.Name])
 

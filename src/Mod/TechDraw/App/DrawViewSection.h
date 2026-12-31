@@ -129,6 +129,8 @@ public:
     void postHlrTasks() override;
     virtual void postSectionCutTasks();
     void waitingForCut(bool s) { m_waitingForCut = s; }
+    void endJobs() override;  // FISSION180: core-patches.md #85
+    void endCut();
     bool waitingForCut() const { return m_waitingForCut; }
     bool waitingForResult() const override;
 

@@ -8,6 +8,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -131,6 +132,27 @@ class GateTest(unittest.TestCase):
         doc_epoch.bump()
         doc_epoch.bump("obj", "prop")  # (an observer's arguments are ignored)
         self.assertEqual(doc_epoch.value(), before + 2)
+
+    def test_it_moves_with_each_question_while_a_file_is_read(self):
+        """FreeCAD does not call the watch for each value that it reads from a file (core patch 88): what somebody
+        makes from a design that is half read must not be taken for the whole one."""
+        self.assertIs(doc_epoch._watcher(doc_epoch._APP_SLOTS).quietWhileRestoring, True)
+        self.assertFalse(hasattr(doc_epoch._watcher(doc_epoch._GUI_SLOTS), "quietWhileRestoring"))
+        read = [False]
+        app = types.SimpleNamespace(isRestoring=lambda: read[0])
+        with mock.patch.dict(sys.modules, {"FreeCAD": app}):
+            before = doc_epoch.value()
+            self.assertEqual(doc_epoch.value(), before)
+            read[0] = True
+            asked = [doc_epoch.value() for _ in range(3)]
+            self.assertEqual(len(set(asked) | {before}), 4)
+            read[0] = False
+            after = doc_epoch.value()
+            self.assertNotIn(after, asked)
+            self.assertEqual(doc_epoch.value(), after)
+            read[0] = True  # (nobody asks while this one is read: it is told of its objects)
+            read[0] = False
+            self.assertEqual(doc_epoch.value(), after)
 
     def test_watchers_route_every_slot(self):
         watch = doc_epoch._watcher(doc_epoch._APP_SLOTS)

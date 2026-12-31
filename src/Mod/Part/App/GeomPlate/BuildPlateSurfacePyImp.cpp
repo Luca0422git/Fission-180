@@ -384,6 +384,11 @@ PyObject* BuildPlateSurfacePy::disc2dContour(PyObject* args)
     }
 
     try {
+        // FISSION180: before perform() there is no surface to measure and the program ended
+        if (!getGeomPlate_BuildPlateSurfacePtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call perform() first");
+            return nullptr;
+        }
         TColgp_SequenceOfXY seq2d;
         getGeomPlate_BuildPlateSurfacePtr()->Disc2dContour(index, seq2d);
 
@@ -412,6 +417,11 @@ PyObject* BuildPlateSurfacePy::disc3dContour(PyObject* args)
     }
 
     try {
+        // FISSION180: before perform() there is no surface to measure and the program ended
+        if (!getGeomPlate_BuildPlateSurfacePtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call perform() first");
+            return nullptr;
+        }
         TColgp_SequenceOfXYZ seq3d;
         getGeomPlate_BuildPlateSurfacePtr()->Disc3dContour(index, order, seq3d);
 
@@ -511,6 +521,11 @@ PyObject* BuildPlateSurfacePy::G0Error(PyObject* args) const
     }
 
     try {
+        // FISSION180: before perform() there is no surface to measure and the program ended
+        if (index > 0 && !getGeomPlate_BuildPlateSurfacePtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call perform() first");
+            return nullptr;
+        }
         Standard_Real v = index < 1 ? getGeomPlate_BuildPlateSurfacePtr()->G0Error()
                                     : getGeomPlate_BuildPlateSurfacePtr()->G0Error(index);
         return PyFloat_FromDouble(v);
@@ -529,6 +544,11 @@ PyObject* BuildPlateSurfacePy::G1Error(PyObject* args) const
     }
 
     try {
+        // FISSION180: before perform() there is no surface to measure and the program ended
+        if (index > 0 && !getGeomPlate_BuildPlateSurfacePtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call perform() first");
+            return nullptr;
+        }
         Standard_Real v = index < 1 ? getGeomPlate_BuildPlateSurfacePtr()->G1Error()
                                     : getGeomPlate_BuildPlateSurfacePtr()->G1Error(index);
         return PyFloat_FromDouble(v);
@@ -547,6 +567,11 @@ PyObject* BuildPlateSurfacePy::G2Error(PyObject* args) const
     }
 
     try {
+        // FISSION180: before perform() there is no surface to measure and the program ended
+        if (index > 0 && !getGeomPlate_BuildPlateSurfacePtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call perform() first");
+            return nullptr;
+        }
         Standard_Real v = index < 1 ? getGeomPlate_BuildPlateSurfacePtr()->G2Error()
                                     : getGeomPlate_BuildPlateSurfacePtr()->G2Error(index);
         return PyFloat_FromDouble(v);

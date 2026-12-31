@@ -81,6 +81,10 @@ struct DocumentP
     long lastObjectId {};
     DocumentObject* activeObject {nullptr};
     Transaction* activeUndoTransaction {nullptr};
+    // FISSION180: the Redo list from before the open transaction: its abort puts it back, its commit
+    // deletes it (core-patches.md #79)
+    std::list<Transaction*> redosAside;
+    std::map<int, Transaction*> redoMapAside;
     // pointer to the python class
     Py::Object DocumentPythonObject;
     int iTransactionMode {0};

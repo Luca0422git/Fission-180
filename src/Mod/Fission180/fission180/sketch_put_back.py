@@ -18,6 +18,8 @@ the sketch uses it. A line begun on the edge of another part built everything on
 
 No Qt."""
 
+import contextlib
+
 import FreeCAD as App
 
 from . import built_from, sketch_same_areas, undo_fast, warn
@@ -60,6 +62,13 @@ WORKED_OUT = ("Shape", "InternalShape", "FullyConstrained") + NOTES
 RECOMPUTE_STEP = "Sketch recompute"  # FreeCAD's undo step as a sketch closes (sketch_mode takes it back with the change)
 
 
+def up_to_date(doc):
+    """Names of the design's objects that have nothing to compute."""
+    if doc.isTouched():
+        return {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+    return {o.Name for o in doc.Objects if o.isValid()}  # (the words of every object's State took as long as the rest)
+
+
 class _Watch:
     """A sketch as it opened."""
 
@@ -67,7 +76,7 @@ class _Watch:
         self.name = sketch.Name
         self.made_of = _made_of(sketch)
         doc = sketch.Document
-        self.current = {o.Name for o in doc.Objects if "Touched" not in o.State and "Invalid" not in o.State}
+        self.current = up_to_date(doc)
         self.areas = sketch_same_areas.Areas(sketch)
         self.taken = set()  # names of the copies of other components' edges made since
         self.body = sketch.getParentGeoFeatureGroup()
@@ -274,21 +283,35 @@ def _same_steps(sketch, seen, steps):
 
 
 def finish(sketch):
-    """The open sketch is about to close: computed alone first, so that the recompute FreeCAD makes then
-    builds only what the change reaches. In an undo step named as FreeCAD names that recompute."""
-    from . import sketch_ui, transactions
+    """The open sketch is about to close: computed alone first, so that then only what the change reaches is built. When
+    that is much it is built here, a few steps at a time with the window alive (in_pieces_ui), else by the recompute
+    FreeCAD makes as the sketch closes. In an undo step named as FreeCAD names that recompute. False: the person
+    stopped it, and what is not built waits (left_waiting)."""
+    from . import in_pieces, in_pieces_ui, sketch_ui, transactions
 
     doc = sketch.Document
-    if not _is_watched(sketch) or not _watched[doc.Name].steps or "Touched" not in sketch.State:
-        return
-    if doc.HasPendingTransaction:  # (a step of something still going on: not ours to end)
-        return
+    if doc.HasPendingTransaction or not doc.isTouched():  # (a step of something still going on: not ours to end)
+        return True
     doc.openTransaction(RECOMPUTE_STEP)
     try:
-        # (FreeCAD opens the step at the first value that changes; the sketch says "Shape" before that)
-        with undo_fast.uncounted(sketch):
-            sketch_ui.compute_alone(sketch, rest_waits=True)
+        if _is_watched(sketch) and _watched[doc.Name].steps and "Touched" in sketch.State:
+            # (FreeCAD opens the step at the first value that changes; the sketch says "Shape" before that)
+            with undo_fast.uncounted(sketch):
+                sketch_ui.compute_alone(sketch, rest_waits=True)
+        return not in_pieces.many(doc) or in_pieces_ui.recompute(doc, "Finishing the sketch")
     except Exception as exc:
         warn("sketch: %s" % exc)
+        return True
     finally:
         transactions.close(doc)
+
+
+@contextlib.contextmanager
+def left_waiting(doc, stopped):
+    """A sketch closes. `stopped`: the person has just stopped what is computed for that, and nothing is computed."""
+    was = doc.RecomputesFrozen
+    doc.RecomputesFrozen = was or stopped
+    try:
+        yield
+    finally:
+        doc.RecomputesFrozen = was

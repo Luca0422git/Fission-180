@@ -1244,10 +1244,15 @@ class _Watch:
             doc = App.getDocument(doc_name)
             if getattr(doc, "Recomputing", False) or getattr(doc, "Restoring", False):
                 return  # (bodies_gui's sync follows the recompute; _opened the restore)
+            gdoc = Gui.getDocument(doc_name)
+            was = bool(gdoc.Modified) if gdoc is not None else True
             for name in list(names):
                 body = doc.getObject(name)
                 if body is not None and bodies.alive(body):
                     appearance.follow(body)
+            if not was:
+                gdoc.Modified = False  # (the look it has is on the screen again: a design opened where its materials
+                # are missing asked to be saved)
         except Exception as exc:
             warn("appearance: %s" % exc)
 

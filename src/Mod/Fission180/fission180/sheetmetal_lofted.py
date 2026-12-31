@@ -24,7 +24,7 @@ Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.2.4.
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
-from . import merge_faces
+from . import merge_faces, stood
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -465,7 +465,9 @@ class LoftedFlangeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj, sheet=True)
 
+    @stood.step
     def execute(self, obj):
         try:
             obj.Shape = build(obj)
@@ -528,8 +530,7 @@ def build(obj):
     local = bodies.to_local(solid, body)
     base = obj.BaseFeature
     if obj.Join and base is not None and not base.Shape.isNull() and base.Shape.Solids:
-        shape = base.Shape.copy()
-        shape.Placement = App.Placement()
+        shape = bodies.shape_before(obj)
         local = sb.one_solid(sb.fuse_all(shape, [local], refine=bool(obj.Refine)), "Join")
     elif obj.Refine:
         try:

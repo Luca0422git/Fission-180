@@ -258,7 +258,10 @@ std::string InterpreterSingleton::runString(const char* sCmd)
     PyObject* repr = PyObject_Repr(presult);
     Py_DECREF(presult);
     if (repr) {
-        std::string ret(PyUnicode_AsUTF8(repr));
+        // FISSION180: null for half of an emoji (core-patches.md #75)
+        const char* text = PyUnicode_AsUTF8(repr);
+        std::string ret(text ? text : "");
+        PyErr_Clear();
         Py_DECREF(repr);
         return ret;
     }
@@ -418,7 +421,10 @@ void InterpreterSingleton::runInteractiveString(const char* sCmd)
         RuntimeError exc("");  // do not use PyException since this clears the error indicator
         if (errdata) {
             if (PyUnicode_Check(errdata)) {
-                exc.setMessage(PyUnicode_AsUTF8(errdata));
+                // FISSION180: null for half of an emoji (core-patches.md #75)
+                const char* text = PyUnicode_AsUTF8(errdata);
+                exc.setMessage(text ? text : "");
+                PyErr_Clear();
             }
         }
         PyErr_Restore(errobj, errdata, errtraceback);

@@ -18,7 +18,7 @@ import os
 import re
 import time
 
-from . import bodies, log, shape_box, shape_id
+from . import bodies, log, mass_exact, shape_box, shape_id
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_io as sio
@@ -792,7 +792,7 @@ def _shortest_hit(study):
             _name, props, _source = studies._sim().study_material(study, body)
             speed = event.wave_speed(props["youngs_mpa"], props["density"])
             size = min(box.XLength, box.YLength, box.ZLength)
-            hit = event.shortest_hit(shape.Volume, shape.Area, size, speed)
+            hit = event.shortest_hit(mass_exact.volume(shape), mass_exact.area(shape), size, speed)
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue
         least = min(least or hit, hit)

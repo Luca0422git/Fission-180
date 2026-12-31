@@ -10,16 +10,22 @@ until the last was done. `soon` puts them in a line, one in each turn; what a pe
 AI connector). An Undo needs no such thing: what it leaves to do goes after a settling that waits and before all else,
 which then looks at the design as the Undo left it. A design that is closed takes with it what waited for it, and a program that ends all of it.
 
+FreeCAD lets the event loop run in the middle of a long recompute (its progress bar): nothing of this is done there, it
+waits until the design is computed. (What an opened design still had to compute was asked for inside the recompute of an old
+step made anew: "Recursive calling of recompute", and it was not done.)
+
 Pure Python but for the timer (Line is given its own by the tests, Fission180Tests/unit/test_turns.py)."""
 
 from . import warn
 
 
 class Line:
-    def __init__(self, later, there=lambda doc: True, busy=lambda: False):
+    def __init__(self, later, there=lambda doc: True, busy=lambda: False, inside=lambda: False, wait=None):
         self._later = later  # (runs a function in the next turn; False: there are none, only finish does what waits)
         self._there = there  # (whether the design of this name is open)
         self._busy = busy  # (whether a design is being changed just now)
+        self._inside = inside  # (whether a design is being computed: this turn came from within that)
+        self._wait = wait or later  # (runs a function a little later)
         self._waiting = []  # [(key, function, shows, the design's name or None, first)]
         self._called = self._ended = False
         self._running = 0
@@ -67,11 +73,18 @@ class Line:
                 return
             self._run(self._waiting.pop(at))
 
-    def _call(self):
+    def _computing(self):
+        try:
+            return self._inside()
+        except Exception as exc:
+            warn("after a change: %s" % exc)
+            return False
+
+    def _call(self, later=None):
         if self._waiting and not self._called:
             self._called = True  # (it may run at once)
             try:
-                if self._later(self._next) is False:
+                if (later or self._later)(self._next) is False:
                     self._called = False
             except Exception as exc:
                 self._called = False
@@ -79,7 +92,9 @@ class Line:
 
     def _next(self):
         self._called = False
-        if self._waiting:
+        if self._waiting and self._computing():
+            self._call(self._wait)
+        elif self._waiting:
             there = self._waiting.pop(0)
             self._call()  # (before it runs: it may open a box, and the others go on while that stands)
             self._run(there)
@@ -99,7 +114,7 @@ class Line:
 _state = {"end": False}  # whether the end of the program is told to the line
 
 
-def _next_turn(fn):
+def _next_turn(fn, ms=0):
     from .compat import QtCore
 
     app = QtCore.QCoreApplication.instance()
@@ -108,8 +123,12 @@ def _next_turn(fn):
     if not _state["end"]:
         app.aboutToQuit.connect(_line.end)
         _state["end"] = True
-    QtCore.QTimer.singleShot(0, fn)
+    QtCore.QTimer.singleShot(ms, fn)
     return True
+
+
+def _a_little_later(fn):
+    return _next_turn(fn, 20)
 
 
 def _open(doc):
@@ -126,5 +145,11 @@ def _changing():
     )
 
 
-_line = Line(_next_turn, _open, _changing)
+def _computed_now():
+    import FreeCAD as App
+
+    return any(doc.Recomputing for doc in App.listDocuments().values())
+
+
+_line = Line(_next_turn, _open, _changing, _computed_now, _a_little_later)
 soon, waiting, finish, closed = _line.soon, _line.waiting, _line.finish, _line.closed

@@ -258,9 +258,16 @@ def _place(doc, body, sketch):
     _print(not place.after(doc.First), "the plate is before it")
     for i in range(10):
         doc.getObject("Small%d" % i).Visibility = False
-    with Counted(bodies, "consumers") as asked:
+    with Counted(bodies, "consumers") as asked, Counted(bodies, "has_solid") as solids:
         sketch_external.rolled_away(sketch, skip=body, place=place)
     _print(asked.n <= 1, "what later steps use up is read once, not per hidden body", asked.n)
+    _print(solids.n == 0, "no solid is counted for a body no hidden component is around", solids.n)
+    # (the newest step from before the sketch says it. Every step of every body was asked, back to the first)
+    with Counted(sketch_external.Place, "where") as steps:
+        _body, step = sketch_external.design_step(sketch, body, place)
+    solid = [o.Name for o in body.Group if o.isDerivedFrom("PartDesign::Feature")]
+    _print(step is body.Tip and len(solid) > 1, "a new sketch: its body shows its last step", (step.Name, solid))
+    _print(steps.n == 1, "which is the only one asked", steps.n)
 
 
 class Computed:

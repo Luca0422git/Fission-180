@@ -26,6 +26,7 @@
 #include <BRepBuilderAPI_Copy.hxx>
 
 #include <Base/Console.h>
+#include <Base/ReadAhead.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 
@@ -241,7 +242,11 @@ void PropertyTopoShapeList::RestoreDocFile(Base::Reader& reader)
     if (index < 0 || index >= static_cast<int>(m_restorePointers.size())) {
         return;
     }
-    if (binary) {
+    if (const auto read = Base::ReadAhead::take(reader)) {
+        // FISSION180: another thread has read it already (core-patches.md #69)
+        m_restorePointers[index]->setShape(*std::static_pointer_cast<TopoDS_Shape>(read));
+    }
+    else if (binary) {
         m_restorePointers[index]->importBinary(reader);
     }
     else {

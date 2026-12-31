@@ -240,7 +240,11 @@ echo "[Fission 180] xr_check: 6. pictures through the phone's gl4es (glDrawPixel
 mkdir -p "${OUT}/gl4es-pixels"
 if python3 -I "${REPO}/tools/fission180/android/gl4es_pixels_check.py" > "${OUT}/gl4es-pixels/check.log" 2>&1; then
     grep -E "^frame|SKIP|gl4es_pixels_check" "${OUT}/gl4es-pixels/check.log"
-    echo "[Fission 180] xr_check: 6. pictures through gl4es: passed"
+    if grep -q "^SKIP" "${OUT}/gl4es-pixels/check.log"; then
+        echo "[Fission 180] xr_check: 6. pictures through gl4es: skipped (a piece is missing here: see above)"
+    else
+        echo "[Fission 180] xr_check: 6. pictures through gl4es: passed"
+    fi
 else
     grep -E "^frame|gl4es_pixels_check|Error" "${OUT}/gl4es-pixels/check.log" | head -5
     echo "[Fission 180] xr_check: 6. pictures through gl4es: FAILED (see ${OUT}/gl4es-pixels/check.log)"
@@ -251,7 +255,11 @@ echo "[Fission 180] xr_check: 7. display lists calling display lists through gl4
 mkdir -p "${OUT}/gl4es-lists"
 if python3 -I "${REPO}/tools/fission180/android/gl4es_lists_check.py" > "${OUT}/gl4es-lists/check.log" 2>&1; then
     grep -E "^step|SKIP|gl4es_lists_check" "${OUT}/gl4es-lists/check.log"
-    echo "[Fission 180] xr_check: 7. display lists through gl4es: passed"
+    if grep -q "^SKIP" "${OUT}/gl4es-lists/check.log"; then
+        echo "[Fission 180] xr_check: 7. display lists through gl4es: skipped (a piece is missing here: see above)"
+    else
+        echo "[Fission 180] xr_check: 7. display lists through gl4es: passed"
+    fi
 else
     grep -E "^step|gl4es_lists_check|Error" "${OUT}/gl4es-lists/check.log" | head -8
     echo "[Fission 180] xr_check: 7. display lists through gl4es: FAILED (see ${OUT}/gl4es-lists/check.log)"

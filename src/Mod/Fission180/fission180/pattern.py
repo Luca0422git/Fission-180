@@ -32,7 +32,7 @@ import re
 import FreeCAD as App
 import Part
 
-from . import bodies, edge_kind, flat_faces
+from . import bodies, edge_kind, flat_faces, stood
 from . import pattern_core as core
 from .pattern_core import PatternError
 from . import merge_faces
@@ -408,7 +408,7 @@ def option_frame(options, key, body=None):
     from . import component_pattern
 
     try:
-        place = body.getGlobalPlacement().inverse().multiply(component_pattern.frame_of(ref[0]))
+        place = stood.place_of(body).inverse().multiply(component_pattern.frame_of(ref[0]))
     except Exception:
         return App.Placement()
     if place.Base.Length < 1e-9 and place.Rotation.isSame(App.Rotation(), 1e-12):
@@ -454,6 +454,17 @@ def _frames_now(options, body=None):
     return notes
 
 
+def frames_now(obj):
+    """The references a pattern has in other bodies are taken from where those stand now (stood.use_now)."""
+    meta = load_meta(obj)
+    if not is_pattern(obj) or not meta.get("frames"):
+        return
+    options = read(obj)[1]
+    options["frames"] = {}
+    meta["frames"] = _frames_now(options, feature_body(obj))
+    _save_meta(obj, meta)
+
+
 def _frames_kept(obj, options):
     """The frames of a pattern's references as they were kept (none kept: the body's own, as
     every pattern made before 2026-12-21 was built)."""
@@ -496,7 +507,7 @@ def native_axis_ref(ref):
 
 
 def to_global(body, point=None, vector=None):
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     out = []
     if point is not None:
         out.append(place.multVec(point))
@@ -734,9 +745,21 @@ def _check_direction(options, suffix):
 
 
 # -- building --------------------------------------------------------------------------------
+@stood.asked_for("feature")
 def build(kind, options, feature=None, name=None):
     """Create the pattern, or update `feature` with new options. Returns the feature (a new
-    object when the change needs the other kind of feature: FreeCAD's or Fission 180's)."""
+    object when the change needs the other kind of feature: FreeCAD's or Fission 180's; it
+    keeps the place in the timeline)."""
+    from . import extrude
+
+    place = extrude.timeline_place(feature) if feature is not None and alive(feature) else None
+    made = _build(kind, options, feature, name)
+    if place is not None and made is not feature:
+        extrude.take_timeline_place(made, place)
+    return made
+
+
+def _build(kind, options, feature, name):
     options = with_defaults(options)
     check(kind, options)
     if options["pattern_type"] == "components":  # components-2: instances of a component
@@ -783,9 +806,11 @@ def build(kind, options, feature=None, name=None):
         # edges, another pattern of it) move over to the new one; FreeCAD would just drop
         # those references when the old one is deleted.
         relink_dependents(feature, new)
-        from . import modify_bodies, pattern_copies
+        from . import configurations, modify_bodies, pattern_copies
 
+        configurations.step_replaced(feature, new)  # (its columns in the configuration table)
         pattern_copies.renamed(feature, new)
+        stood.hand_over(feature, new)
         modify_bodies.move_followers(feature, new)  # (they are synced to `new` below)
         _delete(feature)
         new.Label = label
@@ -1579,6 +1604,7 @@ class PatternFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         if base is not None and _is_open(base.Shape) and _enum_get(obj, "PatternType") == "bodies":
@@ -2700,7 +2726,7 @@ def objects_center(options, base=None):
             if options.get("pattern_type") == "construction":  # (no size: its place counts)
                 import FreeCAD
 
-                found = FreeCAD.BoundBox(obj.getGlobalPlacement().Base, 1.0)
+                found = FreeCAD.BoundBox(stood.place_of(obj).Base, 1.0)
                 box = found if box is None else box.united(found)
                 continue
             if obj.TypeId == "PartDesign::Body":
@@ -2728,7 +2754,7 @@ def objects_center(options, base=None):
 def to_global_shape(body, shape):
     """A copy of a body-coordinate shape in global coordinates."""
     copy = shape.copy()
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     if not place.isIdentity():
         copy.transformShape(place.toMatrix())
     return copy
@@ -3180,6 +3206,7 @@ class BodyPatternFeature:
             pass
         install_count_watch()
 
+    @stood.step
     def execute(self, obj):
         shapes = []
         for index, body in enumerate(source_bodies(obj)):
@@ -3243,6 +3270,7 @@ class BodyCopyFeature:
             except Exception:
                 pass
 
+    @stood.lays
     def execute(self, obj):
         definition = obj.Pattern
         if definition is None:
@@ -3264,6 +3292,10 @@ class BodyCopyFeature:
         if body is not None:
             from . import bodies, sheetmetal
 
+            # (a copy that was put into another component stays where it is in there)
+            since = bodies.moved_since(obj, body, definition)
+            if since is not None:
+                copy = bodies.moved_by(copy, since.inverse())
             obj.Shape = bodies.to_local(copy, body)
             sources = source_bodies(definition)
             sheetmetal.follow_copied(body, sources[obj.Index % len(sources)])
@@ -3335,7 +3367,7 @@ def body_copy_shapes(definition, shapes=None):
     frame = next((b for b in sources if b is not None), None)
     # The references (an edge of the body, its origin axes) are read in the (first) body's
     # own coordinates; the movements are applied in design coordinates.
-    place = frame.getGlobalPlacement() if frame is not None else App.Placement()
+    place = stood.place_of(frame) if frame is not None else App.Placement()
     moves = _body_moves(kind, options, shapes, place)
     copies = []
     for move in moves:
@@ -3407,7 +3439,8 @@ def _computed_copy(definition, index):
                 return len(children), (_baked(children[index]) if index < len(children) else None)
     except Exception:
         pass
-    copies = body_copy_shapes(definition)
+    with stood.of(definition):
+        copies = body_copy_shapes(definition)
     return len(copies), (copies[index] if index < len(copies) else None)
 
 

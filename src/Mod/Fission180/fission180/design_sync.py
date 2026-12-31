@@ -26,7 +26,7 @@ import zipfile
 
 import FreeCAD as App
 
-from . import bodies, components, log, shape_box, shape_print
+from . import bodies, components, kept_copies, log, shape_box, shape_print, stood
 
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 CONTEXT = "InPlaceContext"  # timeline_ops.ROLE of the fixed copy of something outside
@@ -114,6 +114,8 @@ def rename_text(prop, text, names):
         return key + sign + names.get(name, name) if key else text
     if text[:1] not in ("[", "{") or not names:
         return text
+    if prop == stood.NOTE:
+        return stood.renamed(text, names)
     try:
         data = json.loads(text)
     except ValueError:
@@ -161,11 +163,95 @@ def _aimed(obj, prop, names):
     return said, [rename_text(prop, text, names) if text else text for text in said]
 
 
+def _home(obj):
+    """The component or body it stands in (a component: itself), None for what stands in none."""
+    return obj if components.is_component(obj) else bodies.body_of(obj) or components.container_of(obj)
+
+
+def _only_uses(user, used):
+    """True when `user` takes a shape from the step `used` and is no part of it: a reference to a face, a profile
+    copied for an Extrude, a Combine's tool, a body copied with Move. Not so a hidden step that a step of several
+    bodies has in each of them, nor a piece of a split body: an edit of that step looks for all that belongs to it."""
+    from . import extrude_bodies, modify_bodies, split
+
+    if components.is_reference(user) or user.TypeId in kept_copies.BINDERS or extrude_bodies.is_merge(user):
+        return True  # (is_merge: the hidden Combine of an extrude that joins the bodies of others to its own)
+    if extrude_bodies.is_follower(user) or modify_bodies.is_follower(user) or split.is_piece(user):
+        return False
+    return type(getattr(user, "Proxy", None)).__name__ in ("CombineFeature", "CopyFeature") and not (
+        bodies.is_body(used) or components.is_component(used)
+    )
+
+
+def _without_what_it_only_uses(sources, everything):
+    """(those of `everything` to copy with `sources` beside them, [(a step, what it uses that is copied for another)]).
+
+    What a component takes from a step of ANOTHER component it goes on taking from that step, as its original does.
+    Copies of such steps stood in no body: without the place of the one they came from they gave another shape (a pin
+    that cut nothing, a face of the wrong body, a copy that lay somewhere else), and nothing said so."""
+
+    def elsewhere(obj):
+        home = _home(obj)
+        return home is not None and not any(obj is s or home is s or components.is_inside(home, s) for s in sources)
+
+    wanted, used_only, todo = set(), [], list(sources)
+    while todo:
+        user = todo.pop()
+        if user.Name in wanted:
+            continue
+        wanted.add(user.Name)
+        for used in user.OutList:
+            if elsewhere(used) and _only_uses(user, used):
+                used_only.append((user, used))
+            else:
+                todo.append(used)
+    return [o for o in everything if o.Name in wanted], [pair for pair in used_only if pair[1].Name in wanted]
+
+
+def settle_loose(pairs):
+    """`pairs`: [(original, copy)]. The copied steps that stand in no component and no body (those of an extrude that
+    goes through several components) are not shown: in the view they were solids that belonged to nothing. And what the
+    copy has of such an extrude remembers where the extrude's body stood (stood.py): its hole was not there without."""
+    from . import split
+
+    stood.note_copies(pairs)
+    for first, made in pairs:
+        if components.is_component(made) or bodies.is_body(made) or _home(made) is not None:
+            continue
+        if split.is_split(made) and bodies.body_of(first) is not None:  # it splits that body's shape, laid at 0
+            split.move_pieces(made, bodies.body_of(first).getGlobalPlacement().inverse())
+        if _home(first) is not None and getattr(made, "Visibility", False):
+            made.Visibility = False
+
+
+def settle_over(other, doc, names):
+    """settle_loose for what was copied from the design `other` into `doc`. `names`: {name there: name here}."""
+    pairs = [(other.getObject(one), doc.getObject(made)) for one, made in names.items()]
+    settle_loose([pair for pair in pairs if None not in pair])
+
+
+def _aim_back(user, copied, original):
+    """The links of `user` to `copied` go to `original`."""
+
+    def back(value):
+        if isinstance(value, (list, tuple)):
+            return type(value)(back(one) for one in value)
+        return original if value is copied else value
+
+    for prop in user.PropertiesList:
+        if _is_link(user.getTypeIdOfProperty(prop)) and "ReadOnly" not in user.getPropertyStatus(prop):
+            value = getattr(user, prop)
+            if back(value) != value:
+                setattr(user, prop, back(value))
+
+
 def copy_all(doc, sources):
     """doc.copyObject(sources) with what they use -> (their copies, {name there: name here})."""
     everything = App.getDependentObjects(list(sources), 3)
     other = everything[0].Document if everything else None
+    aimed_back = []
     if doc is other:
+        everything, aimed_back = _without_what_it_only_uses(sources, everything)
         # Beside its original, a copy is made in the order that one was made in: where the name of an edge could
         # begin with either of the two faces it is between, FreeCAD takes the one of the object made first
         # (kept_copies: the copy has the names of its original, and has them still when it is computed again).
@@ -177,6 +263,8 @@ def copy_all(doc, sources):
     if [one.TypeId for one in in_order] != [one.TypeId for one in made]:
         raise RuntimeError("its steps could not all be copied")
     copy_of = {one.Name: copied for one, copied in zip(in_order, made)}
+    for user, used in aimed_back:
+        _aim_back(copy_of[user.Name], copy_of[used.Name], used)
     made = [copy_of[one.Name] for one in everything]
     names = {one.Name: copied.Name for one, copied in zip(everything, made)}
     aim_notes(made, names)
@@ -411,7 +499,8 @@ def copy_in(other, component):
         if copied.TypeId in ORIGIN_TYPES:
             continue
         for prop in copied.PropertiesList:  # names noted as text: the copies' now
-            aimed = _aimed(copied, prop, back)
+            whole = {stood.ROOT: component.Name} if prop == stood.NOTE else {}
+            aimed = _aimed(copied, prop, dict(back, **whole) if whole else back)
             if aimed is not None and aimed[0] != aimed[1]:
                 setattr(copied, prop, aimed[1])
         if getattr(copied, LINKED_FILE, ""):
@@ -710,7 +799,8 @@ class _Writer:
         elif prop == LINKED_FILE:
             set_linked_file(there, _linked_file(here))
         elif isinstance(value, str):
-            setattr(there, prop, rename_text(prop, value, self.names))
+            whole = {self.component.Name: stood.ROOT} if prop == stood.NOTE else {}
+            setattr(there, prop, rename_text(prop, value, dict(self.names, **whole) if whole else self.names))
         elif kind == "App::PropertyStringList":
             setattr(there, prop, [rename_text(prop, v, self.names) for v in value])
         elif kind == "App::PropertyMap":

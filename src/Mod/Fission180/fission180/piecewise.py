@@ -16,6 +16,8 @@ import functools
 import time
 
 TURN_S = 0.03  # work in one turn; one call of OpenCASCADE may take longer than that
+BETWEEN = []  # the last of these functions is called at every stop of work that runs through at once: the window of a
+# long job that such work is part of (in_pieces_ui.py) is drawn then. It must not raise, nor touch the design.
 
 
 def in_pieces(function):
@@ -36,6 +38,8 @@ def finish(pieces):
             next(pieces)
         except StopIteration as end:
             return end.value
+        if BETWEEN:
+            BETWEEN[-1]()
 
 
 def in_turns(pieces, turn=TURN_S, clock=time.perf_counter, first=None):

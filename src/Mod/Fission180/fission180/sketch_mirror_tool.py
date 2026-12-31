@@ -48,6 +48,7 @@ from . import log, sketch_panel_buttons, theme, ui_icon, warn
 from . import sketch_draw as draw
 from . import sketch_mirror_core as core
 from . import sketch_mirror_link as mirror_link
+from . import sketch_solved
 from .sketch_pattern_ties import _half_circle
 from .compat import QtCore, QtWidgets
 
@@ -540,7 +541,7 @@ class SketchMirror(draw.DrawTool):
         before = len(sketch.Constraints)
         pairs = []
         own = []  # what the copies say among themselves (mirror_link.choose)
-        sketch.solve()
+        sketch_solved.solve(sketch)  # (mostly known since the step before)
         target = int(sketch.DoF)
         if ids:
             sketch.addSymmetric(ids, line)
@@ -554,7 +555,7 @@ class SketchMirror(draw.DrawTool):
                 if core.says_itself(self._refs_of(sketch.Constraints[i]), after[i][0], new_ids)
             ]
             if copied:
-                sketch.delConstraints(sorted(copied))  # (at once: one solve, not one for each)
+                sketch.delConstraints(sorted(copied), False, True)  # (at once; what follows solves)
         ties = []
         joined = 0
         links, alternatives = [], []  # ties to the curves there already (sketch_mirror_link)

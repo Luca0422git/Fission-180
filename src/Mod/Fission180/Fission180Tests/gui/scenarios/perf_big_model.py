@@ -174,18 +174,22 @@ def setup():
     times = build()
     S["build"] = time.perf_counter() - t0
     plate = S["plate"].Shape
-    from fission180 import timeline_ui
-
-    steps = len(timeline_ui.widget().items()) if timeline_ui.widget() is not None else 0
     S["size"] = {
         "plate_faces": len(plate.Faces),
         "plate_edges": len(plate.Edges),
         "objects": len(App.ActiveDocument.Objects),
-        "timeline_steps": steps,
         "build_seconds": times,
     }
-    print("[Fission 180] perf_big_model design: %s" % S["size"], flush=True)
     h.check("the plate has over a thousand faces", len(plate.Faces) > 1000 * min(1.0, SCALE), len(plate.Faces))
+
+
+def timeline_read():
+    """(After idle_step: the timeline reads the design a moment after it has changed.)"""
+    from fission180 import timeline_ui
+
+    steps = len(timeline_ui.widget().items()) if timeline_ui.widget() is not None else 0
+    S["size"]["timeline_steps"] = steps
+    print("[Fission 180] perf_big_model design: %s" % S["size"], flush=True)
     h.check("the timeline has over a hundred steps", steps > 100 * min(1.0, SCALE), steps)
 
 
@@ -647,6 +651,7 @@ h.run(
     [
         setup,
         h.idle_step(),
+        timeline_read,
         m_idle,
         m_orbit,
         m_zoom,

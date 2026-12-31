@@ -548,6 +548,83 @@ def webs_meet_curved_and_leaning_walls():
     _near("webs in a leaning tray", got if not isinstance(got, str) else None, want, 0.01)
 
 
+# -- Rounds that OpenCASCADE never comes back from -------------------------------------------------
+def _turned(*points):
+    """The solid that this outline (radius, height) makes round the Z axis."""
+    outline = Part.makePolygon([V(r, 0, z) for r, z in points + points[:1]])
+    return Part.Face(outline).revolve(V(), V(0, 0, 1), 360).Solids[0]
+
+
+def _round_lip(radius):
+    """(volume the lip adds, its note) on the rim of a rod of 4 mm, 1 mm wide: a ring round a floor of 3 mm."""
+    from fission180 import modify_bodies, plastic_lip
+
+    App.newDocument()
+    base = _body(_turned((0, -12), (0, 0), (4, 0), (4, -12)), "Rod")
+    before = base.Shape.Volume
+    rim = [
+        "Edge%d" % i
+        for i, edge in enumerate(base.Shape.Edges, 1)
+        if isinstance(edge.Curve, Part.Circle) and abs(edge.Vertexes[0].Z) < 1e-9
+    ]
+    made = plastic_lip.make(base.Tip or base, rim, dict(LIP, type="lip", lip_height=4.5, root_radius=radius))
+    _doc().recompute()
+    _print(made.isValid() and base.Shape.isValid(), "a lip with a root of %g: the step stands" % radius)
+    return base.Shape.Volume - before, getattr(made, modify_bodies.WARNING, "")
+
+
+def _round_web(radius):
+    """The volume that a web along an arc of 10 mm, 2 mm thick, adds on the floor of a round cup, or the refusal."""
+    from fission180 import rib
+
+    App.newDocument()
+    cup = _body(_turned((0, 0), (0, 4), (16, 4), (16, 20), (18, 20), (18, 0)), "Cup")
+    sketch = _doc().addObject("Sketcher::SketchObject", "Curve")
+    sketch.Placement = App.Placement(V(0, 0, 14), App.Rotation())
+    sketch.addGeometry(Part.ArcOfCircle(Part.Circle(V(), V(0, 0, 1), 10), 2.0, 5.1))
+    cup.addObject(sketch)
+    _doc().recompute()
+    before = cup.Shape.Volume
+    try:
+        rib.make([(sketch, "Edge1")], dict(kind="web", thickness=2, fillet=radius))
+    except rib.RibError as exc:
+        return str(exc)
+    _doc().recompute()
+    return cup.Shape.Volume - before
+
+
+def rounds_without_an_end():
+    """A root radius a hair above the arc it runs along: OpenCASCADE goes round and round for ever, and the window stood
+    still with it. Each is tried in the program beside this one first and refused in words; the others are as before."""
+    from fission180 import blend_beside, tries_outside
+
+    def lost():
+        return tries_outside.STATE["too_long"] + tries_outside.STATE["crashed"]
+
+    blend_beside.PATIENCE[0] = 3.0  # (nobody waits here as long as a person's size is worth)
+    try:
+        # the ring between 3 and 4 mm, 4.5 high, and what a round of 1 mm fills between it and the floor
+        ring, fill = PI * (16 - 9) * 4.5, 2 * PI * ((9 - 4) / 2 - (PI / 4 * 2 + 1 / 3))
+        volume, note = _round_lip(1.0)
+        _near("a lip on a rod, its root rounded", volume, ring + fill, 1e-6)
+        _print(not note, "no note: %r" % note)
+        before = lost()
+        volume, note = _round_lip(3.0001)
+        _near("a lip whose round never ends: left square", volume, ring, 1e-6)
+        _print("root radius could not be rounded" in note, "it says so: %s" % note)
+        _print(lost() == before + 1, "it was tried beside (%d)" % (lost() - before))
+
+        plain, rounded = _round_web(0.0), _round_web(1.0)
+        fits = not isinstance(plain, str) and not isinstance(rounded, str) and rounded > plain
+        _print(fits, "a web along an arc, %s, with a round of 1 mm %s" % (plain, rounded))
+        before = lost()
+        said = _round_web(9.0001)
+        _print("fillet where the web meets the part cannot be made" in str(said), "a web's never ends: %s" % said)
+        _print(lost() == before + 1, "it was tried beside (%d)" % (lost() - before))
+    finally:
+        blend_beside.PATIENCE[0] = None
+
+
 CASES = (
     boss_on_a_slope,
     boss_off_the_crown,
@@ -563,6 +640,7 @@ CASES = (
     lip_beside_a_riser,
     rest_in_a_round_wall,
     webs_meet_curved_and_leaning_walls,
+    rounds_without_an_end,
 )
 
 

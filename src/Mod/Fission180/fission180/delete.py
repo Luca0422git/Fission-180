@@ -579,8 +579,10 @@ def orphans(doc):
             found.append((body, piece))
     for body in move.orphan_copies(doc):
         found.append((body, None))
-    for step in doc.Objects:  # a copied body deleted from the browser: its copy step goes too
-        if move.is_copy(step) and move.copy_body(step) is None:
+    # A copied body deleted from the browser: its copy step goes too. One that something still stands on is no
+    # leftover: Paste New of a component that refers to a copied body takes that body's steps along, in no body.
+    for step in doc.Objects:
+        if move.is_copy(step) and move.copy_body(step) is None and not bodies.stood_on(step):
             found.append((None, step))
     from . import derive
 

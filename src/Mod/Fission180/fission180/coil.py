@@ -34,7 +34,7 @@ import math
 
 import FreeCAD as App
 
-from . import primitives
+from . import primitives, stood
 from . import primitives_core as core
 from .primitives import PrimitiveError
 
@@ -320,6 +320,7 @@ class CoilSection:
 
             upgrade.mark(obj, "coil")
 
+    @stood.step
     def execute(self, obj):
         options = {
             "section": obj.Section,
@@ -425,6 +426,7 @@ def is_coil(obj):
     )
 
 
+@stood.asked_for("feature")
 def build(ref, options, feature=None, name="Coil"):
     """Create the coil, or rebuild `feature`. Returns the step (another object when the
     operation changed its kind)."""

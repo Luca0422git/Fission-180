@@ -501,7 +501,13 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
                     throw Py::AttributeError(s.str());
                 }
                 if (PyType_Check(cls)) {
-                    this->object = PyType_GenericAlloc((PyTypeObject*)cls, 0);
+                    // FISSION180: it is ours already. Counted once more it was never freed, nor all that it keeps
+                    // (docs/fission180/core-patches.md #90)
+                    PyObject* made = PyType_GenericAlloc((PyTypeObject*)cls, 0);
+                    if (!made) {
+                        throw Py::Exception();
+                    }
+                    this->object = Py::Object(made, true);
                 }
                 else {
                     throw Py::TypeError("neither class nor type object");

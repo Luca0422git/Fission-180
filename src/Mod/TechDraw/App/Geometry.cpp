@@ -20,6 +20,8 @@
  *                                                                         *
  ***************************************************************************/
 
+# include <algorithm>
+# include <cmath>
 # include <limits>
 # include <Approx_Curve3d.hxx>
 # include <BRep_Tool.hxx>
@@ -34,6 +36,7 @@
 # include <BRepLProp_CLProps.hxx>
 # include <BRepTools.hxx>
 # include <BRepLProp_CurveTool.hxx>
+# include <ElCLib.hxx>
 # include <GC_MakeArcOfCircle.hxx>
 # include <GC_MakeEllipse.hxx>
 # include <GC_MakeCircle.hxx>
@@ -1508,6 +1511,34 @@ bool GeometryUtils::isCircle(const TopoDS_Edge& occEdge)
     return GeometryUtils::getCircleParms(occEdge, radius, center, isArc);
 }
 
+// FISSION180: core-patches.md #80. The whole curve lies on the circle: no part of it is further off than
+// 1/200 of the bow's height, so its radius is right to about one in a hundred. (Measured: circles that had
+// become splines were off by 1/336 at most, nearly all bends that only look round by 1/107 and more.)
+static bool isOnCircle(const BRepAdaptor_Curve& curve, const gp_Circ& circle, bool isArc)
+{
+    constexpr int Pieces{32};
+    constexpr double Limit{1.0 / 200.0};
+    const double first = curve.FirstParameter();
+    const double step = (curve.LastParameter() - first) / Pieces;
+    const gp_Pnt start = curve.Value(first);
+    const gp_Vec chord(start, curve.Value(curve.LastParameter()));
+    const double chordLength = chord.Magnitude();
+    const gp_Vec axis(circle.Axis().Direction());
+    double height = isArc ? 0.0 : 2.0 * circle.Radius();
+    double furthest{0.0};
+    for (int i = 0; i <= Pieces; ++i) {
+        const gp_Pnt point = curve.Value(first + i * step);
+        const gp_Vec fromCenter(circle.Location(), point);
+        const double offPlane = fromCenter.Dot(axis);
+        const double inPlane = (fromCenter - axis.Multiplied(offPlane)).Magnitude();
+        furthest = std::max({furthest, std::fabs(offPlane), std::fabs(inPlane - circle.Radius())});
+        if (isArc && chordLength > 0.0) {
+            height = std::max(height, gp_Vec(start, point).Crossed(chord).Magnitude() / chordLength);
+        }
+    }
+    return furthest <= Limit * height;
+}
+
 //! tries to interpret a B-spline edge as a circle. Used by DVDim for approximate dimensions.
 //! calculates the radius and center of circles using groups of 4 points on the b-spline.  if the
 //! groups of 4 points all lie on a circle, we use that circle to get the radius and center.
@@ -1575,6 +1606,11 @@ bool GeometryUtils::getCircleParms(const TopoDS_Edge& occEdge, double& radius, B
         }
 
         const Handle(Geom_Circle) circleFromParms = mkCircle.Value();
+        // FISSION180: Ptolemy's theorem says yes to every flat bend (what it compares differs by the
+        // square of the bend's height only), and the ends were not asked (core-patches.md #80)
+        if (!isOnCircle(curveAdapt, circleFromParms->Circ(), isArc)) {
+            return false;
+        }
         radius = circleFromParms->Circ().Radius();
         center = Base::convertTo<Base::Vector3d>(circleFromParms->Circ().Location());
         return true;
@@ -1652,11 +1688,23 @@ TopoDS_Edge GeometryUtils::asCircle(const TopoDS_Edge& splineEdge, bool& arc)
     // could be problems with very small errors??  other versions of GC_MakeArcOfCircle have
     // poorly explained parameters.
     GC_MakeArcOfCircle mkArc(startPoint, midPoint, endPoint);
-    auto circleArc = mkArc.Value();
-    if (!mkArc.IsDone()) {
+    // FISSION180: where the ends nearly meet, those three points say little about the circle (1 % too large was
+    // seen): an arc of the circle that was found is taken then (core-patches.md #80)
+    if (mkArc.IsDone()) {
+        const auto circle = Handle(Geom_Circle)::DownCast(mkArc.Value()->BasisCurve());
+        if (!circle.IsNull() && isOnCircle(curveAdapt, circle->Circ(), true)) {
+            return BRepBuilderAPI_MakeEdge(mkArc.Value());
+        }
+    }
+    const gp_Pnt quarterPoint = curveAdapt.Value((firstParam + midRange) / 2);
+    const gp_Vec toStart(gCenter, startPoint);
+    const gp_Ax2 axes(gCenter, toStart.Crossed(gp_Vec(gCenter, quarterPoint)), toStart);
+    const gp_Circ circleFound(axes, radius);
+    GC_MakeArcOfCircle mkFound(circleFound, 0.0, ElCLib::Parameter(circleFound, endPoint), true);
+    if (!mkFound.IsDone()) {
         throw Base::RuntimeError("GU::asCircle failed to create arc");
     }
-    return BRepBuilderAPI_MakeEdge(circleArc);
+    return BRepBuilderAPI_MakeEdge(mkFound.Value());
 }
 
 bool GeometryUtils::isLine(const TopoDS_Edge& occEdge)

@@ -97,6 +97,64 @@ def _fits(before, after, index):
     return not (code1 != 0 and code0 == 0)
 
 
+def _all_fit(before, after, first, count, target):
+    """The `count` constraints just added from index `first` on would each be taken, were they added one by one until
+    the sketch has no more than `target` degrees of freedom: the solver flags none of them, so none says what the
+    others say, each takes a degree of freedom away wherever in the row it comes, and only the last can reach it."""
+    code0, bad0, dof0 = before
+    code1, bad1, dof1 = after
+    if dof1 > dof0 - count or dof1 < target or (code1 != 0 and code0 == 0):
+        return False
+    return len(bad1) <= len(bad0) and not any(i + 1 in bad1 for i in range(first, first + count))
+
+
+def _once(sketch, ties):
+    """`ties` without a Symmetric of two corners that are one point each with those of an earlier one (joined by a
+    Coincident): it says nothing new, and the solver would refuse it."""
+    parent = {}
+
+    def root(point):
+        while parent.setdefault(point, point) != point:
+            point = parent[point]
+        return point
+
+    for c in sketch.Constraints:
+        if c.Type == "Coincident" and getattr(c, "IsActive", True):
+            parent[root((c.First, c.FirstPos))] = root((c.Second, c.SecondPos))
+    out, said = [], set()
+    for c in ties:
+        if c.Type == "Symmetric":
+            ends = frozenset((root((c.First, c.FirstPos)), root((c.Second, c.SecondPos))))
+            if (ends, c.Third, c.ThirdPos) in said:
+                continue
+            said.add((ends, c.Third, c.ThirdPos))
+        out.append(c)
+    return out
+
+
+def _take(sketch, ties, now, target):
+    """Adds those of `ties` that the solver takes, each asked after the ones before it, until the sketch has no more
+    than `target` degrees of freedom: (those kept, the sketch's state). Many are asked in one solve, and only where
+    one of them does not fit, the halves."""
+    if not ties or now[2] <= target:
+        return [], now
+    first = len(sketch.Constraints)
+    sketch.addConstraint(list(ties))
+    after = _state(sketch)
+    if len(ties) == 1:
+        if _fits(now, after, first):
+            return list(ties), after
+    elif _all_fit(now, after, first, len(ties), target):
+        return list(ties), after
+    sketch.delConstraints(list(range(first, len(sketch.Constraints))), False, True)
+    if len(ties) == 1:
+        return [], now
+    half = len(ties) // 2
+    kept, now = _take(sketch, ties[:half], now, target)
+    more, now = _take(sketch, ties[half:], now, target)
+    return kept + more, now
+
+
 def _point(sketch, geo, pos):
     try:
         return sketch.getPoint(geo, pos)
@@ -253,7 +311,7 @@ def link(sketch, line, primary, secondary=()):
     return out
 
 
-MOST_CURVES = 150  # (choose() tries ties one by one, a solve each: not for a huge mirror)
+MOST_CURVES = 150  # (choose() may have to try ties one by one, a solve each: not for a huge mirror)
 
 
 def choose(sketch, ties, own, more, target):
@@ -265,6 +323,13 @@ def choose(sketch, ties, own, more, target):
     of freedom, an arc slot's 3, an ellipse's 1, so a drag pulled them out of symmetry; a level
     slot's ties were partly redundant, and the palette asked to delete one (the bug hunt of
     2026-12-21). The sketch is left as it was. Never raises: `ties` then."""
+    from . import preview
+
+    with preview.quiet():  # (what FreeCAD says of a try that does not fit is no news for the person)
+        return _chosen(sketch, ties, own, more, target)
+
+
+def _chosen(sketch, ties, own, more, target):
     from . import sketch_explain, sketch_geometry
 
     first = len(sketch.Constraints)
@@ -284,7 +349,7 @@ def choose(sketch, ties, own, more, target):
         clear()
         if every[0] == 0 and len(every[1]) <= len(start[1]) and every[2] <= target:
             return ties
-        now = _state(sketch)
+        now = start  # (the sketch is as it was then)
         if own:
             sketch.addConstraint(own)
             after = _state(sketch)
@@ -293,18 +358,10 @@ def choose(sketch, ties, own, more, target):
             else:
                 clear()
                 own = []
-        kept = list(own)
         # (the ends before the radii: half a circle's Equal says nothing beside its ends)
-        for tie in list(more) + sorted(ties, key=lambda c: c.Type == "Equal"):
-            if now[2] <= target:
-                break
-            index = sketch.addConstraint(tie)
-            after = _state(sketch)
-            if _fits(now, after, index):
-                kept.append(tie)
-                now = after
-            else:
-                sketch.delConstraint(index, True)
+        asked = list(more) + sorted(ties, key=lambda c: c.Type == "Equal")
+        taken, now = _take(sketch, _once(sketch, asked), now, target)
+        kept = list(own) + taken
         moved = sketch_geometry.moved(sketch, shape, 1e-6)
         clear()
         if moved:

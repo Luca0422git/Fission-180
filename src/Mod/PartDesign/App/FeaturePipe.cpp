@@ -563,7 +563,26 @@ App::DocumentObjectExecReturn* Pipe::execute()
             //                        because you would expect this to be set to the feature's shape,
             //                        but boolOp is the topoShape that is actually being copied
 
-            boolOp.makeElementBoolean(maker.c_str(), {base, result}, nullptr, FuzzyTolerance.getValue());
+            try {
+                boolOp.makeElementBoolean(maker.c_str(), {base, result}, nullptr, FuzzyTolerance.getValue());
+            }
+            catch (const Part::NullShapeException&) {
+                // FISSION180: the sweep itself was made. All that was said was "a fatal error occurred when
+                // making the pipe" (docs/fission180/core-patches.md #89)
+                return new App::DocumentObjectExecReturn(
+                    getAddSubType() == FeatureAddSub::Additive
+                        ? QT_TRANSLATE_NOOP(
+                              "Exception",
+                              "The sweep was made, but OpenCASCADE could not join it to the body. Try a path or a "
+                              "profile that is a little longer, shorter or shifted."
+                          )
+                        : QT_TRANSLATE_NOOP(
+                              "Exception",
+                              "The sweep was made, but OpenCASCADE could not cut it out of the body. Try a path or a "
+                              "profile that is a little longer, shorter or shifted."
+                          )
+                );
+            }
 
             if (!isSingleSolidRuleSatisfied(boolOp.getShape())) {
                 return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
@@ -606,6 +625,9 @@ App::DocumentObjectExecReturn* Pipe::execute()
     }
     catch (Standard_Failure& e) {
         return new App::DocumentObjectExecReturn(e.GetMessageString());
+    }
+    catch (const Base::Exception& e) {  // FISSION180: as a loft does (docs/fission180/core-patches.md #89)
+        return new App::DocumentObjectExecReturn(e.what());
     }
     catch (...) {
         return new App::DocumentObjectExecReturn(

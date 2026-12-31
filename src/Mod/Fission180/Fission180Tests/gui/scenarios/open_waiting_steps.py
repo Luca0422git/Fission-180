@@ -3,7 +3,9 @@
 fails is tried then and not again by each dialog (2026-12-29: on a design of 2,500 objects every dialog computed
 14 objects and tried one pipe in vain, and every Cancel put them back and computed them again: 3 s a click).
 
-The made-up design is headless/failed_steps_check.py's: its steps count how often they are computed.
+The made-up design is headless/failed_steps_check.py's: its steps count how often they are computed. The second
+one has a fillet that does not fit and was saved by another version: it is tried at the first opening, not at the
+next ones, though the file was never saved again.
 """
 
 import os
@@ -94,6 +96,58 @@ def there():
     App.closeDocument(App.ActiveDocument.Name)
 
 
+def saved_by_another():
+    from fission180 import failed_steps, timeline_ops
+
+    doc = App.newDocument("Another")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 10, 5
+    doc.recompute()
+    fillet = body.newObject("PartDesign::Fillet", "Round")
+    fillet.Base, fillet.Radius = (box, ["Edge1"]), 30
+    timeline_ops.recompute(doc)
+    real, failed_steps._maker = failed_steps._maker, lambda: "another version"
+    try:
+        doc.saveAs(os.path.join(os.path.dirname(S["path"]), "b.FCStd"))
+    finally:
+        failed_steps._maker = real
+    S["path"] = doc.FileName
+    App.closeDocument(doc.Name)
+    S["note"], S["tries"] = failed_steps._note, []
+
+    def counted(obj):
+        S["tries"].append(obj.Name)
+        S["note"](obj)
+
+    failed_steps._note = counted
+
+
+def _red_as_it_was(times):
+    from fission180 import timeline_ops
+
+    doc = App.ActiveDocument
+    said = timeline_ops.problem(doc.Round)
+    h.check("red with its reason, %s" % times, made._red(doc.Round) and said[0] == "error" and bool(said[1]), said)
+    h.check("nothing waits, %s" % times, _state() == [], _state())
+    h.check("as it was saved, %s" % times, not Gui.ActiveDocument.Modified)
+    App.closeDocument(doc.Name)
+
+
+def first_time():
+    h.check("the first opening tries the fillet", "Round" in S["tries"], S["tries"])
+    _red_as_it_was("the first time")
+    S["tries"].clear()
+
+
+def next_time():
+    from fission180 import failed_steps
+
+    failed_steps._note = S["note"]
+    h.check("the next opening does not", S["tries"] == [], S["tries"])
+    _red_as_it_was("the next time")
+
+
 h.run(
     "open_waiting_steps",
     [
@@ -108,6 +162,11 @@ h.run(
         compared,
         put_right,
         there,
+        saved_by_another,
+        opened,
+        first_time,
+        opened,
+        next_time,
     ],
     paced_by="state",
 )

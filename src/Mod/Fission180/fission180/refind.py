@@ -64,6 +64,7 @@ MADE = "made by the same sketch curves"
 TURNED = "the same circle's arc, turned about its axis"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 STAYED = "in the same place, of another size"
+ANEW = "its curve was drawn anew, and its number is the same"
 SURE = (SAME, STAYED, MADE)  # (nothing had to be guessed: also during a timeline operation)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -978,6 +979,60 @@ def _was_another(pool, kind, name, rec):
     return bool(new) and all(lineage.was_there(one, rec.get("mi") or {}) for one in new)
 
 
+_DRAWN = re.compile(r"\.g\d+(&\d+)*")  # (the curves an origin began with: "Sketch1.g4/GXTR")
+
+
+def _same_corner(rec, at, box):
+    """A corner of the part faces no way: the point `at` lies in the same eighth of the part as the one noted."""
+    if not rec.get("b") or not box:
+        return True
+    return all(abs(a - b) < 0.5 for a, b in zip(_where(rec["c"], rec["b"]), _where(at, box)))
+
+
+def drawn_anew(pool, name, rec, nearest=True):
+    """True when the element called `name` is the one that took the place of the lost one `rec` remembers: the same
+    sketch and the same steps made it, of curves drawn since, the curves of the lost one are gone, it faces the same
+    way, and of all like that it is the `nearest`. Not by itself a reason to go there: the number must say so too.
+    (Where nothing tells what made a face, after Convert to Sheet Metal: of all that face the same way.)"""
+    from . import lineage
+
+    was, kind = origins_of(rec), kind_of(name)
+    if "" in was or "c" not in rec or rec.get("k") != kind or pool.made_by(kind, rec):
+        return False
+    way, near = sorted(_DRAWN.sub(".g", one) for one in was), []
+    for index in range(1, pool.count(kind) + 1):
+        are = pool.origins(kind, index)
+        if sorted(_DRAWN.sub(".g", one) for one in are) != way or set(are) & set(was):
+            continue
+        if kind == "Edge" and not _neighbours_alike(rec.get("n"), pool.neighbours(kind, index)):
+            continue
+        if any(lineage.was_there(one, rec.get("mi") or {}) for made in are for one in lineage.either(made)):
+            continue
+        at = pool.place_rec(kind, index).get("c", rec["c"])
+        if _shape_alike(rec, pool.shape_rec(kind, index)) and (kind != "Vertex" or _same_corner(rec, at, pool.box())):
+            near.append((_gap(at, rec["c"]), index))
+    if not nearest:
+        return int(name[len(kind) :]) in [index for _gap_, index in near]
+    as_round = [one for one in near if abs(pool.shape_rec(kind, one[1]).get("r", 0.0) - rec.get("r", 0.0)) <= TOL]
+    near = sorted(as_round or near)  # (the inside of a bend is not its outside, though about as round)
+    if len(near) > 1 and near[1][0] - near[0][0] <= 1e-6 * _scale(pool.box()):
+        return False
+    return bool(near) and near[0][1] == int(name[len(kind) :])
+
+
+def still_it(pool, name, rec, nearest=True):
+    """True when the element with the number of a lost one is that one for sure: of the same origins, in the same
+    place and of the same size, or drawn anew for it (`nearest`: drawn_anew)."""
+    kind = kind_of(name)
+    if rec.get("k") != kind or not 0 < int(name[len(kind) :]) <= pool.count(kind):
+        return False
+    index = int(name[len(kind) :])
+    if the_same(pool, name, rec) or drawn_anew(pool, name, rec, nearest):
+        return True
+    there = _same_place(rec, pool.place_rec(kind, index), _scale(pool.box() or rec.get("b")))
+    return there and _shape_alike(rec, pool.shape_rec(kind, index))
+
+
 BESIDE = 12  # elements like it, the nearest, that a note keeps
 
 
@@ -1072,8 +1127,9 @@ def pieces(pool, rec, name):
 def _whole_again(pool, kind, rec, scale):
     """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
     cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and
-    where the piece was. (The other piece alone may be left too: that one lies beside it.) Only when the
-    step had every piece of it (some_picks.note_every_piece)."""
+    where the piece was. (The other piece alone may be left too: that one lies beside it.) Or a closed one,
+    wherever it is: a hole that was moved over the side of its part and back has all of its rim again. Only
+    when the step had every piece of it (some_picks.note_every_piece)."""
     import Part
 
     if not rec.get("al") or rec.get("cp") or getattr(pool, "owner", None) is None:
@@ -1085,9 +1141,10 @@ def _whole_again(pool, kind, rec, scale):
         return None
     if pool.place_rec(kind, made[0]).get("s", 0.0) <= rec.get("s", 0.0) * (1.0 + 1e-6):
         return None
-    there = Part.Vertex(*rec["c"])
-    if pool.element(kind, made[0]).distToShape(there)[0] > 1e-6 * scale:
-        return None
+    whole = pool.element(kind, made[0])
+    if not (kind == "Edge" and whole.isClosed()):
+        if whole.distToShape(Part.Vertex(*rec["c"]))[0] > 1e-6 * scale:
+            return None
     return "%s%d" % (kind, made[0]) if _itself(pool, kind, made[0], rec) is not False else None
 
 

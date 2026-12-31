@@ -1581,9 +1581,10 @@ def _same_material(source, body):
         warn("linked %s: its material did not come along: %s" % (body.Label, exc))
 
 
-def refresh(doc):
+def refresh(doc, others=None):
     """Recompute the linked copies whose design changed since they were computed (the
-    other design was saved again): True when something changed."""
+    other design was saved again): True when something changed. The labels of the linked components
+    this design held another shape of go into `others`."""
     changed = False
     for comp in linked_components(doc):
         try:
@@ -1606,6 +1607,8 @@ def refresh(doc):
                 new = _shown_shape(feature, source)
                 old = feature.Shape
                 if old.isNull() or not _same(old, new):
+                    if others is not None and not (old.isNull() or new.isNull() or comp.Label in others):
+                        others.append(comp.Label)
                     feature.touch()
                     changed = True
             except Exception as exc:
@@ -1962,12 +1965,25 @@ def _refresh_later(name):
 
             QtCore.QTimer.singleShot(300, lambda: _refresh_later(name))
             return
+        said = bring_up(doc)
+        if said:
+            from . import commands
+
+            commands.tell(said)
+    except Exception as exc:
+        warn("linked designs: %s" % exc)
+
+
+def bring_up(doc):
+    """What the watch does a moment after `doc` was opened, now. Returns what is to be told of it ("" when nothing)."""
+    try:
+        name = doc.Name
         if not linked_components(doc):
-            return
+            return ""
         was_modified = _modified(name)
-        moved = []
+        moved, others = [], []
         updated = on_opened(doc, moved)
-        refreshed = refresh(doc)
+        refreshed = refresh(doc, others)
         if refreshed:
             doc.recompute()
             log("linked designs brought up to date in %s" % doc.Label)
@@ -1982,12 +1998,18 @@ def _refresh_later(name):
             )
         if moved:
             said.append("Found in another folder and connected again: %s." % ", ".join(moved))
-        if said:
-            from . import commands
-
-            commands.tell(" ".join(said))
+        # (saved, or kept for a crash, while the other design was open with changes that were not saved: its shape
+        # changed back here without a word, 2026-12-30)
+        others = [label for label in others if label not in updated]
+        if others:
+            said.append(
+                "Shown as last saved in %s own design%s: %s (this design still held another shape of %s)."
+                % (("their", "s", ", ".join(others), "them") if len(others) > 1 else ("its", "", others[0], "it"))
+            )
+        return " ".join(said)
     except Exception as exc:
         warn("linked designs: %s" % exc)
+        return ""
 
 
 def settle(doc):

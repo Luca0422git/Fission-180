@@ -18,12 +18,18 @@
   walls   a thread on a rod and a groove in it: the rod's wall comes in pieces with curves in them, and removeSplitter
           made a wrong wall of them (a part smaller than the bare rod, not valid) in our own FreeCAD, with core patch 29
           and without its cure in patch 81: refined() and splitter() give the part as it is.
+  hollow  a closed hollow whose own wall is merged is not filled (removeSplitter does it; core patch 86 cures that).
   creases a "merge" that took away an edge between two different surfaces is not kept.
+  cones   pieces of a cone that count the turn round it from different places, which OpenCASCADE's UnifySameDomain never
+          came back from (fixtures/least_cones.brep: a made-up drafted boss that a drafted free-form wall runs into):
+          SURFACE > Merge, a full round, a round's cut back, a thread's crest and a Draft come back.
 
 Prints "[Fission 180] merge faces OK|BAD <what>" per check, and "... done <n>".
 """
 
 import math
+import os
+import time
 
 import FreeCAD as App
 import Part
@@ -99,12 +105,19 @@ def case_bad():
     placed = merge_faces.splitter(split)
     walls = merge_faces._walls_in_pieces(split)
     off = merge_faces._off_wall(merge_faces._walls_in_pieces(placed, walls))
+    # (our own program merges this part soundly since core patches 81 to 89, plain FreeCAD does not: one or the other, never a
+    # fault that only one of the two looks sees)
+    faulty = bool(sliver) or bool(merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls)))
     _print(
-        (bool(sliver) or merge_faces._off_wall(merge_faces._walls_in_pieces(plain, walls))) and not _clean(plain),
-        "removeSplitter makes a sliver edge (%r) or an edge off its face" % sliver,
+        faulty != _clean(plain),
+        "removeSplitter makes a sliver edge (%r) or an edge off its face, or a sound part: %s"
+        % (sliver, "faulty" if faulty else "sound"),
     )
     _print(not merge_faces._off_wall(merge_faces._walls_in_pieces(split, walls)), "before it, every edge lies on its wall")
-    _print(off and not _clean(placed), "run as splitter() does, an edge off its wall by more than its tolerance")
+    _print(
+        bool(off) == faulty and bool(off) != _clean(placed),
+        "run as splitter() does, an edge off its wall by more than its tolerance, or a sound part: %r" % off,
+    )
     _print(not sliver or not merge_faces._kept(split, plain), "the merge with a sliver is not kept")
     merged = merge_faces.refined(split)
     _print(merged is not plain, "refined() does not give removeSplitter's result")
@@ -238,15 +251,36 @@ def case_mitred():
     _print(abs(merged.Volume - split.Volume) < 1e-6, "...as large as the pieces")
     _print(split.getTolerance(1) == before and _clean(split), "the part it was given is left as it was")
     # the second way gives a broken solid (UnifySameDomain on the bends of a real mitred corner): not kept
-    real = merge_faces._on_wall, merge_faces._unify
+    real, asked = (merge_faces._filled, merge_faces._on_wall, merge_faces._unify), []
     try:
-        merge_faces._on_wall = lambda *_shapes: False
-        merge_faces._unify = lambda shape: Part.Solid(Part.Shell(shape.Faces[1:]))
+        merge_faces._filled = lambda *_shapes: True
+        merge_faces._unify = lambda shape: asked.append(1) or Part.Solid(Part.Shell(shape.Faces[1:]))
         _print(not merge_faces._unify(split).isValid(), "a second way that breaks the part")
         left = merge_faces.refined(split)
         _print(left.isValid() and len(left.Faces) == len(split.Faces), "...is not taken: the part stays in pieces")
+        # the first way leaves an edge far off its wall: UnifySameDomain hung on such a part for good
+        merge_faces._filled, merge_faces._on_wall, asked[:] = real[0], lambda *_shapes: False, []
+        left = merge_faces.refined(split)
+        _print(not asked and len(left.Faces) == len(split.Faces), "an edge far off its wall: no second way is tried")
     finally:
-        merge_faces._on_wall, merge_faces._unify = real
+        merge_faces._filled, merge_faces._on_wall, merge_faces._unify = real
+
+
+def case_hollow():
+    # a cube with a closed hollow in it whose wall comes in pieces: removeSplitter filled it (28000, not valid)
+    room = Part.makeBox(5, 10, 10, V(10, 10, 10)).fuse(Part.makeBox(5, 10, 10, V(15, 10, 10)))
+    cut = Part.makeBox(30, 30, 30).cut(room)
+    for words, part in (("a solid", cut.Solids[0]), ("a cut's own result", cut)):
+        for name, how in (("splitter()", merge_faces.splitter), ("refined()", merge_faces.refined)):
+            merged = how(part)
+            _print(
+                abs(merged.Volume - 26000) < 1e-3 and merged.isValid() and len(merged.Faces) == 12,
+                "%s keeps the hollow of %s (%.0f, %d faces)" % (name, words, merged.Volume, len(merged.Faces)),
+            )
+    lone = Part.makeBox(5, 10, 10).fuse(Part.makeBox(5, 10, 10, V(5, 0, 0)))
+    pair = Part.Compound([cut.Solids[0], lone.translated(V(50, 0, 0))])
+    merged = merge_faces.refined(pair)
+    _print(abs(merged.Volume - 27000) < 1e-3 and merged.isValid(), "...and beside another part (%.0f)" % merged.Volume)
 
 
 def case_creases():
@@ -257,8 +291,53 @@ def case_creases():
     _print(len(merge_faces.creases(ell.removeSplitter())) == 18, "an L has 18 creases")
 
 
+def case_cones():
+    from fission180 import surfmod, thread, tries_outside
+
+    cone = Part.makeCone(8, 5, 10)
+    half = Part.makeBox(20, 40, 20, V(0, -20, -5))
+    other = cone.cut(half)
+    other.rotate(V(), V(0, 0, 1), 180)  # (the same cone, its other half, counted from the other side)
+    one, two = Part.makeCompound([cone.cut(half), cone.common(half)]), Part.makeCompound([cone.cut(half), other])
+    said = [merge_faces.cones_apart(shape) for shape in (cone, one, two)]
+    _print(said == [None, False, True], "a cone, two halves of it, two that count from two places: %s" % said)
+    boss = Part.Shape()
+    here = os.path.dirname(os.path.dirname(os.path.abspath(merge_faces.__file__)))
+    boss.importBrep(os.path.join(here, "Fission180Tests", "fixtures", "least_cones.brep"))
+    _print(len(boss.Faces) == 5 and merge_faces.cones_apart(boss), "and the five pieces of the boss")
+    if not tries_outside.there_is():
+        _print(False, "no command-line FreeCAD found beside this one")
+        return
+    kept, tries_outside.RISK_S[0] = tries_outside.RISK_S[0], 1.5
+    try:
+        try:
+            surfmod.merge_faces(boss, ["Face1", "Face2"])
+            words = ""
+        except surfmod.SurfaceModifyError as exc:
+            words = str(exc)
+        _print("Merge fewer faces" in words, "Merge of two that hung: says so in words (%s)" % words[:50])
+        made = surfmod.merge_faces(boss, ["Face3", "Face4"])[0]
+        _print(len(made.Faces) == 4, "Merge of two others: one face (%d)" % len(made.Faces))
+        began = time.monotonic()
+        made = merge_faces.refined(boss, order=("unify", "splitter"))
+        ok = abs(made.Area - boss.Area) < 1e-3 * boss.Area
+        _print(ok, "the full round's and the cut back's merge: back after %.1f s" % (time.monotonic() - began))
+        try:
+            thread._join(boss)
+            refused = ""
+        except tries_outside.Fatal as exc:
+            refused = str(exc)
+        _print("join_made" in refused, "a thread's: refused (%s)" % refused[:20])
+        asked = tries_outside.STATE["asked"]
+        merged = merge_faces._unify(one)
+        _print(tries_outside.STATE["asked"] == asked and len(merged.Faces) < len(one.Faces) + 1, "two halves: made here at once")
+    finally:
+        tries_outside.RISK_S[0] = kept
+        tries_outside.close()
+
+
 def main():
-    for case in (case_bad, case_normal, case_walls, case_mitred, case_creases):
+    for case in (case_cones, case_bad, case_normal, case_walls, case_mitred, case_hollow, case_creases):
         try:
             case()
         except Exception as exc:

@@ -83,7 +83,7 @@ def _owner(doc, section, kind):
 
 def after_open(doc):
     """Rebuild the steps marked while `doc` was read. Returns the rebuilt steps."""
-    from . import coil, pipe, timeline_ops
+    from . import coil, other_than_saved, pipe, timeline_ops
 
     done = []
     hide_copies = False
@@ -96,6 +96,7 @@ def after_open(doc):
             # copies are computed again from that step (no rebuild needed)
             step = doc.getObject(name)
             if step is not None and step not in done:
+                other_than_saved.on_purpose(step)
                 step.touch()
                 done.append(step)
                 log(
@@ -112,6 +113,7 @@ def after_open(doc):
         try:
             if not module.is_ours(feature):
                 continue
+            other_than_saved.on_purpose(feature)
             done.append(module.update(feature))
             log(
                 "%s was saved by an older Fission 180 (before the fixes of 2026-10-11: %s): "

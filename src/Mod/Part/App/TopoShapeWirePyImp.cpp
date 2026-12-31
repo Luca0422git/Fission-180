@@ -63,6 +63,18 @@ namespace Part
 extern Py::Object shape2pyshape(const TopoDS_Shape& shape);
 }
 
+namespace
+{
+// FISSION180: a null wire ended the program where its curve was asked for
+const TopoDS_Wire& getTopoDSWire(const TopoShapeWirePy* theWire)
+{
+    const TopoDS_Wire& w = TopoDS::Wire(theWire->getTopoShapePtr()->getShape());
+    if (w.IsNull()) {
+        throw Py::ValueError("Wire is null");
+    }
+    return w;
+}
+}  // namespace
 
 // returns a string which represents the object e.g. when printed in python
 std::string TopoShapeWirePy::representation() const
@@ -446,7 +458,7 @@ PyObject* TopoShapeWirePy::approximate(PyObject* args, PyObject* kwds) const
         return nullptr;
     }
     try {
-        BRepAdaptor_CompCurve adapt(TopoDS::Wire(getTopoShapePtr()->getShape()));
+        BRepAdaptor_CompCurve adapt(getTopoDSWire(this));
         auto hcurve = adapt.Trim(adapt.FirstParameter(), adapt.LastParameter(), tol2d);
         Approx_Curve3d approx(hcurve, tol3d, GeomAbs_C0, maxseg, maxdeg);
         if (approx.IsDone()) {
@@ -466,7 +478,7 @@ PyObject* TopoShapeWirePy::approximate(PyObject* args, PyObject* kwds) const
 PyObject* TopoShapeWirePy::discretize(PyObject* args, PyObject* kwds) const
 {
     try {
-        BRepAdaptor_CompCurve adapt(TopoDS::Wire(getTopoShapePtr()->getShape()));
+        BRepAdaptor_CompCurve adapt(getTopoDSWire(this));
         bool uniformAbscissaPoints = false;
         bool uniformAbscissaDistance = false;
         int numPoints = -1;
@@ -699,7 +711,7 @@ PyObject* TopoShapeWirePy::discretize(PyObject* args, PyObject* kwds) const
 
 Py::String TopoShapeWirePy::getContinuity() const
 {
-    BRepAdaptor_CompCurve adapt(TopoDS::Wire(getTopoShapePtr()->getShape()));
+    BRepAdaptor_CompCurve adapt(getTopoDSWire(this));
     std::string cont;
     switch (adapt.Continuity()) {
         case GeomAbs_C0:

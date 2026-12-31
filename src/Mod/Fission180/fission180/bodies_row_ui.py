@@ -317,7 +317,7 @@ class BodiesRow:
                 if body is None:
                     continue
                 try:
-                    shape = extrude_bodies.before_shape(body, lead)
+                    shape = extrude_bodies.before_shape(body, lead, shown=True)
                 except Exception:
                     shape = None
                 if shape is None or shape.isNull() or not shape.Solids:

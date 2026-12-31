@@ -18,10 +18,11 @@ import time
 
 import FreeCAD as App
 
-from . import busy, failed_steps, shape_id, step_makers
+from . import busy, failed_steps, in_pieces, shape_id, step_makers
 from . import timeline_core as core
 from . import transactions
 from . import change_log
+from .bodies import at_origin_words, keeps_pieces
 
 # Console observers that show messages to the user (FreeCAD's Report view, its
 # notification pop-ups and the status bar).
@@ -114,15 +115,17 @@ NOTHING_BEFORE = "There is no solid before it to build on."
 def recompute(doc):
     """doc.recompute() the Fusion way: quiet, then settle() (failed steps add nothing,
     steps whose base changed keep their edges)."""
+    from .ai import compute
+
     _settling.add(doc.Name)
     try:
         with quiet():
             _resolve_patterns(doc)  # before: the copies must come from the right step
-            doc.recompute()
+            compute.recompute(doc)  # (in a long AI call with safe points between the steps, so that Stop works)
             settle(doc)
             from . import mesh_copies
 
-            if mesh_copies.sync(doc):
+            if mesh_copies.sync(doc) and not in_pieces.stopped(doc):
                 doc.recompute()
     finally:
         _settling.discard(doc.Name)
@@ -164,7 +167,10 @@ def _resolve_patterns(doc):
 def settle(doc):
     """settle_now(), and whether it left the design as it was is known until something in it changes. (The way back of
     the marker after OK settles it while the dialog still holds the steps after the marker: those that wait are
-    computed next and say so.)"""
+    computed next and say so.) Nothing after a Stop: what waits then would be computed by this; the recompute that
+    builds it settles it."""
+    if in_pieces.stopped(doc):
+        return
     _SETTLED.pop(doc.Name, None)
     before = change_log.number(doc)
     done = settle_now(doc)
@@ -662,11 +668,12 @@ def _computed_again(obj):
     """Compute `obj` now. True when that worked. (FreeCAD leaves the mark "to be computed" on an
     object computed by itself: with it, it was computed again after every recompute, and what
     stands on it waited for it for ever.)"""
-    from . import undo_fast
+    from . import blend_beside, in_pieces_ui, undo_fast
 
+    in_pieces_ui.safe_point()  # (all that comes after a step that failed is computed here, one by one)
     WORK["computed"] += 1
     try:
-        with undo_fast.late(obj):
+        with undo_fast.late(obj), blend_beside.watched(obj):
             obj.touch()
             obj.recompute()
     except Exception:
@@ -708,7 +715,10 @@ def _same_geometry(a, b):
 def _passed_already(obj):
     """True when a step that cannot be computed has the shape before it already: what stands on it
     was computed on that. (Giving it again draws the step again and computes everything after
-    it: a design with one red step stood still for that after every change of anything.)"""
+    it: a design with one red step stood still for that after every change of anything.)
+    A split in error keeps its pieces, all of them: there is nothing to give it."""
+    if keeps_pieces(obj):
+        return True
     try:
         base, now = getattr(obj, "BaseFeature", None), obj.Shape
         kept = _PASSED.get(obj.Document.Name, {}).get(obj.Name)
@@ -935,6 +945,8 @@ class RecomputeGuard:
     its own in a design with a red step still prints that step's reason to the Report
     view, as it always did.)"""
 
+    quietWhileRestoring = True  # (core patch 88: no value read from a file is a change; nothing of it failed here yet)
+
     def __init__(self, defer=None):
         self.defer = defer
         self._pending = set()
@@ -983,8 +995,8 @@ class RecomputeGuard:
             pass
         try:
             name = doc.Name
-            if self.defer is None or name in _settling or name in self._pending:
-                return
+            if self.defer is None or name in _settling or name in self._pending or in_pieces.unfinished(doc):
+                return  # (after a piece of a recompute: the last one asks for it)
             self._pending.add(name)
             self.defer(lambda: self._settle(name))
         except Exception:
@@ -1005,8 +1017,9 @@ class RecomputeGuard:
             return  # closed meanwhile
         try:
             # (a long recompute runs Qt timers (MEMORY), and so does the window of a long job, which may be
-            # computing the steps one by one: later)
-            if _recomputing(doc) or _long_job():
+            # computing the steps one by one; or a dialog computes its preview in pieces (rest_in_turns.py), and the
+            # design is half old between two of them: later)
+            if _recomputing(doc) or _long_job() or in_pieces.going():
                 self._pending.add(name)
                 self.defer(lambda: self._settle(name), 100)
                 return
@@ -1652,7 +1665,13 @@ def problem(obj, broken_before=None):
         except Exception:
             text = ""
         return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
-    note = getattr(obj, WARNING, "")
+    if obj.TypeId == "PartDesign::Thickness":
+        from . import shell_rescue
+
+        broken = shell_rescue.went_wrong(obj)
+        if broken:
+            return "error", broken
+    note = getattr(obj, WARNING, "") or at_origin_words(obj)
     if not note and getattr(obj, "ToolBodies", None):
         from . import stray_tools
 
@@ -1696,9 +1715,9 @@ def problem(obj, broken_before=None):
                 "Edit the sketch, delete %s and project the edge again." % ((what,) + words)
             )
         try:
-            from . import sketch_auto_project
+            from . import sketch_auto_project, sketch_spun
 
-            gone = sketch_auto_project.sizes_gone(obj)
+            gone = sketch_auto_project.sizes_gone(obj) or sketch_spun.words(obj)
         except Exception:
             gone = ""
         if gone:
@@ -1723,8 +1742,8 @@ def problem(obj, broken_before=None):
         return "error", said
     if _repeats_nothing(obj):
         return "warning", (
-            "What it repeated was deleted: its copies stay as they were. Edit it and pick a "
-            "feature again, or delete it."
+            "What it repeated was deleted: its copies stay as they were, and changes to the steps "
+            "before it no longer reach the part. Edit it and pick a feature again, or delete it."
         )
     from . import idle_steps
 
@@ -1763,8 +1782,8 @@ def _lost_across(sketch):
     from . import components
 
     for ref in sketch.OutList:
-        if not components.is_reference(ref):
-            continue
+        if not components.is_reference(ref) or "Source" not in ref.PropertiesList:
+            continue  # (a Spun Profile is hidden like one, and copies nothing)
         source, subs = components.reference_source(ref)
         lost = [s.lstrip("?") for s in subs if s.startswith("?")]
         if lost or source is None or not components.alive(source):
@@ -2643,7 +2662,10 @@ def joined(doc, title):
     except BaseException:
         _JOINED.remove(doc.Name)
         transactions.close(doc, abort=True)
-        recompute(doc)
+        from . import undo_fast
+
+        if not undo_fast.after_cancel(doc):  # (the shapes are back too; all after the change was computed again)
+            recompute(doc)
         raise
     _JOINED.remove(doc.Name)
     transactions.close(doc)
@@ -2669,6 +2691,21 @@ def end_transaction(doc, abort=False):
     configuration, was in no undo step and stayed when the rest went back, 2026-12-22)."""
     if doc.Name not in _JOINED:
         transactions.close(doc, abort=abort)
+
+
+_WAITED = {}  # design in the middle of an operation -> in_pieces.left() of it before
+
+
+def _refused(doc):
+    """An operation that cannot be done is taken back: the design is as it was before it, and what had waited since a
+    Stop waits again (computed here, in the middle of the operation, it went to other edges without a word)."""
+    end_transaction(doc, abort=True)
+    if _WAITED.get(doc.Name) and doc.Name not in _JOINED:
+        from . import undo_fast
+
+        undo_fast.wait_again(doc, *_WAITED[doc.Name])
+    else:
+        recompute(doc)
 
 
 def _transaction(doc, title):
@@ -3135,11 +3172,12 @@ def _picks_paused(fn):
 
     @functools.wraps(fn)
     def run(doc, *args, **kwargs):
-        from . import picks
+        from . import in_pieces, picks
 
         name = doc.Name
         if name in _REFS_HELD:
             return fn(doc, *args, **kwargs)  # (a delete inside a delete: one operation)
+        _WAITED[name] = in_pieces.left(doc)
         remember_references(doc)  # as they are before it: the steps after a gap keep them
         picks.operation_begins(doc)
         _REFS_HELD.append(name)
@@ -3149,6 +3187,7 @@ def _picks_paused(fn):
             # (what was computed after recompute_kept settled the picks: _rescue_blends)
             picks.remember_now(doc)
         finally:
+            _WAITED.pop(name, None)
             _REFS_HELD.remove(name)
             picks.operation_ends(name)
         try:
@@ -3811,8 +3850,7 @@ def suppress(doc, names):
         picks.remember_as(with_sketches, remembered)
         body_tools.follow_used_up(doc, used_up)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return sorted(group - set(names))
@@ -3903,8 +3941,7 @@ def _on_the_whole_part(doc, names, under):
             if _call_back(doc, links, []):  # (all on, one of them could not be built)
                 recompute_kept(doc)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return [n for n in back if n not in under and not is_suppressed(doc.getObject(n))]
@@ -4041,8 +4078,7 @@ def unsuppress(doc, names, hold=False):
                 _keep_own_links(obj, None)
         body_tools.follow_used_up(doc, used_up)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return [n for n in group if n not in names]
@@ -4177,8 +4213,7 @@ def delete(doc, names):
             show_marker_state(doc)  # (the sketch of a deleted, rolled-back step stays hidden)
         _columns_go(doc)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True
@@ -4237,8 +4272,7 @@ def _delete_hardware(doc, names):
         recompute(doc)
         _columns_go(doc)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True
@@ -4315,8 +4349,7 @@ def delete_bodies(doc, names, transaction=True):
             _columns_go(doc)
     except Exception:
         if transaction:
-            end_transaction(doc, abort=True)
-            recompute(doc)
+            _refused(doc)
         raise
     if transaction:
         end_transaction(doc)
@@ -4474,8 +4507,7 @@ def move(doc, name, slot):
             if body is not None and getattr(body, "Tip", None) is not None:
                 _show_only_tip(body, body.Tip)
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True
@@ -4609,8 +4641,7 @@ def move_group(doc, gid, slot):
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
     except Exception:
-        end_transaction(doc, abort=True)
-        recompute(doc)
+        _refused(doc)
         raise
     end_transaction(doc)
     return True

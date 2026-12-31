@@ -21,7 +21,7 @@ editing the rule recomputes every flange that follows it.
 
 import FreeCAD as App
 
-from . import bodies, curves, log, preview, sheetmetal, warn
+from . import bodies, curves, log, preview, sheetmetal, stood, warn
 from . import sheetmetal_since
 from . import sheetmetal_core as core
 from . import sheetmetal_form as form
@@ -222,6 +222,7 @@ class FlangeFeature:
         self.ensure_properties(obj)
         sheetmetal_since.opened(obj)
 
+    @stood.step
     def execute(self, obj):
         show_rule_values(obj)
         try:
@@ -387,7 +388,7 @@ def owner_body(obj):
 
 
 def _sketch_plane(sketch):
-    place = sketch.getGlobalPlacement()
+    place = stood.place_of(sketch)
     rot = place.Rotation
     return form.Plane2D(
         place.Base, rot.multVec(App.Vector(1, 0, 0)), rot.multVec(App.Vector(0, 1, 0))
@@ -463,7 +464,7 @@ def _plane_of(target):
         u0, u1, v0, v1 = face.ParameterRange
         u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
         return face.valueAt(u, v), face.normalAt(u, v)
-    place = linked.getGlobalPlacement()
+    place = stood.place_of(linked)
     return place.Base, place.Rotation.multVec(App.Vector(0, 0, 1))
 
 

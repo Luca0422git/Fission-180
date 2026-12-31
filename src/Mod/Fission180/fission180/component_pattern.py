@@ -25,7 +25,7 @@ each is taken in the frame of the body or component it belongs to.
 
 import FreeCAD as App
 
-from . import bodies, components, instances, log, pattern, warn
+from . import bodies, components, instances, log, pattern, stood, warn
 from . import pattern_core as core
 from .pattern_core import PatternError
 
@@ -72,7 +72,7 @@ def frame_of(obj):
     if owner is None:
         return App.Placement()
     try:
-        return owner.getGlobalPlacement()
+        return stood.place_of(owner)
     except Exception:
         return App.Placement(owner.Placement)
 

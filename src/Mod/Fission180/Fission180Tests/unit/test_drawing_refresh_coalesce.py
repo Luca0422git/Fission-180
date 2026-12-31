@@ -6,6 +6,7 @@ get their first look each, but only the newest one's later looks: an older one's
 out. One recompute alone is looked at exactly as before. Runs with a fake FreeCAD and Qt and
 a clock the test drives (no window, no waiting)."""
 
+import contextlib
 import heapq
 import os
 import sys
@@ -56,6 +57,7 @@ class RefreshCoalesce(unittest.TestCase):
         doc = types.SimpleNamespace(Name="D", Restoring=False, Recomputing=False)
         fc.listDocuments = lambda: {"D": doc}
         fc.getDocument = lambda name: doc
+        fc.GuiUp = True
         gui = types.ModuleType("FreeCADGui")
         _purge_fission180()
         sys.modules.update({"FreeCAD": fc, "FreeCADGui": gui, "PySide": _anything_module("PySide")})
@@ -72,15 +74,17 @@ class RefreshCoalesce(unittest.TestCase):
         self.passes, self.depth_looks = [], []
         self.sections = []
         ui.drawing = types.SimpleNamespace(
-            all_pages=lambda d: ["page"],
+            all_pages=lambda d: [types.SimpleNamespace(Document=doc, Name="Page", Label="Page")],
             refresh=lambda page: self.passes.append(self.clock.now),
             keep_aligned=lambda page: None,
-            all_views=lambda page: self.depth_looks.append(self.clock.now) or self.sections,
+            all_views=self.all_views,
             SECTION="TechDraw::DrawViewSection",
             refresh_depth=lambda view: None,
         )
         ui.apply_view_looks = lambda page: None
         ui.drawing_exploded = types.SimpleNamespace(STALE=set())
+        ui.drawing_late.follows = lambda page: True  # (the sheet is in sight)
+        ui.drawing_late.mark_kept = lambda doc: contextlib.nullcontext()
 
     def tearDown(self):
         # every module as it was before (the fission180 modules other tests imported too:
@@ -89,6 +93,11 @@ class RefreshCoalesce(unittest.TestCase):
             if name not in self._saved_modules:
                 del sys.modules[name]
         sys.modules.update(self._saved_modules)
+
+    def all_views(self, _page):
+        if sys._getframe(1).f_code.co_name == "_watch_depth":
+            self.depth_looks.append(self.clock.now)
+        return self.sections
 
     def recompute(self):
         """What the observer does after a recompute: the first look 30 ms later."""
@@ -103,7 +112,8 @@ class RefreshCoalesce(unittest.TestCase):
         self.assertEqual(self.depth_looks, [3130, 4530])
 
     def test_one_recompute_with_a_section(self):
-        self.sections = [types.SimpleNamespace(TypeId="TechDraw::DrawViewSection")]
+        doc = types.SimpleNamespace(Name="D")
+        self.sections = [types.SimpleNamespace(TypeId="TechDraw::DrawViewSection", Document=doc, Name="Section")]
         self.recompute()
         self.clock.run_until(30000)
         self.assertEqual(self.passes, [30, 130, 1530])

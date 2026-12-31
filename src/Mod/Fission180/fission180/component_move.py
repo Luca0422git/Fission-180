@@ -25,7 +25,7 @@ Grounded components are never moved (joints.is_grounded), as in Fusion.
 
 import FreeCAD as App
 
-from . import bodies, components, log, move, warn
+from . import bodies, components, log, move, stood, warn
 from . import components_core as core
 
 FISSION180_TYPE = "ComponentMove"
@@ -228,6 +228,7 @@ def record(options, befores, existing=None, move_id=None, name="Move"):
     # (a part of a circuit board stands where the electronics design has it: electronics_board3d takes the move over)
     wanted = [part for part in wanted if not getattr(part, "ElecPart", "")]
     existing = [s for s in (existing or []) if bodies.alive(s)]
+    stood.before_moves(wanted[0].Document)
     move_id = move_id or (getattr(existing[0], "MoveId", "") if existing else "") or move.new_id()
     have = {}
     for step in existing:
@@ -305,6 +306,8 @@ def apply_history(doc, only=None):
     from . import timeline_ops
 
     all_steps = steps(doc)
+    if all_steps or stood.expects(doc):
+        stood.follow_moves(doc)
     if not all_steps:
         return False
     try:
@@ -329,7 +332,8 @@ def apply_history(doc, only=None):
             if step.Name in used:
                 current = moved(part, current, step.Movement)
         try:
-            changed = place(part, current, 1e-9) or changed
+            with stood.history():
+                changed = place(part, current, 1e-9) or changed
         except Exception as exc:
             warn("could not place %s: %s" % (part.Label, exc))
     if changed:
@@ -360,11 +364,13 @@ def forget(step):
     part = _component(step)
     if part is None:
         return
+    stood.before_moves(step.Document)
     found = steps_for(part)
     if found and found[0] is step and len(found) > 1:
         found[1].Before = App.Placement(step.Before)
     elif found == [step]:
-        place(part, App.Placement(step.Before))  # its only captured move: back to before it
+        with stood.history():
+            place(part, App.Placement(step.Before))  # its only captured move: back to before it
 
 
 def steps_of_component(part):

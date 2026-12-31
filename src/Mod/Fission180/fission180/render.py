@@ -504,8 +504,9 @@ def tessellated(shape, tolerance, angle=10.0):
     tolerance = float(tolerance)
     number = _known(shape, tolerance, angle, _MADE)
     if number is not None:
-        _MADE.append(_MADE.pop(number))
-        return _MADE[-1][3]
+        row = _MADE.pop(number)
+        _MADE.append(row)
+        return row[3]
     row = None
     for rows in _READY.values():
         number = _known(shape, tolerance, angle, rows)

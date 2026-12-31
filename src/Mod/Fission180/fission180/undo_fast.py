@@ -110,9 +110,9 @@ NOTHING_COMPUTED_EXTENSIONS = ("App::GroupExtension", "App::LinkBaseExtension")
 # written after each command outside its undo step, sketch_dimension_names / model_names;
 # a name builds no shape. Counted, every Ctrl+Z after a command rebuilt the design: CI
 # undo_fast and book_modifyc_knurl, 2026-12-18)
-# (FullyConstrained: what the solver says of a sketch)
+# (FullyConstrained: what the solver says of a sketch; Fission180Stood: stood.py marks what it wants computed)
 NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames",
-                "Fission180Formulas", "Fission180RolledHidden", "FullyConstrained"}
+                "Fission180Formulas", "Fission180RolledHidden", "FullyConstrained", "Fission180Stood"}
 AREA_NOTE = "Fission180AreaIds"  # on a step: what bounds the sketch areas it is made from (sketch_area_id)
 # What the solver of a sketch writes, also after the undo step that drew something is closed.
 SOLVED = ("Geometry", "Constraints")
@@ -759,6 +759,8 @@ def _dirty(doc):
 class _Watch:
     """Document observer feeding the ledgers. Never raises."""
 
+    quietWhileRestoring = True  # (core patch 88: FreeCAD does not even call it for each value read from a file)
+
     def __init__(self):
         self.set_now = set()  # (design, object, property) FreeCAD said it is about to change (TOLD)
 
@@ -1340,6 +1342,18 @@ def after_cancel(doc):
     done = settle_without_rebuild(doc)
     stats.update(counted)  # (they count Undo and Redo)
     return done
+
+
+def wait_again(doc, red, waited):
+    """An operation was taken back that began with steps that waited since a Stop, `waited`, and with `red` in error:
+    these wait again. FreeCAD puts the shapes back and not who failed: a step that did in the operation, or works
+    since, is computed by itself, but one that waits (that comes with the next recompute)."""
+    from . import in_pieces
+
+    in_pieces.stop(doc)
+    for name in _errors_right(doc, (in_pieces.in_error(doc) ^ red) - waited, red):
+        for user in doc.getObject(name).InList:
+            user.touch()  # (it came out as another shape: what stands on it waits too)
 
 
 def settle_without_rebuild(doc, sketch=None):

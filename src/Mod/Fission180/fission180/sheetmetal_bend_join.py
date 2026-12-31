@@ -19,7 +19,7 @@ Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.5 (geometry G).
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
-from . import merge_faces
+from . import merge_faces, stood
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -191,6 +191,7 @@ class JoinBendFeature:
         if prop == "UseRuleRadius":
             show_used(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             obj.Shape = build(obj)
@@ -237,11 +238,11 @@ def build(obj):
     else:
         # the other body was deleted: its copy as the last build joined it (the edge check
         # still refuses a sheet of another thickness)
-        shape_b, edge_b, thickness_b = obj.FrozenOther.copy(), obj.FrozenEdge, None
+        shape_b, edge_b, thickness_b = _laid(obj.FrozenOther, stood.fixed()), obj.FrozenEdge, None
     shape_a = bodies.global_shape(base)
     joined = join_shapes(shape_a, first[1][0], shape_b, edge_b, thickness, radius, thickness_b)
     if live is not None:
-        _keep(obj, shape_b, edge_b)
+        _keep(obj, _laid(shape_b, stood.fixed(back=True)), edge_b)
     if obj.Refine:
         try:
             joined = merge_faces.refined(joined)
@@ -265,6 +266,11 @@ def kept_other(obj):
     frozen = getattr(obj, "FrozenOther", None)
     edge = getattr(obj, "FrozenEdge", "")
     return bool(edge) and frozen is not None and not frozen.isNull()
+
+
+def _laid(shape, move):
+    """The copy of the other body is kept in the design's coordinates: round this body as it stood for the step."""
+    return shape.copy() if move is None else bodies.moved_by(shape, move)
 
 
 def _keep(obj, shape, edge):

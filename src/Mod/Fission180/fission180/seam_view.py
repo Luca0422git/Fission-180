@@ -16,7 +16,7 @@ The sensors run before the view is drawn (Coin's delay queue, before the redraw)
 never shows for a frame. Never lets an exception out.
 """
 
-from . import change_log, doc_epoch, log, seam_edges, warn
+from . import change_log, doc_epoch, log, seam_edges, turns, warn
 
 _WATCHED = change_log.Kept(errors=False)  # the parts looked at since they last changed (watch)
 EDGE_SET = "SoBrepEdgeSet"
@@ -260,21 +260,27 @@ def later(obj):
 
 
 def _later_fired():
+    """Each part in a turn of its own. (Those of a big design in one go held the window a third of a second, a moment
+    after it was opened.)"""
     keys, _STATE["later"] = _STATE["later"], set()
+    for key in sorted(keys):
+        turns.soon(lambda key=key: _late(*key), key=("seams",) + key, shows=True, doc=key[0])
+
+
+def _late(doc_name, name):
     try:
         import FreeCAD as App
 
-        for doc_name, name in keys:
-            if not _STATE["on"] or doc_name not in App.listDocuments():
-                continue
-            doc = App.getDocument(doc_name)
-            if getattr(doc, "Recomputing", False):
-                _STATE["later"].add((doc_name, name))  # (once it is done)
-                _STATE["timer"].start(LATER_MS)
-                continue
-            obj = doc.getObject(name)
-            if obj is not None:
-                apply(obj, now=True)
+        if not _STATE["on"] or doc_name not in App.listDocuments():
+            return
+        doc = App.getDocument(doc_name)
+        if getattr(doc, "Recomputing", False):
+            _STATE["later"].add((doc_name, name))  # (once it is done)
+            _STATE["timer"].start(LATER_MS)
+            return
+        obj = doc.getObject(name)
+        if obj is not None:
+            apply(obj, now=True)
     except Exception as exc:
         warn("seam lines: %s" % exc)
 

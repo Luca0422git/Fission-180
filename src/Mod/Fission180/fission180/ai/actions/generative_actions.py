@@ -4,7 +4,7 @@ DESIGN workspace (fission180/generative.py)."""
 
 import time
 
-from .. import bridge_core
+from .. import bridge_core, geometry_facts
 from ..catalog import generative_tools
 from ..executor import UserError, json_result
 from . import action
@@ -357,7 +357,7 @@ def make_outcome(ctx, args):
     body = _asked(lambda: ctx.change(lambda: gen.create_now(obj, kind, args.get("hide_kept", True))))
     _follow()
     facts = dict(_row(row), body=body.Label, id=body.Name)
-    volume = body.Shape.Volume
+    volume = geometry_facts.volume(body.Shape)
     facts["volume_mm3"] = _rounded(volume, 6)
     warn = ""
     if gen.warning(row, kind=kind):

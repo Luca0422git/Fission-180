@@ -5,6 +5,8 @@ submenu) with the mouse, click a widget of the sketch palette, read sketch resul
 
 Kept outside scenarios/ because every file there is run as a scenario."""
 
+import functools
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -146,11 +148,9 @@ def watched(steps):
             previous[:] = [step.__name__, tuple(getattr(step, "notes_ok", ()))]
             step()
 
-        run.__name__ = step.__name__
-        for attr in ("wait_ms",):
-            if hasattr(step, attr):
-                setattr(run, attr, getattr(step, attr))
-        wrapped.append(run)
+        # (its name, and all the harness reads from it: ready, done, timeout_s... Left out, a step was
+        # not waited for: the next one began when the app had settled, whether it had worked or not)
+        wrapped.append(functools.update_wrapper(run, step))
 
     def notifications_at_the_end():
         check_notifications(previous[0], previous[1])

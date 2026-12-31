@@ -347,6 +347,7 @@ def _end_tangent(edge, vertex):
 
 
 def tangent_chain(info, name):
+    """(`info`: a ShapeInfo, or whatever knows the shape, which edges are sharp, and their names: blend_beside._Near)"""
     if not info.sharp(name):
         return [name]
     shape = info.shape
@@ -360,12 +361,12 @@ def tangent_chain(info, name):
                 neighbours = [e for e in shape.Edges if any(v.isSame(vertex) for v in e.Vertexes)]
             here = _end_tangent(current, vertex)
             for other in neighbours:
-                if other.isSame(current):
+                if other.isSame(current) or edge_kind.is_degenerate(other):
                     continue
+                if abs(here.dot(_end_tangent(other, vertex))) <= math.cos(math.radians(1.0)):
+                    continue  # (most of them; asked first, for the rest is asked of all of the part)
                 other_name = info.edge_name(other)
-                if not other_name or other_name in chain or not info.sharp(other_name):
-                    continue
-                if abs(here.dot(_end_tangent(other, vertex))) > math.cos(math.radians(1.0)):
+                if other_name and other_name not in chain and info.sharp(other_name):
                     chain.append(other_name)
                     todo.append(other_name)
     return chain
@@ -905,15 +906,6 @@ def _size_name(kind, options):
 
 
 def _build(kind, shape, edges, options):
-    from . import kernel_blend
-
-    if kind != "fillet" and options.get("chamfer_type", "equal") not in ("equal", "two"):
-        return None  # distance + angle: no Python kernel call; the feature itself is checked
-    with kernel_blend.whole(shape):
-        return _built(kind, shape, edges, options)
-
-
-def _built(kind, shape, edges, options):
     if kind == "fillet":
         return shape.makeFillet(float(options["radius"]), edges)
     ctype = options.get("chamfer_type", "equal")
@@ -980,6 +972,11 @@ def trial(kind, info, refs, options):
             raise BlendError(_refused_text(kind, info, items, refused, too_big(kind, label, size)))
         if early is not None:
             return early
+
+    def work():
+        with kernel_blend.whole(info.shape):
+            return _build(kind, info.shape, edges, options)
+
     failed = None
     if items:
         from . import fillet_sets
@@ -991,7 +988,11 @@ def trial(kind, info, refs, options):
             # (the kernel refused this very run a moment ago: the step's own build and the
             # dialog's check share it, and a refusal can take it seconds)
             raise RuntimeError(failed)
-        result = _build(kind, info.shape, edges, options)
+        result = None  # (Python has no call for a Distance and Angle chamfer: check_build, the step itself)
+        if items:
+            from . import blend_beside
+
+            result = blend_beside.made(kind, info.shape, items, work)
     except Exception as exc:
         if items and failed is None:
             from . import fillet_sets
@@ -1125,6 +1126,9 @@ def check_plain(kind, info, refs, options):
         raise BlendError(too_big(kind, label, size))
 
 
+UNIT = [None]  # in the program beside this one: the unit of the design that asks (it has no design there)
+
+
 def size_text(mm, doc=None):
     """A size (mm) in words, in the design's units: "6.35 mm" in a millimetre design, "0.25
     in" in an inch one (a refusal said "Radius 6.35 mm is too big here" for the 0.25 typed
@@ -1136,7 +1140,7 @@ def size_text(mm, doc=None):
             import FreeCAD as App
 
             doc = App.ActiveDocument
-        unit = browser_core.doc_length_unit(doc) if doc is not None else "mm"
+        unit = UNIT[0] or (browser_core.doc_length_unit(doc) if doc is not None else "mm")
         per = browser_core.MM_PER_UNIT.get(unit, 1.0)
     except Exception:
         unit, per = "mm", 1.0

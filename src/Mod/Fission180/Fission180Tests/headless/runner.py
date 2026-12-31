@@ -1355,9 +1355,19 @@ SESSION = [
         "args": {"edges": {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1},
                  "radius": 50},
         "expect": "error",
-        "contains": ["that fits here", "emptied the Redo list: 'AI: Fillet 1 mm'"],
+        "contains": ["that fits here"],
+        "check": lambda answer, run: _redo_kept_or_told(answer, run, "AI: Fillet 1 mm"),
     },
 ]
+
+
+def _redo_kept_or_told(answer, run, name):
+    """Plain FreeCAD empties the Redo list when a change is tried and taken back; our own program does not (core patch
+    79). The answer speaks of it when it happened, and only then."""
+    kept = name in list(run.doc().RedoNames)
+    told = "emptied the Redo list: '%s'" % name in str(answer.get("text", ""))
+    return None if kept != told else "the Redo list is %s and the answer %s" % (
+        "kept" if kept else "emptied", "says it was emptied" if told else "does not say so")
 
 
 # -- the review fixes of 2026-10-22 (docs/fission180/sessions/2026-10-22-fix-aitools.md) --------
@@ -2120,7 +2130,7 @@ def run_session(run, session=SESSION, text_filter=""):
                 else:
                     problems.append("no id in the answer: %s" % answer["text"][:200])
         check = entry.get("check")
-        if check is not None and not problems and not answer["is_error"]:
+        if check is not None and not problems and (not answer["is_error"] or entry.get("expect") == "error"):
             try:
                 problem = check(answer, run)
             except Exception as exc:

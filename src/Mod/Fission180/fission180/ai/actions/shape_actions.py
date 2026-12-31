@@ -2,7 +2,7 @@
 """The work of the Shape Optimization tools (catalog/shape_tools.py), and what simulate_actions.py answers about such a study.
 The study is shape_study.py's; one undo step per call. Needs FreeCAD."""
 
-from .. import bridge_core
+from .. import bridge_core, geometry_facts
 from ..executor import UserError, json_result
 from . import action
 
@@ -101,7 +101,7 @@ def _mass(study):
 
     try:
         body = _own().the_body(study)
-        return body.Shape.Volume * float(sim.study_material(study, body)[1].get("density") or 0.0) * 1e-9 or None
+        return geometry_facts.volume(body.Shape) * float(sim.study_material(study, body)[1].get("density") or 0.0) * 1e-9 or None
     except Exception:
         return None
 

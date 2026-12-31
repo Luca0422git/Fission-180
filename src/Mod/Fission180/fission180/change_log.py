@@ -330,7 +330,7 @@ def number(doc, errors=True, eyes=True, places=True, shapes=True):
     the last change that was more than something shown or hidden. places False: more than that and more
     than where something stands (for what a drag or an animation does not change; no eyes either).
     shapes False: more than an eye or a SHAPE."""
-    from . import doc_epoch
+    from . import doc_epoch, failed_steps
 
     if not doc_epoch.installed() or doc.Restoring:
         return None
@@ -348,7 +348,7 @@ def number(doc, errors=True, eyes=True, places=True, shapes=True):
             log.going.discard(name)
     if errors and (log.computed or doc.Recomputing):
         log.computed = doc.Recomputing
-        log.in_error({o.Name: o.getStatusString() for o in doc.Objects if not o.isValid()})
+        log.in_error({o.Name: failed_steps.why(o) for o in doc.Objects if not o.isValid()})
     if not places:
         return log.built
     if not shapes:

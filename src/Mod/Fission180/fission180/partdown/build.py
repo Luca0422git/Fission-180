@@ -11,7 +11,7 @@ gets the other sign. `down` turns both round."""
 import FreeCAD as App
 import Part
 
-from .. import bodies, log, warn
+from .. import bodies, failed_steps, log, warn
 from . import (
     build_along,
     build_copies,
@@ -259,7 +259,7 @@ class Part_(build_import.Imports):
         self.doc.recompute([self.body])  # (what stands on the body waits for its last step)
         state = list(obj.State)
         if "Invalid" in state or "Error" in state or obj.Shape.isNull() or not obj.Shape.Solids:
-            why = (obj.getStatusString() or "").strip()
+            why = failed_steps.why(obj).strip()
             raise Cannot("the step does not build%s" % (": " + why if why not in ("", "Valid", "Touched") else "."))
 
     def formula(self, num, unit="mm"):

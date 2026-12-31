@@ -8,6 +8,8 @@ them with them, the components they are in, the joints, the copies, hundreds of 
 any step and again as it closed (2026-12-29). What stands on them comes after the marker, or waits with what does
 (preview.hold)."""
 
+import contextlib
+
 import FreeCAD as App
 
 from . import failed_steps
@@ -24,8 +26,11 @@ def go(doc, tips, before=None):
 def back(doc, tips, before=None, computed=()):
     """The marker where it was: the dialog closes with OK. `computed`: the names of what its previews computed:
     those made from a body as it was at the marker are computed again."""
+    from . import picks
+
     try:
-        return _roll(doc, tips, before, set(computed), True)
+        with picks.marker_back(doc):
+            return _roll(doc, tips, before, set(computed), True)
     finally:
         _keep_known(doc, 1)
 
@@ -76,7 +81,7 @@ def _roll(doc, tips, before, computed, back):
                 if obj.Name not in made:
                     obj.purgeTouched()  # (something in it was hidden or shown)
             with ops.marker_stays(doc):
-                again = _bodies_alone(doc, rolled, waited, computed)
+                again = _bodies_alone(doc, rolled, waited, computed, aside=not back)
             for obj in _to_compute(doc):
                 # (FreeCAD names the faces picked on a body anew in all links to it as the body gets its shape: a joint
                 # reads its own at once, and what else is on these bodies waits with the steps after the marker)
@@ -129,7 +134,7 @@ def _to_compute(doc):
     ]  # fmt: skip
 
 
-def _bodies_alone(doc, rolled, waited, computed):
+def _bodies_alone(doc, rolled, waited, computed, aside=False):
     """Make the bodies `rolled` (their Tip is another one now), nothing else. One built on something of `waited` is
     made in the recompute that follows. The names of what is left for it."""
     names, behind = {body.Name for body in rolled}, set(waited)
@@ -143,24 +148,28 @@ def _bodies_alone(doc, rolled, waited, computed):
                     user.touch()
         if body.Name not in behind:
             body.purgeTouched()
-            body_alone(body)
-            _copies_alone(body, behind)
+            body_alone(body, aside)
+            _copies_alone(body, behind, aside)
     return behind
 
 
-def body_alone(body):
+def body_alone(body, aside=False):
     """`body` takes the shape of its last step, without the steps and what is built on the body. It waits to be
-    computed afterwards only if it did before (FreeCAD marks what is computed by itself)."""
-    from . import preview, undo_fast
+    computed afterwards only if it did before (FreeCAD marks what is computed by itself). `aside`: a dialog shows it as
+    it was at the marker: what stands on it from outside is left alone until OK (picks.put_aside)."""
+    from . import picks, preview, undo_fast
 
     waited = "Touched" in body.State
-    if ops._nothing_left(body):  # (FreeCAD would say "Tip shape is empty")
-        if not body.Shape.isNull():
-            import Part
+    if aside:
+        picks.put_aside(body)
+    with picks.by_itself(body.Document), picks.paused() if aside else contextlib.nullcontext():
+        if ops._nothing_left(body):  # (FreeCAD would say "Tip shape is empty")
+            if not body.Shape.isNull():
+                import Part
 
-            body.Shape = Part.Shape()
-    else:
-        body.recompute()
+                body.Shape = Part.Shape()
+        else:
+            body.recompute()
     if not waited and body.isValid():
         body.purgeTouched()
     undo_fast.forget_whole_shapes([body])
@@ -192,7 +201,7 @@ def _left(body):
     return tip.Name, tip.Shape, str(tip.Placement), str(body.Placement), copies
 
 
-def _copies_alone(body, behind):
+def _copies_alone(body, behind, aside=False):
     """The other occurrences of a component show what it shows: the copies of `body` in them, made one by one too.
     (One of a body that is empty at the marker keeps its shape: InstanceCopy.execute.)"""
     from . import instances
@@ -218,8 +227,8 @@ def _copies_alone(body, behind):
             step.recompute()
             step.purgeTouched()
         if copy is not None and copy.Name not in behind:
-            body_alone(copy)
-            _copies_alone(copy, behind)
+            body_alone(copy, aside)
+            _copies_alone(copy, behind, aside)
 
 
 def _computes(step):

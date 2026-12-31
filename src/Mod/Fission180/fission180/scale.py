@@ -21,10 +21,11 @@ AI measure it with mass_exact.py.
 """
 import FreeCAD as App
 
-from . import log, warn
+from . import log, stood, warn
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Scale"
+NO_LONGER = "The scale point %s no longer exists (an earlier step changed the part). Pick the point again."
 MIN_FACTOR = 1e-3
 MAX_FACTOR = 1e4
 
@@ -155,10 +156,7 @@ def point_of(ref):
         try:
             vertex = obj.Shape.getElement(sub)
         except Exception:
-            raise ScaleError(
-                "The scale point %s no longer exists (an earlier step changed the part). "
-                "Pick the point again." % sub
-            )
+            raise ScaleError(NO_LONGER % sub)
         if not sub.startswith("Vertex"):
             raise ScaleError("The scale point must be a corner (vertex) or a point.")
         return App.Vector(vertex.Point)
@@ -172,10 +170,19 @@ def point_of(ref):
     raise ScaleError("The scale point must be a corner (vertex) or a point.")
 
 
+def _still_there(obj):
+    """Raises when the corner a Scale is about is gone from the part."""
+    from . import some_picks
+
+    gone = some_picks.lost_pick(obj, "Point")
+    if gone:
+        raise ScaleError(NO_LONGER % gone)
+
+
 def plain_name(sub):
     """FreeCAD marks a reference it lost track of with "?" ("?Vertex6"): its naming loses
     the corners of a Pad when the Pad's length changes. The corner with the same number is
-    then used (the same corner as long as the part's topology did not change)."""
+    then used, when it is surely that one (_still_there)."""
     return sub.lstrip("?") if sub else sub
 
 
@@ -253,6 +260,7 @@ class ScaleFeature:
         options = read_options(obj)
         factors = factors_of(options)
         check_factors(factors, options["uniform"])
+        _still_there(obj)
         link = obj.Point
         ref = None
         if link and link[0] is not None:
@@ -481,6 +489,7 @@ def spec_of(lead, target=None):
     another body (modify_bodies.ScaleFollower) scales about the same point of the design."""
     from . import modify_bodies
 
+    _still_there(lead)
     base, point_ref, options, _formulas = read(lead)
     if point_ref is not None and point_ref[1] and base is not None and point_ref[0] is not base:
         point_ref = (base, point_ref[1])  # the vertex of the step before (it may have moved)
@@ -502,10 +511,33 @@ def copied_from(body, chosen):
     return source if any(source is b for b in chosen) else None
 
 
+def _lay(obj, body, home):
+    """The hidden step `obj` in `body` keeps where the scale's own body `home` stands, seen from there."""
+    from . import instances, modify_bodies
+
+    here = stood.place_of(body).inverse().toMatrix()
+    there = stood.place_of(home).toMatrix()
+    obj.Frame = here.multiply(there)
+    if isinstance(obj.Proxy, modify_bodies.ScaleCopyFollower):
+        with stood.of(None):  # (what the copy repeats goes with its original wherever that is moved)
+            here = stood.place_of(body).inverse().toMatrix()
+            there = stood.place_of(home).toMatrix()
+            obj.Carried = here.multiply(instances.carried(body).multiply(there))
+    obj.FrameSet = True
+
+
+def frames_now(obj):
+    """A scale's hidden step in another body takes the point from where it stands now (stood.use_now)."""
+    from . import modify_bodies
+
+    if isinstance(getattr(obj, "Proxy", None), modify_bodies.ScaleFollower):
+        _lay(obj, owner_body(obj), owner_body(modify_bodies.lead_of(obj)))
+
+
 def sync_bodies(lead, others):
     """The hidden steps of a Scale in the `others` bodies (modify_bodies.sync, with a step of its
     own kind for a linked copy whose original is scaled too). Returns them, in order."""
-    from . import instances, modify_bodies
+    from . import modify_bodies
 
     home = owner_body(lead)
     others = [b for b in others if b is not None and b is not home]
@@ -516,6 +548,7 @@ def sync_bodies(lead, others):
         kinds[body.Name] = (
             modify_bodies.ScaleCopyFollower if copy else modify_bodies.ScaleFollower
         )
+    places = stood.known(lead)
     for obj in modify_bodies.followers_of(lead):
         body = owner_body(obj)
         if body is None or type(obj.Proxy) is not kinds.get(body.Name):
@@ -526,12 +559,9 @@ def sync_bodies(lead, others):
         obj = modify_bodies.follower_in(lead, body)
         if obj is None:
             obj = modify_bodies.add(body, lead, kind, "Scale")
-            here = body.getGlobalPlacement().inverse().toMatrix()
-            there = home.getGlobalPlacement().toMatrix()
-            obj.Frame = here.multiply(there)
-            if kind is modify_bodies.ScaleCopyFollower:
-                obj.Carried = here.multiply(instances.carried(body).multiply(there))
-            obj.FrameSet = True
+            stood.enter(obj, places)
+            with stood.of(obj):
+                _lay(obj, body, home)
         found.append(obj)
     return found
 
@@ -629,7 +659,7 @@ def sketch_point(sketch, point=None):
     2D coordinates (on its plane)."""
     if point is None:
         return App.Vector(0, 0, 0)
-    local = sketch.getGlobalPlacement().inverse().multVec(App.Vector(point))
+    local = stood.place_of(sketch).inverse().multVec(App.Vector(point))
     return App.Vector(local.x, local.y, 0)
 
 

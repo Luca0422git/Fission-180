@@ -117,6 +117,33 @@ def every_change_is_seen():
         App.closeDocument(doc.Name)
 
 
+def hose(thick=0.4, bow=3.0):
+    """A bent tube that is one long face: FreeCAD's own volume of it is far too large."""
+    curve = Part.BSplineCurve()
+    curve.interpolate([App.Vector(k * 1.5, bow * math.sin(k * 0.7), 0) for k in range(41)])
+    path = Part.Wire(curve.toShape())
+    edge = path.Edges[0]
+    start = edge.FirstParameter
+    ring_ = Part.Wire(Part.makeCircle(thick, edge.valueAt(start), edge.tangentAt(start)))
+    return path.makePipeShell([ring_], True, True)
+
+
+def one_long_face():
+    from fission180.ai import executor
+
+    doc, body = design(hose())
+    before = executor.shape_signature(doc)
+    for words, other in (("bent the other way", hose(bow=-3.0)), ("a hundredth thicker", hose(thick=0.41))):
+        put(body, other)
+        now = executor.shape_signature(doc)
+        check(now != before, "a hose %s: what an AI's step changed" % words)
+        check(executor._same_volumes(now, before) is False, "a hose %s: not the same size and place" % words)
+        put(body, hose())
+        now = executor.shape_signature(doc)
+        check(now == before and executor._same_volumes(now, before), "... taken back, built anew: the same")
+    App.closeDocument(doc.Name)
+
+
 def read_once():
     """A form's volume alone takes a second: what a study asks of a body is read once for the same shape in the same place."""
     from fission180 import simulation as sim
@@ -267,7 +294,7 @@ def mesh_bodies():
 
 
 def main():
-    for part in (mesh_bodies, every_change_is_seen, read_once, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
+    for part in (mesh_bodies, every_change_is_seen, one_long_face, read_once, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
         try:
             part()
         except Exception as exc:

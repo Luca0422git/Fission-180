@@ -141,6 +141,8 @@ test there only checks that the border is asked for.
 - VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- `xr_check.sh` runs in plain FreeCAD 1.1.4, so it says nothing about our core patches. A copy of the tree made for it needs `src/3rdParty/OpenXR-SDK`:
+  without it stage 2 fails and stage 3 is skipped.
 - **TechDraw without a window works a detail view out twice** (2026-12-18, drawings hunt 2): its
   no-GUI branch in `DrawViewDetail::detailExec` has no `return`, so a second cut starts in a
   thread nobody waits for. Deleting the detail (or closing its document) while that thread runs
@@ -924,6 +926,11 @@ test there only checks that the border is asked for.
 - **A second try that is likely to fail needs a plan B running beside it**: the corrected commit tested on
   another branch while the first one runs again. A release accepts a green run of that exact commit on any
   branch.
+- **One red scenario costs minutes now, not an hour** (2026-12-30): "Re-run failed jobs" ran the whole share of the
+  window tests again, about an hour, for one scenario that had failed by chance. A share leaves `scenarios_red.json`
+  in its reports; the next attempt of the same run fetches it and runs only what it names (`run_tests.sh --red-of`,
+  `red_again.py`), and the whole share when the list is not there or is from another commit or program. The job is
+  still red until each of them has passed on its first try: a retry inside a run never counts.
 - **The window tests are divided by their known seconds** (`tools/fission180/scenario_shares.py`; `--plan 11`
   says how long each part takes, `--learn LOG...` learns the seconds from a run's logs). Every ninth of them
   made parts of 54 to 85 minutes.
@@ -1474,6 +1481,12 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   OpenCASCADE's. Leaving out `BRepTools::Clean`, which looked like a third of every Undo, gained nothing: meshing goes through the whole shape again
   even when each face has its triangles. Half an hour, not a night of building.
 - **Holding the 3D view still during a recompute gains nothing worth it** (tried, taken out).
+- **Python's profiler finds the place, it does not measure the gain.** It makes many small calls look two to three times dearer: the timeline,
+  browser and bodies after a new sketch were 350 to 400 ms with it and 130 to 160 without. Before and after are measured without it.
+- **While a sketch is open, FreeCAD keeps its nodes under "EditingRoot"**, not under the sketch's own RootNode: `sketch_mode.edit_root` finds them.
+- **An observer on the window's side (`Gui.addDocumentObserver` with slotChangedObject) must not listen while an object is made:** FreeCAD builds the
+  Python side of the half-made view object only to tell it, and that stays a plain one for the session (no preview of a new step). `still_saved.Watch.look`
+  goes off with the app's "new object" and on again with the window's.
 - **A check's whole output is read, not its last lines:** `grep -aE "BAD|done"` without `tail`. Two failures were missed that way.
 - **A release's tests run on our own built program with Python 3.10;** a new headless check is tried there first (`enterContext` is 3.11).
 - **A handle that is dragged very quickly gets one move, not many.** What compares "the move now" with "the first move" sees no difference
@@ -1554,9 +1567,77 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The unit tests on GitHub run in plain FreeCAD 1.1.4, without our core patches.** A check of something a patch does (a step's shape stays the same
   shape, #29) is red there in every run, and a run cancelled half way does not say so: `voxel_form_check` cost 7.1 a second build (2026-12-30). Such a
   check asks the running program first (`voxel_form_check.same_again()`, `core_patches_check.built()`), and a new headless check is run once in both.
+- **`Modified = False` by hand throws work away sooner or later.** Some forty places take FreeCAD's "changed" mark back, because FreeCAD sets it for
+  much that is no change. Two lost work (2026-12-30): Finish Sketch compared too little (a named view made meanwhile went without a question), and
+  "links found again, nothing to save" ran on a design just brought back after a crash, whose mark is all that keeps its recovery copy. Reading the
+  mark first and putting it back right after one's own write is safe; anything longer must compare what was written (`still_saved.py`), and in doubt
+  the mark stays. A test for it judges by the file (`saved_steps.held`, `differs`): it differs, then there is a mark.
+- **A test that saves must save as a person does.** `Std_Save` in a test is FreeCAD's own; Ctrl+S is `Fission180_Save`, which closes an open sketch, saves
+  and opens it again. A lost save "found" with the first did not exist with the second (2026-12-30).
 - **A very long QTimer has more time left than it was given.** Qt sets one of 20 s and more to the full second: right after `start(10**8)`
   `remainingTime()` says up to 500 ms more or less, by where in the second it was started. "The share that is over" was a hair below 0 then, and the
   scenario `versions_recovery_unchanged` red in every other run (2026-12-30). Compare such a share with a real margin, never with exactly 0.
+- **`isValid()` says yes to a solid with a hole, when a tolerance is as large as the hole.** OpenCASCADE's draft gave such solids (edges with a
+  tolerance of 30 mm, or of 1e154): valid, a volume that looks likely, and every boolean with them wrong. Look at `shape.getTolerance(1)` beside
+  `isValid()` (`drafting.blown`, `fillet_robust.blown`); it takes no time. Two ways that agree are no proof either when they share the step that
+  goes wrong: judge by a part put together from cones and blocks (`draft_cells_check.py`, 2026-12-30).
+- **A join of two pieces of one round part can be wrong without a word** (plain FreeCAD 1.1.4 too): both lie on one and the same cylinder
+  surface, and where they meet the round face of one ends a full turn from where the other's begins. Half a rod joined to its other half gave
+  a third of the rod, half a torus with the other half nothing at all, and that counted as valid. `removeSplitter` makes such pairs (core patch 81 cures that), but `copy(False)` of two halves cut through the
+  rod's seam is enough, with patch 81 as well: the surface stays shared, the edges do not. `shape.copy()` of the pieces cures it. Check:
+  volume(fuse) + volume(common) is the sum of both.
+- **`isValid()` does not see two faces of a solid that run through each other** when they have no corner in common; the volume then counts what
+  they share twice (two bosses drafted until they meet: `draft_cells.crossing`). A step that moves faces has to ask whether they met.
+- **Holding back a new body's picture needs the whole body, not its steps.** A step that is made shows nothing until it is computed, and the body
+  that shows it is gone from the view meanwhile (`held_picture.py`, 2026-12-30). A step in error keeps its last good shape, so two ways to the
+  same design may differ there: a check compares what is not in error.
+- **"A click comes" is two kinds of event:** the second press of a double click is `MouseButtonDblClick`, not `MouseButtonPress`, for the mouse and for
+  VR's trigger alike (`vr_pointer.py` sends the view real mouse events). And a 3D view in a window of its own is not under `centralWidget()`.
+- **Dialogs that work in turns: a test that sets the time of a turn to 0 finds the endless loop** (`AT_ONCE = 0.0` in `preview_picture`): "it took
+  long, so once more" has to end when nothing is left to do.
+- **Still slow after a typed number in a big design, in one block each (2026-12-30, for later):** `timeline_ops.settle_now` after every preview (0.13 to
+  0.2 s, though a preview seldom needs it), `extrude_bodies._shares` where the triangles cannot tell (use `common_volume.pieces`), and one step or one
+  boolean by itself, which cannot be divided.
+- **A new rule in code that puts parts together: compare all made-up parts with the code before it, not only the checks written for the rule.**
+  A rule for walls that meet passed its 50 checks, the scenarios and the golden models, and refused about 40 of 1500 drafts that had been right
+  (one more never ended): each of its own checks had upright neighbours only. The full comparison found one more gap after
+  that was cured. Look for the guilty line by switching the changes off one at a time: two guesses made from reading the code were both
+  wrong (2026-12-30).
+- **To tilt a free-form wall with holes in it, tilt the whole wall first and cut the holes again.** The way over the wall's own outline (pushed into the
+  part, then split by the drafted surface) took OpenCASCADE 4 to 25 s, five tries over, and left a thin collar round each slanting hole: too
+  little volume to notice, so it counted as done (`draft_walls._whole`, `misplaced(collars=...)`, 2026-12-30). A limit such as "less than 0.3 % is
+  off" lets such faults through: say what kind of rest is allowed (a flat step at a wall's end), not only how much.
+- **A result judged by "every face lies where it should" needs a second look by its volume**: a draft in which nothing had moved passed, because the old
+  wall lay in one surface with a neighbour. What the tilt adds or takes away is near the sum of area times shift over the wall; far off means look.
+- **A step of FreeCAD's own that takes a plane from another part** (PartDesign's Draft by the origin plane of another component, 2026-12-30) reads the plane's
+  numbers without asking where the part stands, and says "Link(s) ... go out of the allowed scope" at every recompute: a message in the person's face. Make
+  such a step one of our own, with a `PropertyLinkSubGlobal`, from the start (`drafting.of_another_part`); older ones are made that when their plane goes
+  somewhere (`drafting.plane_went`, `stood.hand_over`).
+- **A step with hidden steps in other bodies has its memory in those, not in itself** (2026-12-30). A Scale or a Mirror uses its own body alone, so where
+  the parts stood is written only at its hidden steps: read it with `stood.known(step)` BEFORE one of them is removed, and give it to a new one with
+  `stood.enter`. The test that finds this builds the design twice: made with all bodies from the start, and one added after the move.
+- **An edit that makes the step anew (another kind, another body) needs `extrude._keep_timeline_place(new, old)`**: without it the step jumps to the end
+  of the timeline and its columns in the configuration table are lost. Extrude, Revolve, Loft and Sweep had it, a Box and a pattern did not.
+- **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
+  by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
+  its wall: such parts keep their faces in pieces. `merge_faces.cones_apart` says whether a part has such pieces: `draft_cells` does not ask then, and
+  every other call goes through `merge_faces.comes_back`, which has the program beside this one try it first (2026-12-31; SURFACE > Merge hung on two
+  of the five pieces in `fixtures/least_cones.brep`). Never call `Part.ShapeUpgrade.UnifySameDomain` without it.
+  A try that "takes over a minute" can be one that never ends: look with `gdb -p` before making it quicker.
+- **When a step's result gets other faces, prove it with a design saved before**: open it (nothing may be computed), change something further up, and compare
+  each thing that stands on the step with the same design made anew (`draft_opened_check.py`: chamfer, fillet, sketch, projected edge, hole, joint, colour).
+  Without a window the joints follow only after `joints.after_rebuild(doc)`.
+- **A cut of two equal solids that were built one after the other can give the whole solid** instead of nothing. Before a comparison counts as
+  "different", compare again with `other.copy()`.
+- **An undo step that is open belongs to the whole program, and a design that comes to the front joins it with its first change.** Render opens a hidden
+  design of its own and brings the person's back in front; what Fission 180 writes "on opening" (names of sizes, `parameters._Opened`) then landed in the
+  open step and stayed behind as an extra Undo (0.1.0-beta.7.1's first build, 2026-12-30). Whatever writes into a design because it was activated asks
+  `App.getActiveTransaction()` first, and leaves it when a step is open and the design is not being opened.
+- **A scenario that needs something GitHub's test run does not have (a renderer) runs for the first time in the full build.** `render_configurations`
+  skips there and turned a finished four-hour build red. Before a full build, run by hand what the test run only skipped (its log says "skipped").
+- **The same "flaky" scenario in an old build may be cured already.** `joint_origins` failed once in that build; the picture held the late "Saved" message,
+  whose cure was in the next branch. Look at the scenario's own history (`git log -- <file>`) between the two commits before hunting.
+- **A scenario started by hand without `FISSION180_SCENARIO_FILE` shows what a person sees**: the "Opening ... (1 s)" line of `busy.py` lies in the picture.
 - **Run all golden models before a push that touches a module every command goes through** (`merge_faces.py`, `boolean_guard.py`, `bodies.py`):
   `FISSION180_GOLDEN_OUT=<folder>` and `Fission180Tests.golden.runner.main()`, about ten minutes. A guard in `merge_faces.refined()` passed its own 33
   checks and turned 0.1.0-beta.7.1's second build red after 13 minutes (2026-12-30): it refused FreeCAD's merge of two mitred bends for an edge
@@ -1574,3 +1655,159 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   the weight on a beam took twice as long and ran into 1700 s. Limits are many times the usual time, and a check says its reason in the line that is quoted.
 - **The full build's scenarios wait for the AppImage only** (`linux-ready` in `fission180-build.yml`), not for the Windows build and the Linux tests:
   about two hours instead of three.
+- **"The runner has received a shutdown signal" on GitHub means: no memory left.** Not a lost machine to be started again, as was done the first time.
+  The diary of the unit tests (`unit_parallel.py`, every three minutes) names what ran: a volume was read ever finer where a hollowed form's inside
+  wall folds over, and never settled (`volume_exact._Patch.settle`, 0.1.0-beta.7.1.1). A loop "until it stays the same" needs an end that fits what
+  never does, and works in pieces of a fixed size.
+- **A click that a test loses now and then may be one that a person loses too.** `tabs_left_behind` pressed a tab's x just as the title lost its `*`: the
+  bar made all tabs anew, so the button that was let go was not the one that was pressed (red in 7.1's fifth build). A widget under the mouse is renamed,
+  not replaced; and the test now changes the title on purpose while the button is down.
+- **What a person starts and many steps wait for goes through `in_pieces_ui.operate(doc, words, work)`** (Compute All, Change Parameters, the timeline):
+  `timeline_ops.recompute` inside `work` then computes a few steps at a time with the small window up. "Stop" keeps the change and leaves the rest
+  waiting (`in_pieces.stopped(doc)`: whoever mends the design by the way asks it first); "Cancel" takes the operation's undo step back, for what
+  has to look at the finished design to know whether it can stay. `Cancelled` is a `BaseException`: a `finally` may tidy up, but must not compute.
+- **How long the window stands still is the time between two looks at it** (`ProgressWindow.pump`), not the length of a job or of a turn of the event
+  loop. Work after the last step counts too: Change Parameters measured every later step's volume for 3 s once all were built (`in_pieces_ui.look()`).
+- **Still in one go on a big design**, measured after the last look at the window (seconds of this thread's work), for whoever goes on: the end of
+  Unsuppress 0.8, of Delete 0.6, of Suppress 0.5 (half of it `picks.put_back`: one step alone can take a third of a second to say which of its edges is
+  which; the rest reads the timeline, most of that `idle_steps._same`); the end of Compute All, twice 0.5 to 0.8 (`compute_ui.problems`, the drawing after
+  it); the table of Change Parameters filled again after a value, 0.7 to 0.9; Undo of a deleted step many others stand on, 0.7 (`undo_fast`).
+- **A step that uses another part asks `stood.place_of(obj)`, never `obj.getGlobalPlacement()`**, or a part that is moved later takes the step along
+  (`unit/test_steps_ask_where.py` names the step). Try a new step in `stood_check.py`: add it to the kinds there, all parts of the check then run on it.
+- **The same volume may still be a wrong shape**: a hole that went to another place leaves it as it was. Compare the corners as well
+  (`shape_print.alike`), in the body's own coordinates.
+- **A script without a window that computes a saved design calls `sketch_area_fill.install()` first** and imports the modules of its steps before it opens
+  the file. Without it the sketch areas FreeCAD cannot make by itself are missing, cuts are lost, and the design looks as if a change had broken it.
+- **The number of pixels in which two pictures differ says what differs.** `joint_origins` failed now and then with 6305. Measured in the picture, the
+  ViewCube was the only thing of that size; with its timer stopped on purpose the scenario failed every time with the same 6305. What lies over the 3D
+  view (ViewCube, layout grid, messages) follows it by a timer of its own: a test that compares pictures waits until it has.
+- **What moves by itself is told to `harness.busy()`.** The Joint dialog plays a new joint's motion once and puts the part back. Since the browser waits
+  for its end (0.1.0-beta.7.0.2) nothing kept the harness from finding all quiet between two frames, and `replay_12` noted a place in the middle of it.
+- **A release build's commit needs a run of Fission 180 tests of its own, started at the same time as the build.** 0.1.0-beta.7.1's fifth build was
+  green after three hours, and the publishing refused it at once: the commit had been pushed with `[skip ci]`, so the tests had never run on it, and
+  they took another hour and more (2026-12-30). When the build is started, look: `gh api "repos/Luca0422git/Fission-180/actions/workflows/fission180-tests.yml/runs?head_sha=<sha>"`.
+  None there: start one, `gh api -X POST .../fission180-tests.yml/dispatches -f ref=develop -f 'inputs[repeat]=1'` (with 1 it counts; a repeat run does not).
+- **"No race found" needs a race that is found.** Helgrind said 0 errors about reading shapes with several threads, and 0 about reading them as text,
+  where one was known to be: the numbers in the test were too short to reach the bad place. Only with a control that turns red (OpenCASCADE's `Strtod`
+  from 20 digits on, a quarter of the numbers wrong) does the 0 of the binary form say anything (core patch 69).
+- **Ideas for later (speed of the engine), none of them begun:** the archive's text shapes could at least be unpacked by other threads (reading them must
+  stay on one, see above); a step "Pipe" refines its result twice and sets its shape twice; a step that adds or cuts computes the common part for its
+  preview, the same pair of shapes as the cut itself; some of the 3D view's nodes for points and edges (`SoBrepPointSet`, `SoBrepEdgeSet`) stay in
+  memory after their design is closed, with nothing pointing at them (a lost Coin reference).
+- **Speed ideas for components in a big design, not begun (2026-12-30).** Still over a second or near it, in this order: Paste New of a big
+  component; deleting one (nothing is computed twice: what follows a Combine with a deleted body gets other element names and must be computed, so
+  the way is `in_pieces.py`, not less work); the Undo of both (FreeCAD's own Undo: C++); Copy + Paste. Derive and Insert were not taken apart yet.
+- **What a dialog leaves after OK is compared with the same change made in one go, on designs made up at random.** Every hand-written check of the picks
+  was green, and one made-up design in five came out with an edge, a sketch or a reference on another face, without a word: what is noted for the steps to
+  come was forgotten between a preview and OK, between a recompute and what `settle` computes behind a step in error, and when a person moves the history
+  marker. Such a script (some kinds of steps, some values, a random order, the picks looked up by their place) takes an hour to write and finds in a
+  minute what nobody thinks of. Its own mistakes come first: a "difference" is looked at in both designs before the code is.
+- **A check installs what the program installs.** The check of picks on a pattern's copies had an Undo in it and was green, because it did not install
+  `undo_fast`: it computed everything after Undo, the program does not. In the program a chamfer went to another copy with the first change after an
+  Undo or a cancelled dialog. (`picks.install()`, `doc_epoch.install()`, `undo_fast.install()`.)
+- **To see a check red without a cure, run it with the old files from git** (`git show HEAD:...` into a copy of the module), not with the ones in the
+  working tree: those had the cure already, and "green without it as well" was wrong.
+- **One kept face holds a whole design.** A shape knows the names of its elements, and those the name table of the design it came from. A list that keeps
+  "the last few shapes" is emptied when a design closes: it is named in `let_go.KEPT`, and the window scenario `closed_design_leaves_nothing` says which
+  list was forgotten (2026-12-30).
+- **Look for what is left by the living objects, not by megabytes** (`Fission180Tests/left_alive.py`). Shapes are not in `gc.get_objects()`: they are found
+  from what refers to them. Idea: the harness could ask it after every scenario that closes a design.
+- **Memory is read some time after the close, in an idle program.** TechDraw lets a sheet go (`deleteLater`) once the event loop is idle again: a reading
+  right after the closing script showed hundreds of MB that were gone a moment later. And in a program without trial libraries: one of those keeps in a
+  map beside the class what the real change keeps in the class, and never empties it.
+- **`malloc_trim(0)` after a close gives the system its memory back, but takes 0.1 to 0.3 s after a very big design**, in the window's thread. Not done.
+  Idea: when the program has been idle for a while.
+- **A section along a bent line (`DrawComplexSection`) has a size only once it was worked out**, and until then every drawing of its base view fails
+  ("Complex section failed to create circular arc to close profile"). Whoever changes the order in which views are drawn asks for these first.
+- **Ideas for a very big design, seen in passing and not measured** (2026-12-30): the recovery copy can begin right after a dialog was closed, and holds
+  the window then; `form_ui.sync` refreshes the browser and the timeline at once, where the others wait for the next turn of the event loop.
+- **Speed ideas for MODIFY in a big design, not begun (2026-12-30).** The dialogs that compute their first preview before they are shown (Align, Move,
+  Press Pull, Remove, Replace Face, Silhouette Split, Pattern, Rib, Pipe): `rest_in_turns.py` is the way, `combine_ui._in_turns` a short example. A
+  steep draft of a free-form wall takes seconds, and so does a rare fillet or chamfer beside a free-form face. The search for the largest value of Fillet and Chamfer, and Shell's first try. `live_shapes.py` makes triangles of its own in three
+  places. PLASTIC, Direct Edit of meshes, the flat pattern and Design Advice were not measured one by one. In `extrude.py` the `isValid` after
+  `refined()` could be left out where `merge_faces.untouched(shape)` says that nothing was merged.
+- **Do not use `makeOffsetShape(..., fill=True)` for several faces.** Its walls are a loft (`BRepOffsetAPI_ThruSections`), and that matches the edges
+  of the two rims by their direction from the middle as soon as it counts them unlike, which it does when some faces are reversed and some not:
+  three sides of a plain box, 2 mm inwards, never came back (2026-12-30). `thick_rim.py` matches them by the offset's own element names. One face is safe. Shell
+  still uses that loft with rounded corners for the skin of a part with free-form faces (`shelling._skin_made`): of 3,000 such skins, 1,799 of them with
+  those rims, none took longer than 0.4 s (2026-12-31), so it stays.
+- **`isValid()` says nothing about corners.** OpenCASCADE's sharp offset puts one corner half way between two ends that do not meet and widens its
+  tolerance over the gap (half a millimetre and more on a hexagon's side and bottom). The edges are right, only the corner is not: look at
+  `Vertex.Tolerance`, and at `shape.check(True)` for faces that run through each other. Since 2026-12-31 Thicken and Offset look at both themselves
+  (`surface_geom._sound`, `_corners_right`; `runs_through.place` for the faces: `check(True)` takes several times as long on larger or free-form
+  parts, and calls faces that only touch wrong too): refused in words, a yellow note on a
+  step from before. A large tolerance alone proves nothing: booleans leave corners with one as wide as the thickness whose edges do meet there, and
+  `limitTolerance` on a copy that stays valid tells the two apart (`surface_geom._tightened`).
+- **A boolean can lose whole walls and call the rest valid.** Of 456 made-up parts thickened with rounded corners 13 had lost up to nearly all of
+  their volume, and 16 more were refused, many of them simple ones (2026-12-31). What `A.common(B)` should be is known without a boolean: ask some
+  hundred places whether they are in A, in B and in the result, by their meshes (`runs_through.common_of`, about 0.2 s). One place per face, or the
+  volume, did not notice a sixth of a wall that was gone. Then another way to say the same mostly works (`surface_geom._ROUNDED`: with a little
+  fuzziness, piece by piece, by cutting).
+- **Slow: a rounded Thicken with free-form or round sides** (one in seven over a second, a few 10 to 27 s; the booleans of `_round_corners`). Its dialog
+  has it made in the program beside this one and gets the solid back (`tries_outside.made`), so the window lives; a recompute without the dialog
+  still makes it here. Quicker, not begun: take away only what is left over at each corner that opens, in place of the whole solid with all bars and balls.
+- **A dialog that asks the program beside this one first** builds inside `tries_outside.no_wait()`: `vetted()` then gives the question back, the dialog
+  waits with `value_limits.Heard` and builds again (`surface_ui._HeldNumber._built`). While it waits nothing may look at the step's error text:
+  the status line would begin its own search for the largest value.
+- **Some fillets and chamfers never come back from OpenCASCADE** (2026-12-30; 14 of 23,125 tried sizes on 900 made-up parts, and as many more took over
+  4 s). There is no one place in the kernel, so there is nothing to patch. Nearly all lie within half a percent above the radius of the arc or ball they
+  run along, and only just above it: 4.0001 mm on a rod of 4 never ends, 4 and 4.001 come back. The rest are bevels far past the faces. The same rod
+  drawn the other way round refuses at once, so one part proves nothing. `blend_beside.harmless` says which are surely none of these (2 ms for an
+  edge); the others are made in the program beside this one first. Whatever makes a round or a bevel goes through `blend_beside.made` or
+  `round_edges`, since 2026-12-31 ribs, lips and the AI's search for the largest size too (a search closes in on just these sizes). Left as they are
+  (`grep makeFillet`): bosses, snaps and sheet metal corners, of which none hung in 8,700, 4,500 and 6,000 tries; code parts, which run in a program
+  of their own with Cancel and a time limit; a board's corners and a screw's head, whose sizes are ours and small; and, by reasoning only, pattern
+  copies and the walls under a Shell, where the size and the arc change alike and the first was made. To look for such a size, take those from 1 to
+  1,000 millionths above each arc's radius: steps of 0.001 mm miss it.
+- **`tries_outside.Later` is a `BaseException`.** As an `Exception` it was taken for "this size does not fit" by whoever tries several ways, and kept
+  as such. FreeCAD still catches it when a step is computed: that step is in error and says nothing of the size, so ask
+  `tries_outside.end_if_later()` before you judge a step.
+- **The program beside this one has a solid, not the steps it comes from.** Whatever looks at the steps (a modeled thread or tapped hole, whose
+  grooves are taken off and cut again) finds none there and says "too big" about sizes that fit; the search for a smaller one then goes on for minutes.
+  Send along what is read from the steps (`fillet_robust.thread_facts`), and where something is missing raise `tries_outside.CannotSay`: nobody could
+  say, so it is made here (2026-12-31).
+- **A text that names the same shape in two programs** must round what is nothing but noise: a middle at 1e-17 differs from one at -3e-17.
+- **`slotBeforeRecomputeDocument` comes only with a window**, and `obj.recompute()` tells nobody beforehand.
+- **A program forked from one that has made a cut hangs in its first cut** (OpenCASCADE's threads are not there): in a hunt over made-up parts, make the
+  part in the child, or it finds "endless" calls that are none.
+- **`Shape.sewShape(tolerance)` ignores its tolerance** and always sews with 1e-6: `TopoShapePyImp.cpp` reads the number and calls `sewShape()` without
+  it (FreeCAD's own fault, not repaired yet, 2026-12-30). `loft_skin.py`, `shell_past.py`, `thread.py` and `mesh_fit.py` pass a number that does nothing
+  today. The repair is one word, but lofts, shells, threads and mesh fits may come out differently with it: run their checks and the golden models then.
+- **What still holds the window when a drawing of a very big design is looked at after an edit** (2026-12-30, with core patches 44, 63 and 65): one piece of
+  1.3 to 2.6 s of processor time for each view, before TechDraw's own thread begins. `DrawViewPart::execute` copies all parts of the view
+  (`BRepBuilderAPI_Copy` in `makeGeometryForShape`), then copies them again to scale and turn them (`centerScaleRotate`), and does so for each view of
+  the same parts. Painting the new lines is in pieces of up to 1 s. All of it is C++. Idea: the copies in the thread that finds the lines, or one copy
+  for all views of a sheet. Our own part is some tenths of a second.
+- **A view does not lose lines when the design is used while it is worked out** (2026-12-30): turned, meshed again, its bodies computed, saved, another
+  outline search in the window, each during the job of each of four views: 40 of 40 as when nothing happens, with core patch 84 and four threads, and
+  without it with one. TechDraw's copies are enough. To test such a thing, write down that the action ran *during* the job and that the lines are new
+  objects: two earlier tries were "all right" because neither was the case.
+- **What a trial program lacks shows in its stack.** Two thirds of a wait were `BRepBndLib::AddOptimal` out of `findCentroid`: that is FreeCAD without core
+  patch 44, which is in the program since 0.1.0-beta.7.1. Look which patches a trial program has before a figure from it is believed.
+- **What is noted for the steps to come must live until each of them is computed** (`picks.Keeper`, 2026-12-31). A step without element names (a coil, a
+  written step) numbers its edges anew, and a fillet after it finds its own edge only by what was noted while the steps before were computed. That was
+  forgotten too early in one case after the other, and each time the fillet went to another edge without a word: at our own Stop, behind a step in
+  error, when both came together, and at Esc in FreeCAD's progress bar ("Abort the operation?"), where nothing is in error and nobody asked for a Stop.
+  Any new way to end a recompute early belongs in `_broken_off`, `_behind_red` or `_Stopped`, with a case in `picks_renumbered_check.py`.
+- **An abort of an undo step puts back the shapes, not the red flag**, and marks every step it held as changed, also when each value is as before. So take
+  back first and compute then, or the next change computes all of it once more (`parameters_ui.accept`).
+- **Random jobs against "all in one go" find what no thought-out test does.** Design A does a row of jobs with stops, undo and refusals; design B gets the
+  same end values in one go; then compare volumes, picks and what is remembered. Nearly every silent wrong pick of 2026-12 was found so. What
+  is apart is first of all a question to the script: it must build, settle and take back exactly as the program does, both designs must hold the same
+  values (print them; a value that was refused in one of them looked like a fault of ours), and FreeCAD's own noise is what two runs of B differ by.
+- **A check that never reaches its case is green.** Before it is believed, put the old fault back: only then may it turn red, and for the reason meant. The
+  fault put back must be the real one, not something near it. Twice a first version of a check did not reach the case at all.
+- **What Qt has queued with `singleShot(0)` is no timer event.** FreeCAD's progress bar lets it through between two steps of a recompute, and an event
+  filter for timers does not hold it. What reads and keeps something of the design asks `doc.Recomputing` first, or goes through `turns.soon`. What
+  computes there is refused ("Recursive calling of recompute") and is lost if nobody asks again: return, the end of the recompute looks once more.
+- **Known: the rim of a hole stays red when nothing tells its two ends apart.** The step that named the face beside the rim was deleted while the hole
+  touched the side of its part (the rim was two arcs). Back inside, both ends of the hole have the same origins (the cylinder, and a face without
+  one), so the pick is not guessed: pick it again. Random designs with `see22.py`, seed 42, case 43; a red step, no silent change.
+- **With a sketch open, the keys wait for the end of a short recompute** (`recompute_keys.py`): a test of Esc in a recompute has to close the sketch.
+- **`pgrep -f NAME` inside `bash -c "... NAME ..."` finds itself.** Wait for a line in the output file.
+- **A pick FreeCAD lost ("?Face9") still has its old number, and that number is a guess** (2026-12-31). Our own shell and draft computed with it: another face
+  in 30 of 267 random edits, green and without a word. Refusing it always was wrong too: a sketch drawn anew with as many curves gives the same numbers, so
+  designs that had come out right turned red. The number counts only with a second sign (`refind.still_it`). Before a step refuses what it took until now,
+  open designs saved by the released version and compare: `git archive` of its module, run in plain FreeCAD, saves them in a minute.
+- **A test design that is "drawn anew" needs new curve numbers:** add the new curves first, then delete the old ones. `sketch.Geometry = [...]` and
+  `deleteAllGeometry()` begin at 1 again, and a face in the same place FreeCAD finds by itself: move it a little as well.

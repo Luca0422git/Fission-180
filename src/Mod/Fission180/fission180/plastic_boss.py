@@ -36,7 +36,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, curves, log, warn
+from . import bodies, curves, log, stood, warn
 from . import merge_faces, plastic_walls
 from .plastic_boss_core import (  # noqa: F401  (the Boss's settings, re-exported)
     SHAPES,
@@ -828,7 +828,7 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
 # -- points of a sketch ----------------------------------------------------------------------------
 def sketch_frame(sketch):
     """(origin, normal, x axis) of the sketch, global."""
-    placement = sketch.getGlobalPlacement()
+    placement = stood.place_of(sketch)
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     x_axis = placement.Rotation.multVec(App.Vector(1, 0, 0))
     normal.normalize()
@@ -1013,6 +1013,7 @@ class BossFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             compute(obj)

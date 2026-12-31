@@ -320,7 +320,7 @@ def back_later(doc_name, before, during, interval=1000):
     the next turn of the event loop), and once a second for an editor that ends another
     way. It was looked at every 150 ms: 6.7 wake-ups a second for as long as a sketch was
     edited, minutes on end (S05-14)."""
-    from . import timeline_ui
+    from . import in_pieces, picks, timeline_ui
     from .compat import QtCore
 
     timer = QtCore.QTimer()
@@ -353,17 +353,18 @@ def back_later(doc_name, before, during, interval=1000):
         try:
             if timeline_ui._command_open():
                 return
-            stop()
             import FreeCAD as App
 
-            if doc_name not in App.listDocuments():
+            doc = App.listDocuments().get(doc_name)
+            if doc is not None and (doc.Recomputing or in_pieces.unfinished(doc) or picks.operating(doc)):
+                return  # (Qt may run this between two steps of a recompute: the end of that asks again)
+            stop()
+            if doc is None:
                 return
-            doc = App.getDocument(doc_name)
             timeline = ops.timeline(doc, deps=False)
             if (core.active_count(timeline), timeline.before) != during:
                 return  # the user rolled the marker himself
-            count, note = before
-            ops.set_marker_untracked(doc, core.tips_for_count(timeline, count), note)
+            _marker_again(doc, timeline, before)
             bar = timeline_ui.widget()
             if bar is not None:
                 bar.refresh(force=True)
@@ -373,6 +374,16 @@ def back_later(doc_name, before, during, interval=1000):
 
     timer.timeout.connect(check)
     timer.start()
+
+
+def _marker_again(doc, timeline, before):
+    """The marker goes back where it was. The person may have stopped what the edit had computed as its sketch closed:
+    then this computes nothing either, the steps wait."""
+    from . import in_pieces, sketch_put_back
+
+    count, note = before
+    with sketch_put_back.left_waiting(doc, in_pieces.stopped(doc)):
+        ops.set_marker_untracked(doc, core.tips_for_count(timeline, count), note)
 
 
 _TIMERS = []  # running back_later() timers (a timer without a reference would be lost)

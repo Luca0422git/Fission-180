@@ -43,6 +43,19 @@
 
 using namespace Part;
 
+namespace
+{
+// FISSION180: a null vertex ended the program in setTolerance
+const TopoDS_Vertex& getTopoDSVertex(const TopoShapeVertexPy* theVertex)
+{
+    const TopoDS_Vertex& v = TopoDS::Vertex(theVertex->getTopoShapePtr()->getShape());
+    if (v.IsNull()) {
+        throw Py::ValueError("Vertex is null");
+    }
+    return v;
+}
+}  // namespace
+
 // returns a string which represents the object e.g. when printed in python
 std::string TopoShapeVertexPy::representation() const
 {
@@ -147,7 +160,7 @@ Py::Float TopoShapeVertexPy::getTolerance() const
 void TopoShapeVertexPy::setTolerance(Py::Float tol)
 {
     BRep_Builder aBuilder;
-    const TopoDS_Vertex& v = TopoDS::Vertex(getTopoShapePtr()->getShape());
+    const TopoDS_Vertex& v = getTopoDSVertex(this);
     aBuilder.UpdateVertex(v, (double)tol);
 }
 

@@ -24,10 +24,10 @@ Saved documents store "fission180.plastic_lip.LipFeature" and
 
 import FreeCAD as App
 
-from . import bodies, edge_faces, log, modify_bodies, plastic
+from . import bodies, edge_faces, log, modify_bodies, plastic, stood
 from . import plastic_lip_core as core
 from .plastic_snap import assign_shape, follower_execute
-from . import merge_faces
+from . import blend_beside, merge_faces, some_picks
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -38,6 +38,8 @@ WARNING = "Fission180Warning"
 # the flat face that carries the lip, where whoever made it said which one (option "rim_face"; an
 # edge between two flat faces does not tell: the narrow one is taken then)
 RIM_FACE = "RimFace"
+EDGE_GONE = "Edge %s is gone after an earlier change: edit the Lip and pick the edges again."
+FACE_GONE = "The face that carries the lip is gone after an earlier change: edit the Lip and pick the edges again."
 TOL = 1e-6
 
 PROPS = [
@@ -665,6 +667,11 @@ def picked_edges(obj):
     link = obj.Edges
     if not link or link[0] is None:
         raise LipError("The Lip's edges are gone: edit the Lip and pick the rim's edges again.")
+    gone = some_picks.lost_pick(obj, "Edges")
+    if gone:
+        raise LipError(EDGE_GONE % gone)
+    if some_picks.lost_pick(obj, RIM_FACE):
+        raise LipError(FACE_GONE)
     source, names = link[0], [n.lstrip("?") for n in link[1] if n]
     shape = bodies.global_shape(source)
     edges = []
@@ -672,10 +679,7 @@ def picked_edges(obj):
         try:
             edges.append(shape.getElement(name))
         except Exception:
-            raise LipError(
-                "Edge %s is gone after an earlier change: edit the Lip and pick the edges "
-                "again." % name
-            )
+            raise LipError(EDGE_GONE % name)
     return shape, edges
 
 
@@ -689,13 +693,10 @@ def make_rim(shape, edges, options=None, body=None):
         try:
             wanted = shape.getElement(options["rim_face"])
         except Exception:
-            raise LipError(
-                "The face that carries the lip is gone after an earlier change: edit the Lip "
-                "and pick the edges again."
-            )
+            raise LipError(FACE_GONE)
         return Rim(shape, edges, wanted)
     if body is not None:
-        place = body.getGlobalPlacement()
+        place = stood.place_of(body)
         if not place.Rotation.isIdentity():
             turns.append(place.Rotation)
     try:
@@ -832,6 +833,7 @@ class LipFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
@@ -942,7 +944,7 @@ def _round_at(shape, rim, offset, radius, what):
     if not edges:
         return shape, ""
     try:
-        out = shape.makeFillet(radius, edges)
+        out = blend_beside.round_edges(shape, edges, radius)
         if out.isValid() and out.Solids:
             return out, ""
     except Exception:
@@ -956,6 +958,7 @@ class LipGrooveFollower(modify_bodies._Follower):
 
     KIND = FOLLOWER_KIND
 
+    @stood.step
     def execute(self, obj):
         follower_execute(self, obj)
 
@@ -970,7 +973,7 @@ class LipGrooveFollower(modify_bodies._Follower):
         pull = pull_of(rim, options)
         made = tools(rim, options, pull, lean_of(rim, options))
         body = bodies.body_of(obj)
-        place = body.getGlobalPlacement() if body is not None else App.Placement()
+        place = stood.place_of(body) if body is not None else App.Placement()
         shape = bodies.baked(base_shape)
         if not place.isIdentity():
             shape.transformShape(place.toMatrix(), True)
@@ -1118,7 +1121,7 @@ def make(source, names, options=None, mate=None, name="Lip"):
 def set_mate(feature, mate, options=None):
     options = options or options_of(feature)
     members = [(mate, None)] if mate is not None and options["type"] == "lip_and_groove" else []
-    modify_bodies.sync(feature, members, LipGrooveFollower, feature.Name + "Groove")
+    modify_bodies.sync(feature, members, LipGrooveFollower, feature.Name + "Groove", as_it_stood=False)
 
 
 def mate_of(feature):
@@ -1147,13 +1150,14 @@ def update(feature, names=None, options=None, mate=False):
     pull = pull_of(rim, merged)
     if mate is False:
         mate = mate_of(feature)
-    _check_groove(
-        bodies.global_shape(feature.BaseFeature),
-        _before(feature, mate) if mate is not None else None,
-        rim,
-        merged,
-        pull,
-    )
+    groove = modify_bodies.follower_in(feature, mate) if mate is not None else None
+    with stood.of(groove):  # (the touching body touches it where it stood)
+        there, way = rim, pull
+        if groove is not None and stood.read(groove):
+            there = rim_of_names(feature, names, merged)
+            way = pull_of(there, merged)
+        touching = _before(feature, mate) if mate is not None else None
+        _check_groove(bodies.global_shape(feature.BaseFeature), touching, there, merged, way)
     write_options(feature, merged)
     if mate is None and merged["type"] == "lip_and_groove":
         try:

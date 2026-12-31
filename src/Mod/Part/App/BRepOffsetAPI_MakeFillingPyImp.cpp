@@ -354,7 +354,7 @@ PyObject* BRepOffsetAPI_MakeFillingPy::add(PyObject* args, PyObject* kwds)
             &constr,
             &order,
             &PyBool_Type,
-            isbound
+            &isbound  // FISSION180: without the '&' the answer was written over Python's own True
         )) {
         try {
             TopoDS_Edge edge = TopoDS::Edge(
@@ -399,7 +399,7 @@ PyObject* BRepOffsetAPI_MakeFillingPy::add(PyObject* args, PyObject* kwds)
             &support,
             &order,
             &PyBool_Type,
-            isbound
+            &isbound  // FISSION180: without the '&' the answer was written over Python's own True
         )) {
         try {
             TopoDS_Edge edge = TopoDS::Edge(
@@ -522,6 +522,11 @@ PyObject* BRepOffsetAPI_MakeFillingPy::G0Error(PyObject* args)
     }
 
     try {
+        // FISSION180: before build() there is no surface to measure and the program ended
+        if (!getBRepOffsetAPI_MakeFillingPtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call build() first");
+            return nullptr;
+        }
         Standard_Real v = index < 1 ? getBRepOffsetAPI_MakeFillingPtr()->G0Error()
                                     : getBRepOffsetAPI_MakeFillingPtr()->G0Error(index);
         return PyFloat_FromDouble(v);
@@ -540,6 +545,11 @@ PyObject* BRepOffsetAPI_MakeFillingPy::G1Error(PyObject* args)
     }
 
     try {
+        // FISSION180: before build() there is no surface to measure and the program ended
+        if (!getBRepOffsetAPI_MakeFillingPtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call build() first");
+            return nullptr;
+        }
         Standard_Real v = index < 1 ? getBRepOffsetAPI_MakeFillingPtr()->G1Error()
                                     : getBRepOffsetAPI_MakeFillingPtr()->G1Error(index);
         return PyFloat_FromDouble(v);
@@ -558,6 +568,11 @@ PyObject* BRepOffsetAPI_MakeFillingPy::G2Error(PyObject* args)
     }
 
     try {
+        // FISSION180: before build() there is no surface to measure and the program ended
+        if (!getBRepOffsetAPI_MakeFillingPtr()->IsDone()) {
+            PyErr_SetString(PyExc_RuntimeError, "There is no surface yet: call build() first");
+            return nullptr;
+        }
         Standard_Real v = index < 1 ? getBRepOffsetAPI_MakeFillingPtr()->G2Error()
                                     : getBRepOffsetAPI_MakeFillingPtr()->G2Error(index);
         return PyFloat_FromDouble(v);

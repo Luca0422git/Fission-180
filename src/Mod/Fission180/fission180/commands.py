@@ -205,7 +205,9 @@ def solid_words(msg):
         return msg
 
 
-_TOLD = {"msg": None}  # the newest tell() message (an older one is not shown again)
+# The newest tell() message (an older one is not shown again), and (that message, what shows it): None once it is over
+_TOLD = {"msg": None, "show": None}
+AGAIN_MS = 250  # so long after tell() a message that something closed is shown once more
 
 
 def preferred(name):
@@ -235,25 +237,87 @@ def tell(msg):
             QtWidgets.QToolTip.showText(pointer.global_pos(), msg, Gui.getMainWindow())
 
         def again():
-            try:
-                if _TOLD["msg"] is msg and not QtWidgets.QToolTip.isVisible():
-                    show()
-            except Exception:
-                pass
+            if _TOLD["msg"] is msg:
+                tell_again()
 
-        _TOLD["msg"] = msg
+        _TOLD["msg"], _TOLD["show"] = msg, (msg, show)
         show()
         # A command picked from a ribbon menu (CREATE > Sweep) runs while the menu closes; the
         # main window becoming active again then hid the tip at once, so the reason was never
         # seen. It is shown again a moment later.
-        QtCore.QTimer.singleShot(250, again)
+        QtCore.QTimer.singleShot(AGAIN_MS, again)
     except Exception:
         pass
 
 
+def tell_again():
+    """The newest message is back at the pointer when something else closed it. (Another text put into _TOLD meanwhile
+    is the newest: the older one stays away.)"""
+    try:
+        from .compat import QtWidgets
+
+        said, show = _TOLD["show"] or (None, None)
+        if show is not None and said is _TOLD["msg"] and not QtWidgets.QToolTip.isVisible():
+            show()
+    except Exception:
+        pass
+
+
+def tell_before_restart(msg):
+    """tell(), where a drawing tool is about to start again (the Undo of a shape that was refused; the timer for it is
+    there already). The tool's number field takes the focus with the events after that, and Qt closes a note when the
+    focus moves. In a big design or on a busy computer that comes later than tell() looks at its note, and nobody saw
+    why nothing was drawn. The note is shown again once the tool has the focus: two turns of the event loop from here.
+    Not when the person went on meanwhile (a click, a key). To be called from a timer, not while one is handled."""
+    _TOLD["show"] = None  # (an older one)
+    tell(msg)
+    try:
+        from .compat import QtCore, QtWidgets
+
+        app = QtWidgets.QApplication.instance()
+        watch = _went_on_watch()
+        app.installEventFilter(watch)
+
+        def back():
+            tell_again()
+            QtCore.QTimer.singleShot(AGAIN_MS, lambda: app.removeEventFilter(watch))  # (tell() has looked by then)
+
+        QtCore.QTimer.singleShot(0, lambda: QtCore.QTimer.singleShot(0, back))
+    except Exception:
+        pass
+
+
+_WATCH = [None]  # the class of _went_on_watch(), made once
+
+
+def _went_on_watch():
+    """An event filter: the first click or key ends the message, so that nothing shows it again."""
+    if _WATCH[0] is None:
+        from .compat import QtCore
+
+        class WentOn(QtCore.QObject):
+            person = (
+                QtCore.QEvent.MouseButtonPress,
+                QtCore.QEvent.MouseButtonDblClick,
+                QtCore.QEvent.ShortcutOverride,
+                QtCore.QEvent.KeyPress,
+            )
+
+            def eventFilter(self, _obj, event):
+                try:
+                    if event.type() in self.person:
+                        _TOLD["show"] = None
+                except Exception:
+                    pass
+                return False
+
+        _WATCH[0] = WentOn
+    return _WATCH[0]()
+
+
 def hush():
     """tell()'s message goes, and does not come back: a dialog that opens would lie under it."""
-    _TOLD["msg"] = None
+    _TOLD["msg"] = _TOLD["show"] = None
     try:
         from .compat import QtWidgets
 
@@ -265,39 +329,44 @@ def hush():
 def leave_edit():
     """Finish the edit in progress. A sketch is closed with FreeCAD's own Finish Sketch,
     which first stops the active drawing tool: a plain resetEdit() with a tool still
-    running crashes FreeCAD 1.1 (SketcherGui solver update on a closing view)."""
+    running crashes FreeCAD 1.1 (SketcherGui solver update on a closing view). False when
+    the person stopped the computing of what is made from the sketch."""
     gdoc = Gui.ActiveDocument
     if gdoc is None or gdoc.getInEdit() is None:
-        return
+        return True
     obj = gdoc.getInEdit().Object
     sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
     from .preview import keys_wait
 
     with keys_wait():  # (F6 pressed right after Finish Sketch was thrown away)
-        _leave(gdoc, sketch)
+        return _leave(gdoc, sketch)
 
 
 def _leave(gdoc, sketch):
-    if sketch is not None:
-        try:
-            from . import sketch_mode
-
-            session = sketch_mode.current()
-            if session is not None:
-                # A value typed in the dimension box is set before the sketch closes (and is
-                # recomputed with it), whatever closes the sketch: a ribbon command, Finish.
-                session.close_editor(commit=True)
-        except Exception as exc:
-            warn("dimension box: %s" % exc)
-        Gui.runCommand("Sketcher_LeaveSketch")
-    else:
+    if sketch is None:
         gdoc.resetEdit()
-    if App.ActiveDocument is not None:
-        App.ActiveDocument.recompute()
-    if sketch is not None:
-        from . import view_fit
+        if App.ActiveDocument is not None:
+            App.ActiveDocument.recompute()
+        return True
+    from . import sketch_put_back, view_fit
 
-        view_fit.after_sketch(sketch)
+    try:
+        from . import sketch_mode
+
+        session = sketch_mode.current()
+        if session is not None:
+            # A value typed in the dimension box is set before the sketch closes (and is
+            # recomputed with it), whatever closes the sketch: a ribbon command, Finish.
+            session.close_editor(commit=True)
+    except Exception as exc:
+        warn("dimension box: %s" % exc)
+    whole = sketch_put_back.finish(sketch)
+    with sketch_put_back.left_waiting(sketch.Document, stopped=not whole):
+        Gui.runCommand("Sketcher_LeaveSketch")
+        if App.ActiveDocument is not None:
+            App.ActiveDocument.recompute()
+    view_fit.after_sketch(sketch)
+    return whole
 
 
 def finish_open_dialog():

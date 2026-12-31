@@ -166,8 +166,8 @@ def f1_part_ok():
 def f1_part_check():
     S["ok angle"] = kept_angle()
     h.check(
-        "F1: part, 15 typed and OK: one press closes the dialog at the steepest angle",
-        S.get("f1 part closed") and S["ok angle"] is not None and 6.0 < S["ok angle"] < 10.0,
+        "F1: part, 15 typed and OK: one press closes the dialog at the steepest angle (11.3)",
+        S.get("f1 part closed") and S["ok angle"] is not None and 11.2 <= S["ok angle"] < 11.31,
         (S.get("f1 part closed"), S["ok angle"], S.get("f1 part ok ms")),
     )
     h.check("F1: the solid kept is sound", tip().Shape.isValid())

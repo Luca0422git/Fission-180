@@ -22,7 +22,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, log, mass_exact, warn
 from . import configurations as conf
 from . import configurations_core
 from . import simulation as sim
@@ -370,7 +370,7 @@ def mass(study):
         if not density or density != density:
             return None
         shape = bodies.global_shape(body, copy=False)
-        volume = sum(solid.Volume * part for solid, part in sim.lattices.weighed(study, body, shape))
+        volume = sum(mass_exact.volume(solid) * part for solid, part in sim.lattices.weighed(study, body, shape))
         total += float(volume) * float(density) * 1e-9
     return total
 

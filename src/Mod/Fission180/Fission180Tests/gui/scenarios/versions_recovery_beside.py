@@ -145,8 +145,10 @@ def d_refused():
 def given_up():
     if rec()._packing:
         return False
-    S["errors"] = h.new_errors()  # (looked at in the next step: this one is wanted)
-    return True
+    # (this error is wanted and looked at in the next step. It is told twice: as it is printed, and in the Report view,
+    # whose line comes a turn of the window later)
+    S["errors"] = S.get("errors", []) + h.new_errors()
+    return "No space left" in h.report_text()
 
 
 d_refused.done = given_up

@@ -755,6 +755,9 @@ Py::Object ViewProviderPy::getRootNode() const
 {
     try {
         SoSeparator* node = getViewProviderPtr()->getRoot();
+        if (!node) {  // FISSION180: as for Mesh::Export, which is not drawn (core patch 74)
+            return Py::None();
+        }
         PyObject* Ptr
             = Base::Interpreter().createSWIGPointerObj("pivy.coin", "_p_SoSeparator", node, 1);
         node->ref();

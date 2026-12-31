@@ -8,6 +8,144 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.7.2
+
+**Everything at once.** The fixes and the speed that were meant for several small updates, in one full version. Big designs stay usable while they are
+worked on: most long jobs go on in pieces, with a Stop, and FreeCAD's own compiled part is quicker once more.
+
+### Fixed: slow in a big design
+
+- **Finish Sketch** no longer freezes the window until every later step is built: a small window says how far it is, with a Stop.
+- **Compute All and Change Parameters** no longer freeze the window in a big design: they show how far they are, and Stop keeps your change and leaves
+  the rest for later.
+- **Moving, deleting, suppressing or unsuppressing a step** that many others stand on no longer freezes the window: a small window shows how far it
+  is, and Cancel puts the design back as it was.
+- **Keys you press while a progress window is up** are no longer lost: they work when the work is done.
+- **After you stop a long computation,** the steps that were not built wait for your next change, and keep to their own edges and faces when they are built.
+- **Opening a big design** is about a second quicker, and several processor cores read its shapes, so the window has less to do meanwhile. A design saved
+  by an older version gets the second part once it was saved with a new one.
+- **Designs with drawings** are quicker to open, edit and save: a drawing you do not see is redrawn when you look at it, print it or export it, not at
+  every change. Save does not wait for it either; until it is brought up to date, other programs show a note on it that it is not. Going to the tab of
+  a drawing that is already open is immediate.
+- **Closing a design** no longer waits for drawing views that are still being worked out, and gives its memory back: opening and closing big designs one
+  after the other no longer makes the program grow.
+- **The first loose line or point in a sketch** no longer makes the steps built on it lose their edges: Finish Sketch was several times slower that once.
+- **Copying a large component** (Paste New, Duplicate) takes less than half the time.
+- **Paste New** no longer computes all copies again in some designs made with an older version.
+- **Refining a detailed body** takes about half the time, less still for one that was moved.
+- **Small cuts and holes in a big body** can be computed a little quicker.
+- **After a big design is opened**, the window no longer stops for up to a second while the timeline, the seam lines and your own materials are made ready.
+- **Combine and other dialogs** are quicker the second time in a design with many joints: Cancel now gives the joints back exactly as they were. Dialogs
+  that change a jointed body also compute its joints fewer times.
+- **A design with a step in error** opens faster after an update, also when it is not saved.
+- **OK in Change Parameters after a value was refused** no longer makes your next change compute the design again.
+- **Mirror in a big sketch** finishes sooner.
+- **Automatic Views and every drawing view** of a design with springs, hoses or bent rods are drawn several times quicker.
+- **In VR, the first sketch** opens a little faster.
+- **Combine:** you can go on using the window while the preview is worked out, and an OK that takes long shows how far it is, with a Stop.
+- **Typing a number in Hole, Extrude, Revolve, Sweep or Loft** no longer makes the window stand still while everything built on it is computed: you can
+  turn the view and go on typing. OK no longer cuts a body a second time, and pressed right after a number in a big design it shows how far it is, with
+  a Stop.
+- **The AI's first change** in a big design comes sooner: about one second of work instead of more than four.
+- **Changing a value of a Code part through the AI** takes half as long.
+- **When an AI app looks at a big design for the first time**, or changes an early step of it, the window keeps responding and Stop works at once.
+- **Draft:** the window no longer freezes while a steep draft of a round or flat wall is worked out, and Cancel stops it.
+
+### Fixed
+
+- **A Fillet or Chamfer size that FreeCAD's geometry kernel never finishes** no longer freezes Fission, such as a hair more than the radius of the
+  round beside it. It is tried on the side first while you go on, Cancel works at once, and you are told if it does not work.
+- **Fillet and Chamfer on a part with a modeled thread:** picking edges in the dialog is quicker.
+- **Thicken and Offset of several faces at once** no longer freeze Fission. Three sides of a plain box could be enough. Corners that are not square come
+  out exact.
+- **Thicken and Offset** no longer give a body with missing walls, or with walls that run through each other, without a word: they put it right or say
+  why it cannot be. A step in a saved design that is wrong this way stays as it is and gets a yellow note; Edit and OK make it anew where that works.
+- **A slow Thicken with rounded corners** no longer freezes the window: the dialog says that it is working, Cancel ends it at once, and after OK the
+  dialog closes when it is done.
+- **Merge on the SURFACE tab** no longer freezes Fission for good on some faces of a cone.
+- **The fillet of a rib or web, the root radius of a lip, and the AI's hint for the largest fillet or chamfer that fits** no longer freeze Fission for good
+  at some sizes just above the radius of a round edge.
+- **Rip, Scale, Lip, Unfold and a Shell or Draft over two bodies** no longer go on with another face, edge or corner when a sketch was drawn anew: they find
+  their own again, or say that it is gone and turn red. A step in a saved design that already sits on the wrong one mostly turns red the next time it is
+  computed: pick again.
+- **Convert to Sheet Metal** no longer turns red, on a part that is still sheet metal, when the sketch the part is made from was drawn anew.
+- **A Shell or Draft made by Fission 180** takes all the pieces of a face that was cut in two, finds its face again when the sketch was drawn anew, and
+  says so when the face is gone. It could work on another face without a word. A draft in a saved design that already sits on the wrong face mostly turns
+  red the next time it is computed: pick its face again.
+- **A suppressed fillet, chamfer or sketch** keeps its edge or face when the design changes several times before it is switched on again.
+- **After Stop,** a refused or cancelled timeline action, Ctrl+Z and Ctrl+Y leave every later step on its own edge, also a step in error and one that
+  stands behind a step in error. The same goes for a long computation that you end with Esc: a fillet could be on another edge afterwards.
+- **A fillet or chamfer that is switched on again** is on every piece of an edge that was cut meanwhile. It was on one piece only, without a word: a
+  third of a hole's rim, when a slot had been drawn across the hole.
+- **Looking at a step and pressing Cancel** no longer makes a saved design ask to be saved. Whenever something really changed, it still asks.
+- **Redo:** closing a dialog with Cancel, giving up a half-drawn spline with Esc, or a step that was cancelled no longer empties the Redo list.
+- **After Cancel, a joint again finds its face or corner** when the part changes later.
+- **Looking at a sketch and finishing it without a change** no longer empties the Redo list.
+- **When a shape is not drawn because it is already there,** the message that says so no longer disappears at once.
+- **Saving a safety copy of a design, or exporting it,** no longer marks the open designs it is inserted in as changed.
+- **A design saved, or recovered after a crash, while a design inserted in it was open with unsaved changes** shows that part as it was last saved in
+  its own file when it is opened again. It did so before too, but now it tells you.
+- **A spring made of one long tube** no longer shows its turns through one another in a drawing.
+- **Patch** goes through inner curves that start in a corner of the boundary or run close to an edge. It could pass up to 0.4 mm beside them without a
+  word. Where no smooth surface can follow a curve, the dialog and the timeline now say how far beside it passes. A patch in a design you saved before keeps
+  the surface it has until you edit it and press OK.
+- **Shell:** when a change before it breaks its walls, the step is red in the timeline and says what to do. It could stay broken without a word.
+- **Draft:** some drafts gave a slightly or badly wrong part without a word; these are now right or refused. Drafts where neighbouring faces need new
+  edges, such as two bores that touch, now work. A step in a saved design that was wrong this way becomes right, or shows its error, the next time it is computed.
+- **Draft:** a wall that goes on round a corner and is parted by a hole is now tilted on both sides of the hole.
+- **Draft:** walls tilted so far that they meet each other or another face are joined. They ran through each other, and the part counted as done with a
+  wrong volume. The outer walls of a part can now also be tilted past the chamfered rim of a hole and on into the hole; they stopped at the rim.
+- **Draft:** a free-form wall with holes, pockets, notches or a slanting top takes a second or two and is right round each hole. It took up to a minute,
+  left a thin collar round a hole, or was refused. A draft where a boss runs into a free-form wall could hang Fission 180 for good.
+- **Draft:** a wall that cannot be tilted because it goes on into a face that is not picked is no longer shown as done, or refused only after a long wait:
+  the message comes at once and names the face to pick as well.
+- **Coil:** a round wire that just touches a rod, a bore or a flat face is joined and cut correctly, or the step says that it cannot be. One wound
+  down a rod from its top face is joined to it in one piece; OK refused it before.
+- **A sweep that cannot be joined to the body**, or cut out of it, now says so, and what may help.
+- **Extrude To Object on a corner** ends level with that corner also in a part that was moved. It ended too far or too short by as much as the part
+  had moved along the extrude; a saved design gets the right length the next time that step is computed.
+- **Spun Profile** in a part that was moved is drawn on the part's axis; it lay beside the part. An outline made before stays where it is, for what was built
+  on it, and the timeline says so: make the profile again to have it on its axis. A sketch with a Spun Profile no longer stays yellow without a reason.
+- **Moving a part** no longer changes the steps made before the move: a cut through two parts, a Hole, a Combine or a Loft to another part's sketch keeps
+  its shape. The step's dialog says when a part was moved since, with the button **Use where it stands now**. Before, the hole could be gone, or somewhere
+  else, at the next compute. Where a design you saved before had this already, Fission cannot know where the part stood.
+- **A draft by a plane or face of another part** keeps its shape too when that part is moved later, and says so with the same button. By an origin plane
+  of another part it no longer shows FreeCAD's message about links that go out of the allowed scope.
+- **A body added to a cut, Hole, Scale, Mirror or Draft after a part was moved** is now worked on in the right place, repeated cuts through several
+  components stay where they are when a part is moved, and a Box or a pattern keeps its place in the timeline when it is edited.
+- **A step that comes out different from how it was saved,** though nothing it is made from has changed, is yellow and says why.
+- **A component copied into another design** (Copy and Paste, Save Copy As) keeps the cuts, holes and Combines made with parts that stay behind.
+- **The dialog of a Box, Cylinder, Coil or Gear** drawn on another part's face no longer moves it to that face again after the part was moved.
+- **Intersect** no longer moves a part to its origin when the whole part, or the whole tool, is what is left. **Bend, Hem, Lofted Flange and the corners of a
+  sheet** that starts with a Box away from the origin stay where they are too. A design saved with such a part stays as it was saved, and the timeline
+  says how to put it right.
+- **A crash is gone:** a design could be closed, or a view deleted, while an aligned section was being worked out.
+- **Drawing views** no longer come out empty or with lines missing, when several are worked out at once or when the outline of one part is hard to find.
+- **Drawings** no longer show a gentle bend as a circle, and a radius on a round edge that is stored as a spline is right.
+- **The × of a design's tab** always closes the design. A click at the moment the tab's title changed, such as when the design was just saved, was lost.
+- **Later steps stay on their edges and faces when you change an early one.** After OK in the dialog of an early step, a later chamfer, fillet, sketch or
+  reference could move to another edge or face without a word. It could also happen after dragging the history marker back and forward, or behind a red step.
+- **A chamfer, a fillet or a sketch on one copy of a pattern** stays on that copy when you change the pattern: after opening the design, after Undo or
+  Cancel, and when you picked it again on another copy because the step was red. It could move to another copy without a word.
+- **A hole that is moved over the side of its part and back again** keeps its fillet or chamfer. The step stayed red with a lost edge, although the edge
+  was there again.
+- **A closed hollow inside a part** is no longer filled when a step merges the faces of the hollow's own walls. The step ended with an error, or the part
+  came out too heavy.
+- **Split Body:** when what it was cut with is deleted or no longer reaches the body, all pieces stay as they were, and the step is red and says what to do.
+  The first piece became the whole body again and lay over the others. A design saved in that state needs its tool picked once more.
+- **The volume, mass and center of mass of a long bent hose, rod or spring** are right. They could be off by half or more, in Properties, the bill of
+  materials, a simulation and what the AI is told.
+- **The halves of a split body** no longer change places when their component is moved and the design is computed again.
+- **Paste New** of a component that uses a face, a body or a cut of another component no longer gives a copy that is empty or lies in the wrong place. The
+  copy now follows that other component as its original does. If a copy still differs from its original, Fission 180 says so.
+- **Paste New** of a component that an extrude, a hole or a split of another component goes through: the copy keeps its hole or its half, also after it is
+  moved.
+- **Deleting a body** no longer breaks a component made with Paste New that stands on a copied or derived body of another component.
+- **A pasted component that went wrong in one of these ways** in a saved design stays as it is: delete it and use Paste New again.
+- **A safety copy written right after a change** has the jointed parts where they belong.
+- **Refine** also merges the pieces of a loft whose outline has an open spline.
+- **Configurations and Change Parameters** no longer take a surface for a solid that is empty.
+
 ## 0.1.0-beta.7.1
 
 **A faster engine.** This time the compiled part underneath, FreeCAD itself, was made quicker as well: what could not be reached with the small updates.

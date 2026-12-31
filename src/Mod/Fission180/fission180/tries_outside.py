@@ -10,14 +10,17 @@ back takes the other program with it, not this one: it does not fit.
     question.answer()     None while it is worked out, then an Answer: fits, why, seconds
     question.drop()
     vetted(key, [module, function, shapes, arguments], work)     work(), made there first: see there
+    with no_wait() as asked: ...     for a dialog: vetted() asks and does not wait; the block ends there (Later)
+    made(key, [module, function, shapes, arguments])     in such a block: the shape itself comes from there
 
-The function gets (shapes, *arguments) and raises when it does not fit. The program stays IDLE_S for the next question:
-its start takes longer than most tries (warm() begins it before there is one).
+The function gets (shapes, *arguments) and raises when it does not fit; made() brings the shape it gives. The program
+stays IDLE_S for the next question: its start takes longer than most tries (warm() begins it before there is one).
 
 This file is also what that program runs (main(), at the end): a JSON object per line on its input and output, the shapes
 as files in one folder."""
 
 import collections
+import contextlib
 import json
 import os
 import queue
@@ -42,14 +45,77 @@ _NOW = {"program": None, "timer": None, "none": False}
 _LOCK = threading.RLock()
 _FATE = {}  # {key: does OpenCASCADE come back from that call?}, newest last
 FATES = 500
+_MADE = {}  # {key: the shape made() brought from there, or why there is none}, newest last
+MADE = "made: "  # (its keys begin with this)
+KEPT = 4
+MADE_S = 1800.0  # (a dialog waits with its window alive, and Cancel ends it)
+_WAITS = []  # the lists of no_wait(), the innermost last
+_SENT = []  # [(number, shape)] of the parts that program has, newest first
 _THERE = {}  # in the other program: {"say": tells this one, "fatal": the keys of calls not to be made}
 
-Answer = collections.namedtuple("Answer", "fits why seconds")
+Answer = collections.namedtuple("Answer", "fits why seconds shape", defaults=(None,))
 NOT_THERE = Answer(None, "", 0.0)  # it has to be tried here
 
 
 class Fatal(Exception):
     """OpenCASCADE crashes on this call, or never comes back from it: it was not made."""
+
+
+class CannotSay(BaseException):
+    """In the program beside: it lacks what it takes to tell. The question is answered with "nobody could say"."""
+
+
+class NotMade(Exception):
+    """What was asked for with made() cannot be made: the words it was refused with there."""
+
+
+class Later(BaseException):
+    """It is being tried in the program beside this one, and a dialog waits for that (no_wait()). No Exception: what is
+    built from several calls takes one of those for a call that does not work, does it another way and keeps in mind
+    that it failed, all before anything is known."""
+
+
+class _Waits(list):
+    instead = None
+
+
+@contextlib.contextmanager
+def no_wait(instead=None):
+    """In this block vetted() does not stand still for the program beside this one. The block ends there (Later; what
+    is computed by FreeCAD in between fails), and the list it gives has (key, Question), for a dialog to wait for with
+    its window alive (value_limits.Heard) and build again after heard(). `instead`: a function that gives the question
+    of all that is built in the block, (key, ask()'s arguments), or None: one wait instead of one for each call."""
+    asked = _Waits()
+    asked.instead = instead
+    _WAITS.append(asked)
+    try:
+        yield asked
+    except Later:
+        pass
+    finally:
+        _WAITS.pop()
+
+
+def heard(key, answer):
+    """What a Question of no_wait()'s said: vetted() and made() go by it. False: it could not say, they have to."""
+    if key.startswith(MADE) and (answer.shape is not None or answer.why):
+        _keep(key, answer.shape if answer.shape is not None else answer.why)
+        return True  # (refused in words: it is no call that never comes back)
+    if answer.fits is not None:
+        _know(key, answer.fits)
+    return answer.fits is not None
+
+
+def end_if_later():
+    """In a block of no_wait(): it ends here when something in between caught Later (FreeCAD computes a step to its end,
+    in error)."""
+    if _WAITS and _WAITS[-1]:
+        raise Later(_WAITS[-1][-1][0])
+
+
+def there_is():
+    """Is there a program beside this one (or is this it)? On a headset there is none."""
+    return bool(_THERE) or warm() is not None
 
 
 def _know(key, comes_back):
@@ -59,21 +125,71 @@ def _know(key, comes_back):
         del _FATE[old]
 
 
-def vetted(key, question, work):
+def _keep(key, made):
+    _MADE.pop(key, None)
+    _MADE[key] = made
+    for old in list(_MADE)[:-KEPT]:
+        del _MADE[old]
+
+
+def made(key, question):
+    """The shape `question`'s function gives, made in the program beside this one while a dialog waits for it (no_wait())
+    with its window alive. None: make it here. Raises NotMade with that function's words when it raised, and Fatal."""
+    if _THERE:
+        return None
+    key = MADE + key
+    if key not in _MADE and _WAITS and _FATE.get(key) is not False:
+        _put_off(_WAITS[-1], key, question, MADE_S, True)
+    found = _MADE.get(key)
+    if isinstance(found, str):
+        raise NotMade(found)
+    if found is None:
+        if _FATE.get(key) is False:
+            raise Fatal(key)
+        return None
+    names = found.ElementMap
+    found = found.copy()
+    found.ElementMap = names
+    return found
+
+
+def _put_off(asked, key, question, limit, bring=False):
+    """A dialog waits: the question of `key` is asked and the block of no_wait() ends. Back when nobody can say."""
+    if not asked:
+        instead, asked.instead = asked.instead, None
+        # (what that question needs may have to be tried itself first, a round between a thread and this one: on its own)
+        whole = instead() if instead is not None else None
+        if whole is not None:
+            key, wanted = whole
+            waits_for = ask(*wanted)
+        else:
+            waits_for = ask(*question, limit=limit, **({"bring": True} if bring else {}))
+        if waits_for is None:
+            return
+        asked.append((key, waits_for))
+    raise Later(key)
+
+
+def vetted(key, question, work, limit=None):
     """work(), a call on which OpenCASCADE may crash or never come back, and FreeCAD with it: it is made in the program
     beside this one first (`question`: ask()'s arguments, a function that raises nothing), and here only when it came
     back there. Fatal when it did not. `key` (a text) says the same call in both programs, each is made there once.
-    Without such a program it is made here, as before there was one."""
+    Without such a program (a headset) it is made here, as before there was one. `limit`: seconds of work, for a call
+    that is worth more than RISK_S, or less: what came back there is made here once more, and the window stands still as
+    long."""
+    limit = limit or RISK_S[0]
     if _THERE:  # (this is that program: whoever asked learns what it was at, and asks again without it)
         if key in _THERE["fatal"]:
             raise Fatal(key)
-        _THERE["say"]({"risk": key})
+        _THERE["say"]({"risk": key, "limit": limit})
         try:
             return work()
         finally:
             _THERE["say"]({"safe": key})
     if key not in _FATE:
-        asked = ask(*question, limit=RISK_S[0])
+        if _WAITS:
+            _put_off(_WAITS[-1], key, question, limit)
+        asked = ask(*question, limit=limit)
         while asked is not None and asked.answer() is None:
             time.sleep(0.002)
         if asked is not None and asked.answer().fits is not None:
@@ -98,9 +214,10 @@ class _Program:
             cwd=self.folder,
         )
         STATE["programs"] += 1
-        self.said, self.shapes, self.count = queue.Queue(), [], 0
+        _SENT.clear()
+        self.said, self.shapes, self.count = queue.Queue(), _SENT, 0
         self.ready = self.gone = False
-        self.question = self.risk = None  # (risk: (key, what it had worked when that call began))
+        self.question = self.risk = None  # (risk: (key, what it had worked when that call began, what it may work))
         self.begin()
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -152,8 +269,9 @@ class _Program:
 
 
 class Question:
-    def __init__(self, program, what, limit=None):
-        self.what, self.limit, self.found, self.spent = what, limit, None, 0.0
+    def __init__(self, program, what, limit=None, bring=False):
+        self.what, self.limit, self.found, self.spent, self.ended = what, limit, None, 0.0, 0
+        self.bring = bring  # (the shape it makes comes back with the answer)
         self._give(program)
 
     def _give(self, program):
@@ -161,7 +279,7 @@ class Question:
         module, function, shapes, arguments = self.what
         self.program, self.n = program, STATE["asked"]
         # not sent yet: only once it is there, it cannot be told to leave one out
-        self.job = {"n": self.n, "module": module, "function": function, "arguments": arguments}
+        self.job = {"n": self.n, "module": module, "function": function, "arguments": arguments, "bring": self.bring}
         self.job["shapes"] = [program.number(shape) for shape in shapes]
         program.question, program.risk = self, None
         if program.ready:
@@ -212,7 +330,8 @@ class Question:
                 log("tries: OpenCASCADE gave up on a size; it does not fit")
                 return Answer(False, "", self.spent + program.spent())
             if "risk" in message:
-                program.risk = message["risk"], program.spent()
+                # (the first that never ends gets its time; the other ways to do it, tried after it, no more than any)
+                program.risk = message["risk"], program.spent(), message["limit"] if not self.ended else RISK_S[0]
             elif "safe" in message:
                 program.risk = None
                 _know(message["safe"], True)
@@ -221,11 +340,11 @@ class Question:
                 if self.job is not None:
                     self._send()
             elif message.get("n") == self.n:
-                return Answer(message["fits"], message.get("why", ""), self.spent + message["seconds"])
+                return self._answer_of(message)
         if program.gone:
             return NOT_THERE
         spent, limit = program.spent(), self.limit or LIMIT_S[0]
-        if program.risk is not None and spent - program.risk[1] > RISK_S[0]:
+        if program.risk is not None and spent - program.risk[1] > program.risk[2]:
             _forget(program)
             STATE["too_long"] += 1
             return self._without(program.risk[0])
@@ -238,10 +357,27 @@ class Question:
         log("tries: OpenCASCADE did not come back within %d s; that size does not fit" % limit)
         return Answer(False, "", self.spent + limit)
 
+    def _answer_of(self, message):
+        shape = None
+        if "made" in message:
+            import Part
+
+            try:
+                file = os.path.join(self.program.folder, message["made"])
+                shape = Part.Shape()
+                shape.importBinary(file)
+                os.remove(file)
+                shape.ElementMap = message["names"]  # (the names of its faces and edges are not in the file)
+            except Exception as exc:
+                log("tries: what was made there could not be read (%s); it is made here" % exc)
+                return NOT_THERE
+        return Answer(message["fits"], message.get("why", ""), self.spent + message["seconds"], shape)
+
     def _without(self, key):
         """The same question once more, in a new program that does not make the call this one ended on: what it is one
         way of several to do may be done another way."""
         _know(key, False)
+        self.ended += 1
         self.spent += self.program.spent()
         log("tries: OpenCASCADE gave up on one way to make a size; the others are tried")
         program = warm()
@@ -292,7 +428,7 @@ def warm():
         return program
 
 
-def ask(module, function, shapes, arguments, limit=None):
+def ask(module, function, shapes, arguments, limit=None, bring=False):
     """The Question, or None when it has to be tried here."""
     with _LOCK:
         program = warm()
@@ -304,7 +440,7 @@ def ask(module, function, shapes, arguments, limit=None):
             if program is None:
                 return None
         try:
-            Question(program, (module, function, shapes, arguments), limit)
+            Question(program, (module, function, shapes, arguments), limit, bring)
         except Exception as exc:
             log("tries: a size could not be asked for (%s); it is tried here" % exc)
             _forget(program)
@@ -376,9 +512,15 @@ def main():
         said, began = {"n": job["n"], "fits": True}, time.process_time()
         try:
             function = getattr(importlib.import_module(job["module"]), job["function"])
-            function([part(n) for n in job["shapes"]], *job["arguments"])
+            shape = function([part(n) for n in job["shapes"]], *job["arguments"])
+            if job["bring"]:
+                name = "made%d.bin" % job["n"]
+                shape.exportBinary(os.path.join(folder, name))
+                said.update(made=name, names=dict(shape.ElementMap))
         except Exception as exc:
             said.update(fits=False, why=str(exc) or type(exc).__name__)
+        except tries_outside.CannotSay:
+            said.update(fits=None)
         said["seconds"] = time.process_time() - began
         say(said)
     os._exit(0)

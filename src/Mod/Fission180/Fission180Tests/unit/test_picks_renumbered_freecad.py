@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Later steps keep their faces and edges when an earlier edit numbers them anew
 (picks._renumbered), and Undo leaves a sketch alone it has nothing to do with (undo_fast): runs
-Fission180Tests/headless/picks_renumbered_check.py and undo_sketch_check.py (undo_joint_check.py too) without a window.
+Fission180Tests/headless/picks_renumbered_check.py, picks_by_number_check.py, copy_picks_reopened_check.py and
+undo_sketch_check.py (undo_joint_check.py too) without a window.
 Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
@@ -38,7 +39,13 @@ class Renumbered(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), at_least, output[-2000:])
 
     def test_picks_stay_on_their_faces_and_edges(self):
-        self.check("picks_renumbered_check", "picks", 95)
+        self.check("picks_renumbered_check", "picks", 1130)
+
+    def test_no_step_goes_by_the_number_of_a_lost_pick(self):
+        self.check("picks_by_number_check", "by number", 135)
+
+    def test_a_step_on_a_copy_of_a_pattern_stays_there(self):
+        self.check("copy_picks_reopened_check", "copy picks", 80)
 
     def test_undo_leaves_other_sketches_alone(self):
         self.check("undo_sketch_check", "undo", 8)

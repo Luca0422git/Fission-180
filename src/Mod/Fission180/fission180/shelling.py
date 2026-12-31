@@ -52,6 +52,7 @@ FP_TYPE = "PartDesign::FeaturePython"
 KIND = "Shell"
 META = "Fission180Shell"  # hidden JSON on the feature: what FreeCAD's Thickness cannot hold
 TOL = 1e-7
+NO_LONGER = "The face %s no longer exists (an earlier step changed the part). Pick the faces again."
 # Wall tags (see _tagged): far from FreeCAD's object ids, and small enough for a C "long"
 # on Windows (32 bits there: 1 << 40 failed every Shell Both with "Python int too large
 # to convert to C long" in the Windows build, 2026-10-12).
@@ -2403,10 +2404,7 @@ def _built(shape, names, opts, inside, outside, tags):
             # "?Face3": a reference FreeCAD lost track of; the face with the same number
             faces.append(shape.getElement(name.lstrip("?")))
         except Exception:
-            raise ShellError(
-                "The face %s no longer exists (an earlier step changed the part). "
-                "Pick the faces again." % name
-            )
+            raise ShellError(NO_LONGER % name)
     try:
         walls = _walls(solid, faces, opts, join, tags)
     except ShellError:
@@ -3027,12 +3025,15 @@ class ShellFeature:
             pass
 
     def execute(self, obj):
-        from . import form
+        from . import form, some_picks
 
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise ShellError("Shell needs a solid before it in the timeline.")
         link = obj.Faces
+        gone = some_picks.lost_pick(obj, "Faces")
+        if gone:
+            raise ShellError(NO_LONGER % gone)
         names = [s.lstrip("?") for s in (link[1] if link else []) if s]
         result = build(base.Shape, names, _fp_options(obj), tags=wall_tags(obj))
         form._note(obj, _BUILT.get("note", ""))
@@ -3126,6 +3127,8 @@ def apply(feature, base, names, options, formulas=None):
     """Write the dialog's picks and options onto the feature (native or Fission 180's).
     `formulas` {"inside": text, "outside": text} are parameter formulas typed in the
     fields ("" = a plain number)."""
+    from . import some_picks
+
     opts = with_defaults(options)
     formulas = dict(formulas or {})
     names = list(names or [])
@@ -3136,6 +3139,7 @@ def apply(feature, base, names, options, formulas=None):
         old = feature.Base
         if not (old and old[0] is base and list(old[1]) == names):
             feature.Base = (base, names)
+            some_picks.forget(feature)
         key = "inside" if direction == "inside" else "outside"
         _set_formula(feature, "Value", formulas.get(key, ""))
         _set(feature, "Value", float(opts[key]))
@@ -3147,6 +3151,7 @@ def apply(feature, base, names, options, formulas=None):
         old = feature.Faces
         if not (old and old[0] is base and [s for s in old[1] if s] == names):
             feature.Faces = (base, names)
+            some_picks.forget(feature)
         if feature.BaseFeature is not base:
             feature.BaseFeature = base
         _set_formula(feature, "InsideThickness", formulas.get("inside", ""))

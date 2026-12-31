@@ -30,9 +30,11 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, curves, log, warn
+from . import bodies, curves, log, stood, warn
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
+
+WARNING = "Fission180Warning"  # (timeline_ops.WARNING: the timeline shows it in yellow)
 
 TYPE = "PartDesign::FeaturePython"
 META = "Fission180Surface"
@@ -242,6 +244,7 @@ class SurfaceFeature:
         finally:
             self._passing = False
 
+    @stood.step
     def execute(self, obj):
         if getattr(obj, "Suppressed", False):
             # Off in the timeline: FreeCAD throws the result away and shows the step before
@@ -329,6 +332,30 @@ def options_of(obj):
     return options
 
 
+IN_BODY = "cells_in_body"  # the points in the cells are in their body's coordinates (until 7.1.1 in the design's: a
+# Trim or a Boundary Fill whose component was moved looked for its pieces where they had been)
+
+
+def cells_of(leader):
+    """The cells picked, in design coordinates: [[x, y, z]], a Trim's [[body name, [x, y, z]]]."""
+    meta = bodies.load_meta(leader, META)
+    cells = [list(cell) for cell in meta.get("cells") or []]
+    if not meta.get(IN_BODY):
+        return cells
+    if kind_of(leader) == "trim":
+        return [[name, _of_body(leader.Document.getObject(name), point)] for name, point in cells]
+    return [_of_body(bodies.body_of(leader), point) for point in cells]
+
+
+def _of_body(body, point, back=False):
+    """`point` of `body` in design coordinates; back: the other way."""
+    if body is None:
+        return list(point)
+    place = stood.place_of(body)
+    return list((place.inverse() if back else place).multVec(App.Vector(*point)))
+
+
+@stood.asked_for("step")
 def read(step):
     """(kind, {"refs": [...], "refs2": [...], "refs3": [...]}, options) of a step; for a
     follower, of its leader. Whole bodies are given back as the body."""
@@ -345,10 +372,12 @@ def read(step):
     if kind == "loft":
         options["groups"] = list(meta.get("groups") or [])
     if kind == "trim":
-        options["cells"] = [list(c) for c in meta.get("cells") or []]
+        options["cells"] = cells_of(leader)
         options["bodies"] = [
             b for b in (bodies.body_of(s) for s in [leader] + followers_of(leader)) if b
         ]
+    if kind == "boundary_fill":
+        options["cells"] = cells_of(leader)
     if kind == "reverse_normal":
         options["bodies"] = [
             b for b in (bodies.body_of(s) for s in [leader] + followers_of(leader)) if b
@@ -452,7 +481,7 @@ def faces_of(refs):
 def plane_of_ref(obj, sub):
     """(point, normal) of a plane pick: an origin / construction plane or a flat face."""
     if obj.TypeId in PLANE_TYPES:
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         return App.Vector(place.Base), place.Rotation.multVec(App.Vector(0, 0, 1))
     if sub.startswith("Face"):
         face = element_of(obj, sub)
@@ -480,7 +509,7 @@ def sketch_normal(refs):
     normals = []
     for obj, _sub in refs:
         if curves.is_sketch(obj):
-            normals.append(obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1)))
+            normals.append(stood.place_of(obj).Rotation.multVec(App.Vector(0, 0, 1)))
     if normals and all(abs(abs(n.dot(normals[0])) - 1.0) < 1e-7 for n in normals):
         return normals[0]
     flat = g.plane_of(edges_of(refs))
@@ -498,7 +527,7 @@ def profile_plane(refs):
     sketches = {obj.Name: obj for obj, _sub in refs if curves.is_sketch(obj)}
     if len(sketches) != 1 or any(not curves.is_sketch(obj) for obj, _sub in refs):
         return None
-    place = list(sketches.values())[0].getGlobalPlacement()
+    place = stood.place_of(list(sketches.values())[0])
     return App.Vector(place.Base), place.Rotation.multVec(App.Vector(0, 0, 1))
 
 
@@ -550,7 +579,7 @@ def target_of_ref(obj, sub, chain=False):
     if obj.TypeId in PLANE_TYPES:
         return ("plane",) + tuple(plane_of_ref(obj, sub))
     if obj.TypeId in POINT_TYPES:
-        return ("point", App.Vector(obj.getGlobalPlacement().Base))
+        return ("point", App.Vector(stood.place_of(obj).Base))
     if sub.startswith("Vertex"):
         return ("point", element_of(obj, sub).Point)
     if sub.startswith("Face"):
@@ -723,7 +752,7 @@ def curve_section(group, shape):
     if shape.ShapeType == "Vertex":
         return loft_ends.CurveSection(shape, "point", profile=group[0])
     if all(curves.is_sketch(obj) for obj, _sub in group):
-        normal = group[0][0].getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        normal = stood.place_of(group[0][0]).Rotation.multVec(App.Vector(0, 0, 1))
         return loft_ends.CurveSection(shape, "sketch", normal=normal, profile=group[0])
     pairs = []
     for obj, sub in group:
@@ -758,7 +787,7 @@ def section_shape(group):
     if len(group) == 1 and group[0][1].startswith("Vertex"):
         return element_of(*group[0])
     if len(group) == 1 and group[0][0].TypeId in POINT_TYPES:
-        return Part.Vertex(group[0][0].getGlobalPlacement().Base)
+        return Part.Vertex(stood.place_of(group[0][0]).Base)
     wires = g.wires_of(edges_of(group))
     if len(wires) != 1:
         raise SurfaceError(
@@ -795,9 +824,47 @@ def _c_patch(obj, leader, o, refs):
             points.append(element_of(*ref))
         else:
             interior.extend(edges_of([ref]))
-    return g.patch(
-        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"]
+    beside = []
+    closer = bool(bodies.load_meta(obj, META).get(CLOSER))
+    shape = g.patch(
+        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"], beside, closer
     )
+    off = max(beside, default=0.0)
+    _note(obj, (PATCH_BESIDE if closer else PATCH_BEFORE) % off if off > g.MISS else "")
+    return shape
+
+
+# In a Patch step's META: made or edited since 2026-12-30, when a patch was brought closer to its inner curves
+# (surface_geom._fill). A step of a design from before has it not, and keeps the surface it was made with: what
+# was built on it was built on that one.
+CLOSER = "closer"
+
+
+def from_before(step):
+    """True for a Patch with inner curves that keeps the surface an earlier version gave it."""
+    return kind_of(step) == "patch" and bool(refs_of(step, "Refs2")) and not bodies.load_meta(step, META).get(CLOSER)
+
+
+PATCH_BEFORE = (
+    "The patch passes up to %.2f mm beside its inner curves or points. It keeps the surface it was made "
+    "with. Edit it and press OK to make it anew, closer where one smooth surface can be (then look at the "
+    "steps after it)."
+)
+
+PATCH_BESIDE = (
+    "The patch passes up to %.2f mm beside its inner curves or points: one smooth surface cannot "
+    "follow them all the way. A curve with corners, or one that leaves the boundary at a slant in a "
+    "corner of it, does that. Round the curve, or make one patch on each side of it."
+)
+
+
+def _note(obj, text):
+    """What the timeline (in yellow) and the dialog say about a step that was made all the same."""
+    if obj is None or getattr(obj, WARNING, "") == text:
+        return
+    if WARNING not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", WARNING, "Fission180", "Why it is yellow", 4 | 16)
+    setattr(obj, WARNING, text)
 
 
 def _c_ruled(obj, leader, o, refs):
@@ -809,7 +876,7 @@ def _c_ruled(obj, leader, o, refs):
     for ref in refs[0]:
         target, sub = ref
         if curves.is_sketch(target):
-            normal = target.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+            normal = stood.place_of(target).Rotation.multVec(App.Vector(0, 0, 1))
             for edge in edges_of([ref]):
                 items.append((edge, None, normal, False))
             continue
@@ -839,7 +906,41 @@ def _c_offset(obj, leader, o, refs):
     faces = faces_of(refs[0])
     if not faces:
         raise NeedsPick("Select the faces to offset.")
-    return g.offset_faces(faces, o["distance"], o.get("offset_type", "sharp"))
+    kind = o.get("offset_type", "sharp")
+    return _looked_at(obj, lambda doubts: g.offset_faces(faces, o["distance"], kind, doubts))
+
+
+# In the META of an Offset or Thicken step since 2026-12-31: CHANGED: made or changed since. A corner beside its place, and
+# walls that run through each other, are refused then, in words. OPENED: from a design from before, and its dialog was
+# closed with OK as it was: it is made anew where that works, and else left. Neither: left as it was, with a yellow note.
+LOOKED_AT = "looked_at"
+CHANGED, OPENED = "changed", "opened"
+AS_BEFORE = "%s An earlier version made it so. Edit the step and press OK: it is made anew where that works."
+AS_OPENED = "%s An earlier version made it so, and it stays like this until you change it."
+
+
+def _looked_at(obj, make):
+    """make(None), which refuses what is wrong with the result, or for a step from before make([]): it goes in there."""
+    how = bodies.load_meta(obj, META).get(LOOKED_AT)
+    if how:
+        try:
+            made = make(None)
+            _note(obj, "")
+            return made
+        except SurfaceError:
+            if how != OPENED:
+                raise
+    doubts = []
+    made = make(doubts)
+    words = " ".join(dict.fromkeys(doubts))
+    _note(obj, (AS_OPENED if how else AS_BEFORE) % words if words else "")
+    return made
+
+
+# In a Thicken step's META: made or edited since 2026-12-30, when the walls round several faces were first made here
+# (thick_rim.py). A step of a design from before goes on as it was made while that works: the steps after it know its
+# faces by the names they got there.
+RIM = "rim"
 
 
 def _c_thicken(obj, leader, o, refs):
@@ -848,7 +949,9 @@ def _c_thicken(obj, leader, o, refs):
     faces = faces_of(refs[0])
     if not faces:
         raise NeedsPick("Select the faces (or a surface body) to thicken.")
-    solid = g.thicken(faces, o["thickness"], o["direction"], o["thicken_type"])
+    own = bool(bodies.load_meta(obj, META).get(RIM))
+    how = o["thickness"], o["direction"], o["thicken_type"], own
+    solid = _looked_at(obj, lambda doubts: g.thicken(faces, *how, doubts))
     if core.is_solid_operation(o["operation"]):
         return g.thicken_cut(_base(obj, "solid"), solid, o["operation"])
     return solid
@@ -879,9 +982,7 @@ def _c_boundary_fill(obj, leader, o, refs):
 
     if not refs[0]:
         raise NeedsPick("Select the tools: bodies, surfaces and planes that close a space.")
-    meta = bodies.load_meta(leader, META)
-    points = meta.get("cells") or []
-    solid = g.fill_cells(tool_shapes(refs[0]), points)
+    solid = g.fill_cells(tool_shapes(refs[0]), cells_of(leader))
     if core.is_solid_operation(o["operation"]):
         return g.thicken_cut(_base(obj, "solid"), solid, o["operation"])
     return solid
@@ -922,7 +1023,7 @@ def tool_cutter(tool, around):
         point, normal = plane_of_ref(obj, sub)
         return g.plane_face(point, normal, size)
     if curves.is_sketch(obj):
-        normal = obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        normal = stood.place_of(obj).Rotation.multVec(App.Vector(0, 0, 1))
         bands = []
         for edge in edges_of([tool]):
             moved = edge.copy()
@@ -939,9 +1040,8 @@ def _c_trim(obj, leader, o, refs):
 
     base = _base(obj)
     cutter = trim_cutter(obj, leader, refs, base)
-    meta = bodies.load_meta(leader, META)
     body = bodies.body_of(obj)
-    points = [p for name, p in meta.get("cells") or [] if body is not None and name == body.Name]
+    points = [p for name, p in cells_of(leader) if body is not None and name == body.Name]
     if not points:
         raise NeedsPick("Click the pieces to remove.")
     return g.trim(base, cutter, points)
@@ -1307,6 +1407,15 @@ def _all_bodies(refs, options, doc, feature):
     return dict(refs, refs2=surface_through_all.visible(doc, feature))
 
 
+COMPARED = ("unstitch", "offset", "thicken")  # the kinds build() compares with what they were
+
+
+def _made_of(step):
+    """(its picks, its choices and numbers)."""
+    options = options_of(step)
+    return refs_of(step, "Refs"), {key: options.get(key) for key in core.spec(kind_of(step))["defaults"]}
+
+
 class TakesLong(Exception):
     """An Unstitch's bodies would take longer to make than a dialog's preview may (build's `live`). seconds: how long,
     about, for all of them."""
@@ -1316,6 +1425,7 @@ class TakesLong(Exception):
         self.seconds = seconds
 
 
+@stood.asked_for("feature")
 def build(kind, refs, options, feature=None, name=None, live=None):
     """Create a surface step, or update `feature` (a different object when the change
     needs another body: an operation switched between New Body and Join, other picks).
@@ -1342,7 +1452,7 @@ def build(kind, refs, options, feature=None, name=None, live=None):
     fresh = feature is None or not bodies.alive(feature)
     if kind == "unstitch":
         _too_long(doc, len(_flat(refs.get("refs"))) - (0 if fresh else 1 + len(pieces_of(feature))), live)
-    before = None if fresh or kind != "unstitch" else (refs_of(feature, "Refs"), options_of(feature))
+    before = None if fresh or kind not in COMPARED else _made_of(feature)
     if fresh:
         if new:
             body = _new_host(doc, _host_refs(kind, refs), options)
@@ -1373,9 +1483,19 @@ def build(kind, refs, options, feature=None, name=None, live=None):
             if options["extent"] == "all"
             else None
         )
+    if kind == "patch":
+        extra[CLOSER] = True
+    if kind == "thicken":
+        extra[RIM] = True
     if kind == "boundary_fill":
-        extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
+        home = bodies.body_of(feature)
+        extra["cells"] = [_of_body(home, map(float, p), back=True) for p in options.get("cells") or []]
+        extra[IN_BODY] = True
+    had = bodies.load_meta(feature, META).get(LOOKED_AT)
     _save(feature, kind, options, extra)
+    if kind in ("offset", "thicken") and had != CHANGED:
+        same = not fresh and before == _made_of(feature)
+        _save(feature, kind, options, {LOOKED_AT: OPENED if same else CHANGED})
     if kind == "unstitch":
         # the faces as linked: a whole body picked (its browser row) stands for all its faces
         # (_on_base); counting the one pick made one body for three faces, and two were lost
@@ -1484,7 +1604,8 @@ def _build_trim(refs, options, feature, name):
     before = {bodies.body_of(s).Name: s.BaseFeature for s in steps if bodies.body_of(s)}
     _set_links(leader, "Refs", tool, keep_steps=before)
     _set_links(leader, "Refs2", _flat(refs.get("refs2")), keep_steps=before)
-    _save(leader, "trim", options, {"cells": [[n, p] for n, p in cells]})
+    cells = [[n, _of_body(doc.getObject(n), p, back=True)] for n, p in cells]
+    _save(leader, "trim", options, {"cells": cells, IN_BODY: True})
     for step in steps[1:]:
         for prop in LINKS:
             if refs_of(step, prop):

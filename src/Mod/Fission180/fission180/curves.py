@@ -19,6 +19,8 @@ import math
 
 import FreeCAD as App
 
+from . import stood
+
 TOL = 1e-6
 
 
@@ -46,8 +48,8 @@ def _placement(obj):
     """Placement that takes `obj`'s shape (in its body) to global coordinates."""
     body = owner_body(obj)
     if body is None or body is obj:
-        return App.Placement()
-    return body.getGlobalPlacement()
+        return stood.loose_place(obj)
+    return stood.place_of(body)
 
 
 def to_global(shape, obj):
@@ -367,7 +369,7 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
         memory = json.loads(getattr(feature, memory, "") or "{}")
     except Exception:
         return {}
-    from . import pattern_copies, picks
+    from . import pattern_copies, picks, some_picks
     from . import refind as finder
 
     changed = {}
@@ -432,6 +434,11 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     if rec:
                         pool = finder.pool_of(linked.Shape, linked)
                         result = pattern_copies.find_again(linked, pool, rec, taken)
+                        if result.name is None and some_picks.by_number(feature, prop) and short not in taken:
+                            if finder.drawn_anew(pool, short, rec):
+                                result = finder.Found(short, finder.ANEW)
+                            elif not exact:
+                                some_picks.LOOKED.add((feature.Document.Name, feature.Name))
                         if exact and result.why not in finder.SURE:
                             result.name = None
                         elif not exact or result.name:

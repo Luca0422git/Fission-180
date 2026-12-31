@@ -125,6 +125,7 @@ class _Text:
         if len(self.curves) != int(found[2].group(1)) or len(self.curves2d) != int(found[1].group(1)) or len(self.surfaces) != int(found[5].group(1)):
             raise ValueError("curves or surfaces that do not add up")
         self._shapes(cut["TShapes"], int(found[7].group(1)))
+        self._flat = {}
 
     def _places(self, text, count):
         """The table's own lines, and each place as [(number of a simple place, power)]."""
@@ -176,6 +177,22 @@ class _Text:
             self.items.append(_Item(kind, "\n".join(lines[1:at]), lines[at].strip(), parts))
             last = rest[star + 1 :].split()
         self.root = (last[0][0], self.items[count - int(last[0][1:])], int(last[1]))
+
+    def flat(self, curve, t):
+        """Where that curve on a surface is at t, worked out once (a border is gone round again after each cut)."""
+        one = self.curves2d[curve - 1]
+        key = id(one), t
+        if key not in self._flat:
+            self._flat[key] = one, _on_curve2d(one, t)  # (the curve too: its id is not another's as long as it is here)
+        return self._flat[key][1]
+
+    def replace(self, face, made, faces):
+        """These faces stand for `face`, wherever it is used; made: all their items."""
+        at = self.items.index(face)
+        self.items[at : at + 1] = made
+        for item in self.items:
+            if any(part is face for _s, part, _p in item.parts):
+                item.parts = [(s, one, p) for s, part, p in item.parts for one in (faces if part is face else [part])]
 
     def text(self):
         number = {id(item): len(self.items) - i for i, item in enumerate(self.items)}
@@ -243,6 +260,8 @@ def _on_curve2d(one, t):
     if one[0] == "1":
         px, py, dx, dy = (float(x) for x in one[1:5])
         return px + t * dx, py + t * dy
+    if one[0] == "8":  # (a stretch of another)
+        return _on_curve2d(one[3:], t)
     if one[0] == "7" and one[1] == "0" and one[2] == "0":
         degree, n = int(one[3]), int(one[4])
         numbers = [float(x) for x in one[6 : 6 + 2 * n]]
@@ -353,6 +372,16 @@ def _cross(a, b):
 
 
 # -- a face cut into turns -----------------------------------------------------------------------
+def _on_a_face(line, sign):
+    """An edge's line [2, its curve on a face, that surface, its place, from, to], or None for its other lines. (Where a
+    face closes on itself the edge has two curves on it, one for each way it is run through.)"""
+    words = line.split()
+    if words[:1] == ["3"]:
+        other = re.match(r"\d+", words[2]).group()  # (how smooth it is stands right behind it: "2G1")
+        words = ["2", words[1] if sign == "+" else other] + words[-4:]
+    return words if words[:1] == ["2"] else None
+
+
 def _border(whole, face, surface, place):
     """The face's border in order: [(sign, edge, its place, the line of its curve on the surface, (u, v) from, to)]."""
     if len(face.parts) != 1 or face.parts[0][2] != 0:
@@ -362,13 +391,13 @@ def _border(whole, face, surface, place):
         want = _times(_power(whole.places[where], -1), whole.places[place])
         hits = []
         for number, line in enumerate(edge.own.split("\n")):
-            words = line.split()
-            if words[:1] == ["2"] and int(words[2]) == surface and whole.places[int(words[3])] == want:
+            words = _on_a_face(line, sign)
+            if words and int(words[2]) == surface and whole.places[int(words[3])] == want:
                 hits.append((number, int(words[1]), float(words[4]), float(words[5])))
         if len(hits) != 1:
             raise _Leave("an edge it has twice")
         number, curve, first, last = hits[0]
-        a, b = (_on_curve2d(whole.curves2d[curve - 1], t) for t in (first, last))
+        a, b = whole.flat(curve, first), whole.flat(curve, last)
         ring.append((sign, edge, where, number, a, b) if sign == "+" else (sign, edge, where, number, b, a))
     for order in (ring, ring[::-1]):
         if all(math.dist(one[5], other[4]) < 1e-4 for one, other in zip(order, order[1:] + order[:1])):
@@ -415,20 +444,33 @@ def _turns(whole, face, surface, place):
     cuts = _cuts(strip, ring, 0.45 if strip.cylinder() is not None else 0.95)
     if not cuts:
         raise _Leave("no corners to cut between")
-    made, rings, rest = [], [], list(range(len(ring)))
-    for v, low, high in cuts:
-        a, b = (_corner(ring[n]) for n in (low, high))
+
+    def joint(v, low, high):
         p, q = strip.at(ring[low][4][0], v), strip.at(ring[high][4][0], v)
         long = _length(_minus(q, p))
         if long < 1e-6:
             raise _Leave("a joint without length")
         way = tuple(c / long for c in _minus(q, p))
-        whole.curves.append(["1"] + [_number(c) for c in p + way])
+        return ["1"] + [_number(c) for c in p + way], 0, 0.0, long
+
+    return (strip, *apart(whole, face, surface, place, ring, cuts, joint, 1))
+
+
+def apart(whole, face, surface, place, ring, cuts, line_of, way):
+    """The face cut at each (where, number of a border's piece on the one side, on the other), from low to high along u
+    (way 0) or v (1): (the new items, the faces among them). line_of(where, low, high) gives the cut's own curve, its place,
+    and where it begins and ends on that."""
+    made, rings, rest = [], [], list(range(len(ring)))
+    for v, low, high in cuts:
+        a, b = (_corner(ring[n]) for n in (low, high))
+        line, stand, first, last = line_of(v, low, high)
+        whole.curves.append(line)
         curve = len(whole.curves)
-        whole.curves2d.append(_straight(0.0, long, ring[low][4], ring[high][4]))
+        whole.curves2d.append(_straight(first, last, ring[low][4], ring[high][4]))
         flat = len(whole.curves2d)
-        own = " 1e-05 1 1 0\n1  %d 0 0 %s\n2  %d %d %d 0 %s\n4 CN %d %d %d %d\n0\n" % (
-            curve, _number(long), flat, surface, place, _number(long), surface, place, surface, place)  # fmt: skip
+        ends = _number(first), _number(last)
+        own = " 1e-05 1 1 0\n1  %d %d %s %s\n2  %d %d %d %s %s\n4 CN %d %d %d %d\n0\n" % (
+            curve, stand, *ends, flat, surface, place, *ends, surface, place, surface, place)  # fmt: skip
         ends = [(s, c, whole.place(*(whole.places[x] for x in stands))) for s, (c, stands) in (("+", a), ("-", b))]
         joint = _Item("Ed", own, "0101000", ends)
         made.append(joint)
@@ -436,7 +478,7 @@ def _turns(whole, face, surface, place):
         i, j = rest.index(low), rest.index(high)
         one = rest[i:j] if i < j else rest[i:] + rest[:j]  # from low's corner to high's
         other = rest[j:] + rest[:i] if i < j else rest[j:i]
-        middle = lambda part: sum(ring[n][4][1] for n in part if n >= 0) / max(1, sum(n >= 0 for n in part))  # noqa: E731
+        middle = lambda part: sum(ring[n][4][way] for n in part if n >= 0) / max(1, sum(n >= 0 for n in part))  # noqa: E731
         if middle(one) < middle(other):
             rings.append((one, ("-", joint)))
             keep, key = other, ("+", joint)
@@ -456,7 +498,7 @@ def _turns(whole, face, surface, place):
         wire = _Item("Wi", "", "0101100", parts + [closing + (0,)])
         faces.append(_Item("Fa", face.own, face.flags, [(face.parts[0][0], wire, 0)]))
         made += [wire, faces[-1]]
-    return strip, made, faces
+    return made, faces
 
 
 def _on_curve(one, t):
@@ -498,15 +540,14 @@ def _halves(whole, face, surface, place):
         _split(whole, edge, middle)
 
 
-def _split(whole, edge, t):
-    """The edge as two that meet at t, wherever it is used."""
+def _split(whole, edge, t, there=None):
+    """The edge as two that meet at t, wherever it is used. there: (the point, its place) where that is known."""
     lines = edge.own.split("\n")
     main = next((line.split() for line in lines[1:] if line.split()[:1] == ["1"]), None)
     if main is None or len(edge.parts) != 2:
         raise _Leave("an edge without its curve")
-    point = _on_curve(whole.curves[int(main[1]) - 1], t)
+    point, stands = there or (_on_curve(whole.curves[int(main[1]) - 1], t), int(main[2]))
     corner = _Item("Ve", "1e-05\n%s\n0 0\n" % " ".join(_number(c) for c in point), "0101101", [])
-    stands = int(main[2])
     start = next(part for part in edge.parts if part[0] == "+")
     end = next(part for part in edge.parts if part[0] == "-")
 
@@ -514,7 +555,7 @@ def _split(whole, edge, t):
         out = []
         for number, line in enumerate(lines):
             words = line.split()
-            if number and words[:1] in (["1"], ["2"]):
+            if number and words[:1] in (["1"], ["2"], ["3"]):
                 words[-1 if low else -2] = _number(t)
                 line = " ".join(words)
             out.append(line)
@@ -655,13 +696,8 @@ def rewritten(text):
         except (_Leave, ValueError, IndexError, StopIteration):
             del whole.curves2d[before[0] :], whole.curves[before[1] :]
             continue
-        at = whole.items.index(face)
-        whole.items[at : at + 1] = made
+        whole.replace(face, made, faces)
         changed[id(face)] = faces
-        for item in whole.items:
-            if any(id(part) == id(face) for _s, part, _p in item.parts):
-                item.parts = [(s, one, p) for s, part, p in item.parts
-                              for one in (faces if id(part) == id(face) else [part])]  # fmt: skip
         to = strip.cylinder()
         if to is not None:
             try:
@@ -671,21 +707,34 @@ def rewritten(text):
     return (whole.text(), len(changed)) if changed else (text, 0)
 
 
-_LIGHT = []  # [(a solid's text, its light solid or None)]: the last ones
+_LIGHT = []  # [((what of it is cut, a solid's text), its light solid or None)]: the last ones
 LIGHT_KEPT = 6
 
 
 def light(shape):
     """`shape` with its long thread faces one a turn; `shape` itself when it has none, or when the outcome is not the
     very same solid."""
-    import Part
-
     if not any(type(f.Surface).__name__ == "BSplineSurface" and f.Surface.NbUPoles == 2 for f in shape.Faces):
         return shape
+
+    def alike(made):
+        return (
+            abs(made.Area - shape.Area) <= 1e-6 * shape.Area
+            and abs(made.Volume - shape.Volume) <= 1e-5 * abs(shape.Volume)
+            and _cuts_well(made, axes(shape))
+        )
+
+    return checked(shape, rewritten, alike, "a thread's turns")
+
+
+def checked(shape, rewritten, alike, what):
+    """`shape` as rewritten(its text) has it, or itself when that is no good solid or not alike(it)."""
+    import Part
+
     try:
         before = shape.copy(True, False).exportBrepToString()
         for known, made in _LIGHT:
-            if known == before:
+            if known == (what, before):
                 return made.copy() if made is not None else shape  # (four bolts alike)
         text, count = rewritten(before)
         if not count:
@@ -696,21 +745,19 @@ def light(shape):
             made.ShapeType == shape.ShapeType
             and len(made.Solids) == len(shape.Solids)
             and made.isValid()
-            and abs(made.Area - shape.Area) <= 1e-6 * shape.Area
-            and abs(made.Volume - shape.Volume) <= 1e-5 * abs(shape.Volume)
-            and _cuts_well(made, axes(shape))
+            and alike(made)
         )
         if not good:
             from . import log
 
-            log("a thread's turns for the drawing: not the same solid, the part's own faces are drawn")
-        _LIGHT.insert(0, (before, made if good else None))
+            log("%s for the drawing: not the same solid, the part's own faces are drawn" % what)
+        _LIGHT.insert(0, ((what, before), made if good else None))
         del _LIGHT[LIGHT_KEPT:]
         return made if good else shape
     except Exception as exc:
         from . import log
 
-        log("a thread's turns for the drawing: %s" % exc)
+        log("%s for the drawing: %s" % (what, exc))
         return shape
 
 

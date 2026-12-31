@@ -30,7 +30,8 @@ import time
 from . import log
 
 SECONDS = [60.0]  # a program's time (a list: the tests set it)
-INSIDE_S = 20.0  # at most, where the program runs in the window's own process: the window stands still meanwhile
+INSIDE_S = 20.0  # where the program runs in the window's own process, which stands still meanwhile: after this long it
+# ends at its next step (one long calculation of the kernel is not broken off)
 GRACE_S = 4.0  # longer than that past its time it hangs in one calculation: the program is ended
 STOP_S = 0.6  # asked to stop, it may take this long before it is ended
 FULL = 28  # what the other program ends with when it cannot write its answer
@@ -74,8 +75,8 @@ def asked_here(design):
     return ask if design is not None else None
 
 
-def run_here(text, values=None, seconds=None, stop=None, told=None, design=None):
-    """The run itself, in this process. design(kind, name): what it may look at (code_lang.Walker)."""
+def run_here(text, values=None, seconds=None, stop=None, told=None, design=None, learn=()):
+    """The run itself, in this process. design(kind, name): what it may look at; learn: see run (code_lang.Walker)."""
     from . import code_lang, code_shapes
 
     inside = not os.environ.get("FISSION180_CODE_JOBS")  # (set in the other program)
@@ -85,7 +86,8 @@ def run_here(text, values=None, seconds=None, stop=None, told=None, design=None)
         seconds = SECONDS[0] if seconds is None else seconds
         limits = code_lang.Limits(seconds=min(seconds, INSIDE_S) if inside else seconds)
         shapes = code_shapes.Shapes(inside)
-        walker = code_lang.Walker(code_lang.parse(text, limits), shapes, values, limits, stop, told, design)
+        walker = code_lang.Walker(code_lang.parse(text, limits), shapes, values, limits, stop, told, design,
+                                  learn)
         shape = walker.run()
     except code_lang.CodeError as exc:
         error = {"text": exc.text, "line": exc.line, "calls": list(exc.calls),
@@ -278,8 +280,8 @@ def given(said, path):
 class Job:
     """One run that is not waited for. poll() gives its Result once it is there."""
 
-    def __init__(self, text, values=None, seconds=None, design=None):
-        self.text, self.values = text, dict(values or {})
+    def __init__(self, text, values=None, seconds=None, design=None, learn=()):
+        self.text, self.values, self.learn = text, dict(values or {}), sorted(learn)
         self.design, self.given = design, 0
         self.seconds = SECONDS[0] if seconds is None else seconds
         self.result = None
@@ -301,7 +303,7 @@ class Job:
             self.number = OUTSIDE.number
             write(OUTSIDE.path("job-%d.json" % self.number), json.dumps(
                 {"text": self.text, "values": self.values, "seconds": self.seconds,
-                 "design": self.design is not None}))
+                 "design": self.design is not None, "learn": self.learn}))
             OUTSIDE.busy = self
             STATE["outside"] += 1
         except Exception as exc:
@@ -314,7 +316,7 @@ class Job:
         self.number = None
         with _Lives() as lives:
             self.result = run_here(self.text, self.values, self.seconds, stop=lives.stop, told=lives.at,
-                                   design=asked_here(self.design))
+                                   design=asked_here(self.design), learn=self.learn)
         self._saw()
         STATE["last_s"] = self.result.seconds
 
@@ -497,7 +499,7 @@ class _Lives:
                 if self.window is None:
                     self.looked = now + 3600.0  # (no window at all: the command line)
                     return
-            self.window.tell("Working out the program: line %d\n%d s (it stops by itself after %d s)" % (
+            self.window.tell("Working out the program: line %d\n%d s (after %d s it stops at the next step)" % (
                 self.line, int(now - self.began), INSIDE_S))
             self.window.pump()
         self.looked = time.monotonic()
@@ -520,12 +522,14 @@ def _window(after_ms=700):
         return None
 
 
-def run(text, values=None, seconds=None, design=None):
+def run(text, values=None, seconds=None, design=None, learn=()):
     """Runs the program and waits for it. In the window a progress window with Cancel shows when it takes long;
-    in an AI call its own Stop works."""
+    in an AI call its own Stop works. `learn`: names of values: the run is only to tell what these are (Result.params)
+    and ends, without a shape, as soon as the program has asked for all of them; one that it does not know has it run
+    to its end."""
     from .ai import progress
 
-    job = Job(text, values, seconds, design)
+    job = Job(text, values, seconds, design, learn)
     result = job.poll()
     if result is not None:
         return result

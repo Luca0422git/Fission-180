@@ -54,7 +54,7 @@ def _box(body, name, size, at=(0, 0, 0)):
 def _pick(part, body, element):
     from fission180 import joints
 
-    pick = joints.Pick(body, part, element)
+    pick = joints.Pick(part, body, element)
     return pick, joints.snap_candidates(pick)[0]
 
 
@@ -367,4 +367,8 @@ def main():
 
         traceback.print_exc()
         _print(False, "raised", exc)
+    from PySide import QtCore
+
+    # (what the watch asked for its next turn: there is none here, and at the program's end Python is gone before Qt)
+    (QtCore.QCoreApplication.instance() or QtCore.QCoreApplication([])).processEvents()
     print("\nmarker roll done %d" % _count[0], flush=True)

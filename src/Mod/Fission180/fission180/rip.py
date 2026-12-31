@@ -21,12 +21,13 @@ import Part
 from . import kernel_offset
 from . import bodies, sheetmetal
 from . import sheetmetal_unfold as unfolder
-from . import merge_faces
+from . import merge_faces, some_picks
 
 RIP_TYPE = "Rip"
 FP_TYPE = "PartDesign::FeaturePython"
 TYPES = ("face", "edge", "points")
 LABELS = {"face": "Face", "edge": "Along Edge", "points": "Between Points"}
+PICKED = {"face": ("Face",), "edge": ("Edge",), "points": ("Point1", "Point2")}  # (the links each type goes by)
 DEFAULTS = {
     "type": "edge",
     "face": "",
@@ -323,7 +324,11 @@ class RipFeature:
             base = obj.BaseFeature
             if base is None or base.Shape.isNull():
                 raise RipError("Rip needs a sheet metal body before it in the timeline")
-            obj.Shape = build(base.Shape, spec_of(obj))
+            spec = spec_of(obj)
+            gone = some_picks.lost_pick(obj, *PICKED[spec["type"]])
+            if gone:
+                raise RipError("%s is not on the body any more: pick it again" % gone)
+            obj.Shape = build(base.Shape, spec)
         except Exception:
             bodies.pass_through(obj)
             raise

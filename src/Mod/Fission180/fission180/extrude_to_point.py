@@ -10,7 +10,7 @@ recompute; the extrude ends on that face.
 
 import FreeCAD as App
 
-from . import warn
+from . import stood, warn
 
 ROLE_NAME = "ExtrudeRef"  # (extrude.py's role of what an extrude ends on)
 REACH = 10.0  # mm: the helper's face reaches this many times past the profile (it is endless)
@@ -28,6 +28,7 @@ class PointLevel:
         ):
             obj.addProperty(kind, name, "Extrude To Point", doc)
 
+    @stood.lays  # (it keeps where the point's part stood by itself: sketch_places)
     def execute(self, obj):
         import Part
 
@@ -62,7 +63,8 @@ class PointLevel:
         face = Part.makePlane(side, side, middle - (x + y) * (side / 2), normal, x)
         body = extrude.owner_body(obj)
         if body is not None:
-            face.transformShape(body.getGlobalPlacement().inverse().toMatrix())
+            # (built into the face: FreeCAD drops the place of a shape that is set while it computes)
+            face.transformShape(stood.place_of(body).inverse().toMatrix(), True)
         obj.Shape = face
         curves.remember(obj, ("Point",))
 
@@ -92,6 +94,16 @@ def is_level(obj):
     return isinstance(getattr(obj, "Proxy", None), PointLevel)
 
 
+def frames_now(obj):
+    """The point is taken from where its part stands now (stood.use_now)."""
+    from . import sketch_places
+
+    if is_level(obj):
+        for linked, subs in obj.Point:
+            for sub in subs:
+                sketch_places.picked(obj, linked, sub)
+
+
 def level(body, feature, ref, profiles, existing=None):
     """The helper for an extrude `feature` that ends on point `ref` (made, or `existing`)."""
     from . import extrude, sketch_places
@@ -115,6 +127,7 @@ def level(body, feature, ref, profiles, existing=None):
             except Exception as exc:
                 warn("extrude: %s" % exc)
     helper.Label = "%s target" % feature.Label
+    same = [(o, list(subs)) for o, subs in helper.Point] == [(obj, [sub])]
     helper.Point = [(obj, [sub])]
     links, order = {}, []
     for o, s in profiles:
@@ -123,7 +136,8 @@ def level(body, feature, ref, profiles, existing=None):
             order.append(o.Name)
         if s:
             links[o.Name][1].append(s)
-    sketch_places.picked(helper, obj, sub)
+    if not same:  # (OK in the dialog of an extrude whose point's part was moved since leaves it as it is)
+        sketch_places.picked(helper, obj, sub)
     helper.Profiles = [(links[n][0], links[n][1] or [""]) for n in order]
     helper.recompute()
     if "Invalid" in helper.State:

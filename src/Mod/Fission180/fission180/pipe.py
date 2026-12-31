@@ -27,7 +27,7 @@ import math
 
 import FreeCAD as App
 
-from . import primitives
+from . import bodies, primitives, stood
 from . import primitives_core as core
 from .primitives import PrimitiveError
 from . import merge_faces
@@ -244,7 +244,7 @@ def sketch_normal(sources):
     """The global normal of the first sketch among `sources`, or None."""
     for obj in sources:
         if obj.isDerivedFrom("Sketcher::SketchObject"):
-            return obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+            return stood.place_of(obj).Rotation.multVec(App.Vector(0, 0, 1))
     return None
 
 
@@ -344,6 +344,7 @@ class PipePath:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         wire, start, tangent, reverse, up = path_run(obj)
         if not 1e-9 < obj.Distance <= 1.0 + 1e-9:  # (a parameter may drive it)
@@ -432,6 +433,7 @@ class PipeSection:
 
             upgrade.mark(obj, "pipe")
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -566,6 +568,7 @@ class PipeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        bodies.opened(obj)
 
     def execute(self, obj):
         operation = obj.Operation or "intersect"
@@ -593,7 +596,7 @@ class PipeFeature:
                     "The pipe does not overlap the body, so Intersect leaves nothing."
                 )
             raise PrimitiveError("Nothing is left: the pipe takes the whole body away.")
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        bodies.set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
 
     @staticmethod
     def tool(obj):
@@ -715,6 +718,7 @@ def check_bends(path, options):
         pass  # (the sweep itself says what is wrong with the path)
 
 
+@stood.asked_for("feature")
 def build(path, options, feature=None, name="Pipe", body=None):
     """Create the pipe, or rebuild `feature`. `body`: where it goes when the path has no
     body of its own. Returns the step."""

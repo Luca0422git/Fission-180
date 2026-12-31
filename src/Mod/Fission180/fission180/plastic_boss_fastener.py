@@ -20,7 +20,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, curves, warn
+from . import bodies, curves, stood, warn
 from . import merge_faces, plastic_walls
 
 FP_TYPE = "PartDesign::FeaturePython"
@@ -180,6 +180,7 @@ class FastenerFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             compute(obj)

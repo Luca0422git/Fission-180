@@ -264,9 +264,20 @@ DrawViewSection::DrawViewSection()
 DrawViewSection::~DrawViewSection()
 {
     // don't destroy this object while it has dependent threads running
-    if (m_cutFuture.isRunning()) {
-        m_cutFuture.waitForFinished();
-    }
+    DrawViewSection::endJobs();  // NOLINT (FISSION180: core-patches.md #85)
+}
+
+void DrawViewSection::endCut()
+{
+    QObject::disconnect(connectCutWatcher);
+    endJob(m_cutFuture);
+    waitingForCut(false);
+}
+
+void DrawViewSection::endJobs()
+{
+    endCut();
+    DrawViewPart::endJobs();
 }
 
 short DrawViewSection::mustExecute() const
@@ -347,7 +358,8 @@ void DrawViewSection::onChanged(const App::Property* prop)
         }
     }
 
-    if (prop == &SectionLineStretch) {
+    // FISSION180: a section with no base view yet ended the program (core-patches.md #74)
+    if (prop == &SectionLineStretch && BaseView.getValue()) {
         BaseView.getValue()->touch();
     }
 

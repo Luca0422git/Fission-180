@@ -10,7 +10,7 @@ Pressure; the other results stand once, in the last one (whole)."""
 import importlib.util
 import time
 
-from . import bodies, warn
+from . import bodies, mass_exact, warn
 from . import simulation_core as core
 from . import simulation_io as sio
 from . import simulation_molding_core as molding
@@ -267,7 +267,7 @@ class Molding(studies.Side):
             raise SimulationError(molding.NO_LOCATION)
         opts = sim.settings(study)["molding"]
         solid = density(study, body)
-        volume = float(job._model_shape.Volume)
+        volume = float(mass_exact.volume(job._model_shape))
         yield
         job.message = "Estimating how it fills"
         job._background_call(

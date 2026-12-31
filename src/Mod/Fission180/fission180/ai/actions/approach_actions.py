@@ -11,7 +11,7 @@ import time
 import FreeCAD as App
 
 from ... import log, warn
-from .. import approach_core, bridge_core, catalog, out_of_date
+from .. import approach_core, bridge_core, catalog, geometry_facts, out_of_date
 from ..executor import UserError, json_result
 from . import action
 
@@ -95,10 +95,10 @@ def _thin(shape):
     """Whether a solid looks like a plate of one thickness (sheet metal): its volume over half
     its area (the thickness of a plate) is small against its size."""
     try:
-        area = shape.Area
+        area = geometry_facts.area(shape)
         if area <= 0:
             return False
-        t = 2.0 * shape.Volume / area
+        t = 2.0 * geometry_facts.volume(shape) / area
         dims = sorted((shape.BoundBox.XLength, shape.BoundBox.YLength, shape.BoundBox.ZLength))
         return 0 < t <= 12.0 and t * 8.0 < dims[1]
     except Exception:

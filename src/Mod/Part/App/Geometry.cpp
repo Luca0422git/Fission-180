@@ -5341,7 +5341,8 @@ bool GeomBSplineSurface::isSame(const Geometry& _other, double tol, double atol)
             return false;
         }
     }
-    for (Standard_Integer v = 1; v <= ukc; ++v) {
+    // FISSION180: vkc, was ukc: a surface with more knots in u than in v raised an error (core-patches.md #82)
+    for (Standard_Integer v = 1; v <= vkc; ++v) {
         if (fabs(mySurface->VKnot(v) - other.mySurface->VKnot(v)) > tol
             || fabs(mySurface->VMultiplicity(v) - other.mySurface->VMultiplicity(v)) > tol) {
             return false;

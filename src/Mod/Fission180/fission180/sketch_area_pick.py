@@ -429,6 +429,8 @@ class _MouseFilter(QtCore.QObject):
     def eventFilter(self, obj, event):
         try:
             kind = event.type()
+            if kind not in _WATCHED:  # (every event of the program comes through here, thousands as a sketch opens)
+                return False
             if kind in _POINTER_EVENTS and not _is_view(obj):
                 # (the window and the view's parents see the same event before / after
                 # the view: their position is not the view's, and a pass for them would
@@ -461,6 +463,7 @@ _POINTER_EVENTS = (
     QtCore.QEvent.MouseButtonRelease,
     QtCore.QEvent.MouseButtonDblClick,
 )
+_WATCHED = _POINTER_EVENTS + (QtCore.QEvent.Wheel,)
 
 
 def _is_view(widget):

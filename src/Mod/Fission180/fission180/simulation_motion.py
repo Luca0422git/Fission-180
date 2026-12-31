@@ -13,7 +13,7 @@ The rules are simulation_motion_core.py's."""
 
 import math
 
-from . import bodies, log, shape_box
+from . import bodies, log, mass_exact, shape_box
 from . import simulation_core as core
 from . import simulation_event_core as event
 from . import simulation_io as sio
@@ -371,12 +371,12 @@ class Moving(steps.Steps):
     def middle_of(self, name):
         """The middle (of mass) of a body's solids."""
         parts = [
-            (s.CenterOfMass, s.Volume)
+            mass_exact.solid_properties(s)
             for s, b in zip(self.job._model_shape.Solids, self.job._owners)
             if b.Name == name
         ]
-        total = sum(v for _c, v in parts)
-        return [sum(c[k] * v for c, v in parts) / total for k in range(3)]
+        total = sum(part["volume"] for part in parts)
+        return [sum(part["center"][k] * part["volume"] for part in parts) / total for k in range(3)]
 
     def _rigid_cards(self, cards):
         """Every rigid body: all its nodes moved, or one stiff piece."""

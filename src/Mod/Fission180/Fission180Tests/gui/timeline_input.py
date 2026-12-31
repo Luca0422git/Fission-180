@@ -3,6 +3,8 @@
 (scenarios/timeline_browser*.py): click, double-click, drag and right-click the
 timeline's icons, its history marker and the browser's rows, the way a person does
 (Qt test events delivered to the widgets, see widget_input.py). Not a scenario."""
+import functools
+
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
@@ -294,6 +296,5 @@ def watched(steps):
             previous[0] = one.__name__
             one()
 
-        run.__name__ = one.__name__
-        wrapped.append(run)
+        wrapped.append(functools.update_wrapper(run, one))  # (its ready, done, timeout_s... too)
     return wrapped

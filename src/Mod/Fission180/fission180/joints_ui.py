@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import change_log, design_units, doc_epoch, moved_parts, preview, turns, ui_icon_path, undo_fast, warn
+from . import change_log, design_units, doc_epoch, moved_parts, preview, stood, turns, ui_icon_path, undo_fast, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -1297,9 +1297,10 @@ class _JointsPanel(BodyPanel):
             joints.forget_marker(self.doc)
             joints.repair_references(self.doc)
             joints.note_lost(self.doc)
-            joints.follow_geometry(self.doc)
-            if joints.needs_solve(self.doc):
-                joints.solve(self.doc)
+            with stood.caused_by(self.doc, getattr(self, "joint", None), joint=True):  # (what the edit takes along)
+                joints.follow_geometry(self.doc)
+                if joints.needs_solve(self.doc):
+                    joints.solve(self.doc)
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 

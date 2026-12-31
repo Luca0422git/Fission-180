@@ -53,7 +53,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from .. import busy, busy_look, log, warn
+from .. import busy, busy_look, in_pieces, log, warn
 from ..compat import QtCore, QtGui, QtWidgets
 from . import progress
 
@@ -262,7 +262,7 @@ def _decide(obj, event):
             if _mouse(kind) and _at_point(event, widgets):
                 return False
         stats["inputs_dropped"] += 1
-        if _is_undo(kind, event):
+        if is_undo(kind, event):
             _undo_pressed()
             return True
         if kind in _PRESSES:
@@ -288,7 +288,7 @@ def _undo_keys():
     return QtGui.QKeySequence(text or "Ctrl+Z")
 
 
-def _is_undo(kind, event):
+def is_undo(kind, event):
     """Whether a refused event is the person's Undo: the key, or a press on its button."""
     E = QtCore.QEvent
     try:
@@ -365,13 +365,14 @@ def _defer_zero():
     """QTimer.singleShot(0, fn) posts fn as an event Qt runs in the very next look at the
     window, so a follow-up a tool's change posted would run in the middle of the call; while
     a call runs it is started as a 1 ms timer instead, which the filter holds until the call
-    is over. Installed once; a wrapper (the GUI tests' harness has one) is kept inside."""
+    is over. The same for a person's change computed in pieces (in_pieces_ui.py). Installed
+    once; a wrapper (the GUI tests' harness has one) is kept inside."""
     current = QtCore.QTimer.singleShot
     if getattr(current, "_fission180_defers", False):
         return
 
     def single_shot(*args, **kwargs):
-        if args and type(args[0]) is int and args[0] <= 0 and progress.working():
+        if args and type(args[0]) is int and args[0] <= 0 and (progress.working() or in_pieces.going()):
             args = (1,) + tuple(args[1:])
         return current(*args, **kwargs)
 

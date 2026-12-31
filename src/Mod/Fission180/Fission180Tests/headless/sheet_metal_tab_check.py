@@ -1173,6 +1173,63 @@ def plastic_rule_follows_a_parameter():
     _near("...and the shell made with it", _shape().Volume, 60 * 40 * 20 - 54 * 34 * 17, 1e-3)
 
 
+def converted_and_drawn_anew():
+    """Convert to Sheet Metal stays right when the sketch under it is drawn anew, so that FreeCAD loses the picked face: its
+    number can be an edge of the sheet by then, and the step was red. Another thickness, or no sheet, is still said."""
+    import FreeCAD as App
+    import Part
+    from fission180 import sm_convert, timeline_ops
+
+    def bent(wide, high, thick=2.0, corner=5.0):  # an L of sheet with a round bend, outside radius `corner`
+        inner, zero = corner - thick, App.Vector(0, 0, 1)
+        middle, half = App.Vector(corner, corner, 0), math.pi
+        line = lambda *p: Part.LineSegment(App.Vector(p[0], p[1], 0), App.Vector(p[2], p[3], 0))  # noqa: E731
+        return [line(corner, 0, wide, 0), line(wide, 0, wide, thick), line(wide, thick, corner, thick),
+                Part.ArcOfCircle(Part.Circle(middle, zero, inner), half, 1.5 * half), line(thick, corner, thick, high),
+                line(thick, high, 0, high), line(0, high, 0, corner),
+                Part.ArcOfCircle(Part.Circle(middle, zero, corner), half, 1.5 * half)]  # fmt: skip
+
+    doc = _doc()
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Bent")
+    sketch = body.newObject("Sketcher::SketchObject", "Lines")
+    sketch.Geometry = bent(60, 40)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sketch, 30
+    doc.recompute()
+    face = next("Face%d" % i for i, f in enumerate(pad.Shape.Faces, 1) if abs(f.CenterOfMass.y) < 1e-6)
+    step = sm_convert.make(body, pad, face)
+    timeline_ops.recompute(doc)
+    timeline_ops.remember_references(doc)
+
+    def drawn(curves):
+        """New curves first, then the old ones go: else FreeCAD gives them the old numbers and finds the face itself."""
+        count = sketch.GeometryCount
+        for curve in curves:
+            curve.translate(App.Vector(0.3, 0.2, 0))
+        sketch.addGeometry(curves)
+        sketch.delGeometries(list(range(count)))
+        timeline_ops.recompute(doc)
+        timeline_ops.settle(doc)
+
+    turned = bent(60, 40)
+    for what, curves in (("from another corner", turned[1:] + turned[:1]), ("the other way round", bent(60, 40)[::-1]),
+                         ("longer", bent(80, 30)[2:] + bent(80, 30)[:2])):  # fmt: skip
+        drawn(curves)
+        seen = pad.Shape.getElement(step.Face[1][0]) if not step.Face[1][0].startswith("?") else None
+        wide = seen is not None and seen.Area > 500
+        same = abs(step.Shape.Volume - pad.Shape.Volume) < 1e-6
+        _print(step.isValid() and wide and same,
+               "drawn anew %s: still sheet metal (%s, %s)" % (what, step.Face[1], step.getStatusString()[:80]))
+    drawn(bent(60, 40, thick=1.5))
+    _print("1.500 mm thick now" in step.getStatusString(), "...thinner: %s" % step.getStatusString()[:90])
+    drawn([Part.LineSegment(App.Vector(*a, 0), App.Vector(*b, 0)) for a, b in
+           (((0, 0), (60, 0)), ((60, 0), (0, 40)), ((0, 40), (0, 0)))])  # fmt: skip
+    _print("Invalid" in step.State, "...a wedge is no sheet: %s" % step.getStatusString()[:90])
+    drawn(bent(60, 40))
+    _print(step.isValid(), "...and right again: %s" % step.getStatusString()[:90])
+
+
 CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wall_gone,
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
          plate_of_holes, why_it_is_no_sheet, flange_in_a_notch, hem_in_a_notch,
@@ -1181,7 +1238,7 @@ CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wal
          front_plane_flange, answers_for_an_ai,
          flat_square_to_the_fold, no_teeth_in_a_corner,
          later_steps_follow_a_corner, flat_says_what_is_wrong, sketch_on_the_far_side,
-         two_radii_converted, rule_follows_a_parameter,
+         two_radii_converted, converted_and_drawn_anew, rule_follows_a_parameter,
          plastic_rule_follows_a_parameter, lid_from_either_side]
 
 

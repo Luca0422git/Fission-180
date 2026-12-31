@@ -523,26 +523,28 @@ PyObject* FC_PYCONSOLE_MSG(std::function<void(const char*, const char*)> func, P
     PyObject* output {};
     PyObject* notifier {};
 
-    auto notifierStr = "";
+    std::string notifierStr;
 
-    auto retrieveString = [](PyObject* pystr) {
-        PyObject* unicode = nullptr;
-
-        const char* outstr = nullptr;
-
-        if (PyUnicode_Check(pystr)) {
-            outstr = PyUnicode_AsUTF8(pystr);
+    // FISSION180: the text of a value that is none (a number) was read after Python had thrown it
+    // away, and a text with half of an emoji in it (UTF-8 has no word for that) was an error
+    // instead of a message (core-patches.md #75). False: Python's error is set.
+    auto retrieveString = [](PyObject* value, std::string& text) {
+        PyObject* unicode = PyObject_Str(value);
+        if (!unicode) {
+            return false;
+        }
+        if (const char* str = PyUnicode_AsUTF8(unicode)) {
+            text = str;
         }
         else {
-            unicode = PyObject_Str(pystr);
-            if (unicode) {
-                outstr = PyUnicode_AsUTF8(unicode);
+            PyErr_Clear();
+            if (PyObject* bytes = PyUnicode_AsEncodedString(unicode, "utf-8", "backslashreplace")) {
+                text = PyBytes_AsString(bytes);
+                Py_DECREF(bytes);
             }
         }
-
-        Py_XDECREF(unicode);
-
-        return outstr;
+        Py_DECREF(unicode);
+        return !PyErr_Occurred();
     };
 
 
@@ -555,17 +557,20 @@ PyObject* FC_PYCONSOLE_MSG(std::function<void(const char*, const char*)> func, P
     else {  // retrieve notifier
         PY_TRY
         {
-            notifierStr = retrieveString(notifier);
+            if (!retrieveString(notifier, notifierStr)) {
+                return nullptr;
+            }
         }
         PY_CATCH
     }
 
     PY_TRY
     {
-
-        if (const char* string = retrieveString(output)) {
-            func(notifierStr, string); /*process message*/
+        std::string string;
+        if (!retrieveString(output, string)) {
+            return nullptr;
         }
+        func(notifierStr.c_str(), string.c_str()); /*process message*/
     }
     PY_CATCH
     Py_Return;

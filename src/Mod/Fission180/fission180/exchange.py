@@ -366,7 +366,12 @@ def export_design(doc, path):
     its timeline, sketches, parameters and hidden bodies, that Fission 180 opens. The design
     itself stays as it is (its own file, its name, unsaved changes: the copy has them).
     Returns the path written."""
+    from . import drawing_late
+
     turns.finish()
+    window = "Drawing the sheets, which follow the design, for the file..."
+    if not drawing_late.ready(doc, window, lines=False):  # (it is for somebody else)
+        raise core.ExchangeError("Stopped: its drawings were not drawn to the end, so nothing was written.")
     if not path.lower().endswith(core.DESIGN_EXTENSION):
         path = os.path.splitext(path)[0] + ".FCStd"
     tmp = path[: -len(".FCStd")] + ".part.FCStd"

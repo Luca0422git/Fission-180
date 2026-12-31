@@ -33,7 +33,7 @@ import math
 
 import FreeCAD as App
 
-from . import flat_faces, hole_tables, shape_checks, sketch_upright
+from . import flat_faces, hole_tables, shape_checks, sketch_upright, stood
 from . import thread_tables as tables
 
 TYPE = "PartDesign::Hole"
@@ -250,15 +250,15 @@ def sync_label(hole):
 # -- coordinates -------------------------------------------------------------------------------
 def body_placement(obj):
     body = owner_body(obj)
-    return body.getGlobalPlacement() if body is not None else App.Placement()
+    return stood.place_of(body) if body is not None else stood.loose_place(obj)
 
 
 def to_local(body, point):
-    return body.getGlobalPlacement().inverse().multVec(App.Vector(point))
+    return stood.place_of(body).inverse().multVec(App.Vector(point))
 
 
 def to_global(body, point):
-    return body.getGlobalPlacement().multVec(App.Vector(point))
+    return stood.place_of(body).multVec(App.Vector(point))
 
 
 def face_normal_at(face, point):
@@ -1085,7 +1085,7 @@ def centres(hole):
 def spots(sketch, subs, reversed_, body):
     """[(centre, direction)] (global) of holes drilled from `sketch` at `subs` (none: every
     point and circle of it), the way FreeCAD's Hole drills them (`reversed_`: Reversed)."""
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     normal = sketch.Placement.Rotation.multVec(Z)
     direction = normal * (1.0 if reversed_ else -1.0)
     subs = [s for s in (subs or []) if s] or sketch_targets(sketch)
@@ -1116,7 +1116,7 @@ def auto_flip(hole):
     if sketch is None:
         return False
     body = owner_body(hole)
-    place = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+    place = stood.place_of(body).inverse() if body is not None else App.Placement()
     was = hole.Reversed
     hole.Reversed = False
     try:
@@ -1182,7 +1182,7 @@ def through_length(hole, base=None):
     if base is None or base.Shape.isNull() or not spots:
         return 0.0
     body = owner_body(hole)
-    inv = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+    inv = stood.place_of(body).inverse() if body is not None else App.Placement()
     point, direction = spots[0]
     p, d = inv.multVec(point), inv.Rotation.multVec(direction)
     reach = base.Shape.BoundBox.DiagonalLength * 2.0 + 1.0
@@ -1209,7 +1209,7 @@ def depth_along(point, direction, ref):
         raise HoleError("The face the hole goes to is gone. Pick it again.")
     if obj.TypeId in PLANE_TYPES:
         # Origin and construction planes: an infinite plane through their placement.
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         return _plane_distance(point, direction, place.Base, place.Rotation.multVec(Z))
     try:
         face = obj.Shape.getElement(sub)
@@ -1284,6 +1284,7 @@ class HoleToDistance:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         import Part
 
@@ -1302,7 +1303,7 @@ class HoleToDistance:
         if abs(obj.Distance.Value - depth) > 1e-12:
             obj.Distance = depth
         body = owner_body(obj)
-        inverse = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+        inverse = stood.place_of(body).inverse() if body is not None else App.Placement()
         a = inverse.multVec(point)
         b = inverse.multVec(point + direction * depth)
         obj.Shape = Part.LineSegment(a, b).toShape()
@@ -1660,7 +1661,7 @@ def _tell_drawings(hole):
     from . import drawing_light
 
     try:
-        way = hole.Profile[0].getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        way = stood.place_of(hole.Profile[0]).Rotation.multVec(App.Vector(0, 0, 1))
         drawing_light.prepare(owner_body(hole), [way])
     except Exception:
         pass  # (a hole still being made: it is on no drawing)
@@ -2017,7 +2018,7 @@ def _wall_there(hole):
     if not walls:
         return False
     body = owner_body(hole)
-    place = body.getGlobalPlacement() if body is not None else App.Placement()
+    place = stood.place_of(body) if body is not None else App.Placement()
     for centre, way in centres(hole):
         for point, axis, _radius in walls:
             point, axis = place.multVec(point), place.Rotation.multVec(axis)

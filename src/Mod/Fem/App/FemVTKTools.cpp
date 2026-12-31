@@ -615,6 +615,9 @@ App::DocumentObject* FemVTKTools::readResult(const char* filename, App::Document
     else {
         Base::Console().error("file name extension is not supported\n");
     }
+    if (!ds) {  // FISSION180: nothing read: the program ended (core-patches.md #74)
+        return nullptr;
+    }
 
     App::Document* pcDoc = App::GetApplication().getActiveDocument();
     if (!pcDoc) {
@@ -628,7 +631,7 @@ App::DocumentObject* FemVTKTools::readResult(const char* filename, App::Document
 
     if (res) {
         Base::Console().message("FemResultObject pointer is NULL, trying to get the active object\n");
-        if (obj->getTypeId() == Base::Type::fromName("Fem::FemResultObjectPython")) {
+        if (obj && obj->getTypeId() == Base::Type::fromName("Fem::FemResultObjectPython")) {
             result = obj;
         }
         else {

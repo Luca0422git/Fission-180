@@ -49,21 +49,21 @@ PyObject* DrawHatchPy::translateLabel(PyObject *args)
     }
 
     Py_ssize_t size = 0;
-    const char* cContext = PyUnicode_AsUTF8AndSize(pyContext, &size);
+    const char* cContext = Base::textOf(pyContext, &size);  // FISSION180: core patch 75
     if (cContext) {
         context = std::string(cContext, size);
     } else {
         throw Py::TypeError("Could not translate label - context not available.");
     }
 
-    const char* cBaseName = PyUnicode_AsUTF8AndSize(pyBaseName, &size);
+    const char* cBaseName = Base::textOf(pyBaseName, &size);  // FISSION180: core patch 75
     if (cBaseName) {
         baseName = std::string(cBaseName, size);
     } else {
         throw Py::TypeError("Could not translate label - base name not available.");
     }
 
-    const char* cUniqueName = PyUnicode_AsUTF8AndSize(pyUniqueName, &size);
+    const char* cUniqueName = Base::textOf(pyUniqueName, &size);  // FISSION180: core patch 75
     if (cUniqueName) {
         uniqueName = std::string(cUniqueName, size);
     } else {

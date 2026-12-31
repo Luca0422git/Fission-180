@@ -24,7 +24,7 @@ import json
 import FreeCAD as App
 
 from . import align_core as core
-from . import bodies
+from . import bodies, stood
 
 TYPE = "PartDesign::FeaturePython"
 COMPONENT_TYPE = "App::FeaturePython"
@@ -316,6 +316,8 @@ def _properties(obj):
 class AlignFeature:
     """The Align step inside a body. Saved as "fission180.align.AlignFeature"."""
 
+    MOVES_IN_DESIGN = True  # (stood.py)
+
     def __init__(self, obj):
         obj.Proxy = self
         _properties(obj)
@@ -323,6 +325,7 @@ class AlignFeature:
     def onDocumentRestored(self, obj):
         _properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             base = obj.BaseFeature
@@ -332,7 +335,7 @@ class AlignFeature:
             body = bodies.body_of(obj)
             moved = bodies.baked(bodies.global_shape(base))
             if not _identity(obj.Movement):
-                moved.transformShape(obj.Movement.toMatrix(), True)
+                moved.transformShape(stood.as_meant(obj.Movement).toMatrix(), True)
             obj.Shape = bodies.to_local(moved, body)
         except Exception:
             bodies.pass_through(obj)

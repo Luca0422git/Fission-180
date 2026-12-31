@@ -20,6 +20,9 @@ for every failed check and "combine follow done <n>" at the end.
 - tool deleted: the timeline's and the browser's Delete of a tool body, or of the component it is in, leave
   the cut as it was, where it was; Undo gives the Combine its tool back.
 - marker: rolled to before the Combine, a step added to the tool body goes in before it.
+- worked out ahead: what the dialog has worked out in pieces before the step is computed is what the step would give,
+  names of faces and edges and the words of a refusal too, and the bodies are not combined a second time; a body that
+  changed in between, or a shape kept of a deleted one, is combined anew (2026-12-30).
 """
 
 import os
@@ -36,7 +39,7 @@ def _print(ok, what):
 
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for case in (case_follow, case_tool_deleted, case_marker, case_booleans, case_wrong_answers, case_judge):
+    for case in (case_follow, case_tool_deleted, case_marker, case_booleans, case_wrong_answers, case_judge, case_worked_out_ahead):
         try:
             case()
         except Exception as exc:
@@ -281,6 +284,7 @@ def case_wrong_answers():
     import Part
 
     from fission180 import boolean_guard, combine
+    from fission180.piecewise import in_pieces
 
     real = boolean_guard._do
     cube = Part.makeBox(10, 10, 10)
@@ -290,12 +294,16 @@ def case_wrong_answers():
         c.translate(App.Vector(*v))
         copies.append(c)
 
+    @in_pieces
     def drops_two(base, tools, operation, fuzzy=0.0, one_by_one=False):
+        yield
         if operation == "join" and not fuzzy and not one_by_one:
             return real(base, [t for i, t in enumerate(tools) if i not in (2, 5)], operation)
         return real(base, tools, operation, fuzzy, one_by_one)
 
+    @in_pieces
     def grows(base, tools, operation, fuzzy=0.0, one_by_one=False):
+        yield
         if operation == "cut":  # every way: more material, in 128 pieces
             extra = [Part.makeBox(0.5, 0.5, 0.5, App.Vector(30 + i, 0, 0)) for i in range(127)]
             return Part.makeCompound([base.copy()] + extra)
@@ -366,3 +374,85 @@ def case_judge():
     _print(bool(found), "an intersect of material outside its bodies is wrong: %s" % found)
     found = problems(big.common(small), big, [small], "intersect")
     _print(not found, "the right intersect passes: %s" % found)
+
+
+def case_worked_out_ahead():
+    from fission180 import bodies, boolean_guard, combine, timeline_ops
+    from fission180.piecewise import finish
+
+    doc = App.newDocument("CombineAhead")
+    seed, stack = bodies.new_body(doc, "Seed"), bodies.new_body(doc, "Stack")
+    _box(seed, "S1", 0, 20)
+    pin = _box(stack, "A", 10, 30, 2, 6, 6, 2)
+    doc.recompute()
+    runs, real = [], boolean_guard.run.pieces
+
+    def told(step):
+        """The shape to its last digit, what its faces and edges are called, and the error."""
+        shape = step.Shape
+        return shape.exportBrepToString(), sorted(shape.ElementMap.items()), timeline_ops.problem(step)
+
+    def counted(*args, **options):
+        runs.append(args[2])
+        return real(*args, **options)
+
+    def computed():
+        """(what the step is, how often bodies were combined for it) once the design is computed."""
+        del runs[:]
+        timeline_ops.recompute(doc)
+        return told(step), len(runs)
+
+    boolean_guard.run.pieces = counted
+    try:
+        for new_body in (False, True):
+            for operation in combine.OPERATIONS:
+                options = {"target": seed, "tools": [stack], "operation": operation, "new_body": new_body}
+                what = "%s%s" % (operation, ", a new body" if new_body else "")
+                finish(combine.ahead(options))
+                step = combine.build(options)
+                found, times = computed()
+                _print(times == 0 and step.Shape.isValid(), "%s: worked out ahead, not combined again (%d)" % (what, times))
+                combine.forget_ahead()
+                step.touch()
+                wanted, times = computed()
+                _print(times == 1 and found == wanted, "%s: as the step does it by itself" % what)
+                # the step is there (the dialog's next change, or a saved one edited)
+                finish(combine.ahead(dict(combine.read(step), operation="cut"), step))
+                combine.build(dict(combine.read(step), operation="cut"), step)
+                _found, times = computed()
+                _print(times == 0, "%s, then a cut: worked out ahead (%d)" % (what, times))
+                # half way, then dropped; a body that changes in between
+                work = combine.ahead(combine.read(step), step)
+                next(work)
+                work.close()
+                finish(combine.ahead(combine.read(step), step))
+                pin.Width = 5
+                found, times = computed()
+                combine.forget_ahead()
+                step.touch()
+                _print(times == 1 and found == computed()[0], "%s: a tool changed in between is combined anew" % what)
+                pin.Width = 6
+                combine.remove(step)
+                timeline_ops.recompute(doc)
+        # what cannot be: the same words, and not tried twice
+        pin.Placement.Base = App.Vector(50, 0, 0)
+        doc.recompute()
+        options = {"target": seed, "tools": [stack], "operation": "intersect"}
+        finish(combine.ahead(options))
+        step = combine.build(options)
+        (_shape, _names, said), times = computed()
+        _print(times == 0 and "do not overlap" in said[1], "apart: worked out ahead, and says so: %s" % (said,))
+        combine.forget_ahead()
+        step.touch()
+        (_shape, _names, again), times = computed()
+        _print(times == 1 and again == said, "... in the words of the step")
+        # a shape kept of a deleted body: the step does it by itself
+        pin.Placement.Base = App.Vector(10, 2, 2)
+        timeline_ops.recompute(doc)
+        combine.freeze_tools(step, {"A"}, reroute=False)
+        finish(combine.ahead(dict(combine.read(step), operation="cut"), step))
+        _print(not combine._AHEAD, "with the shape of a deleted body: nothing ahead")
+    finally:
+        boolean_guard.run.pieces = real
+        combine.forget_ahead()
+        App.closeDocument(doc.Name)

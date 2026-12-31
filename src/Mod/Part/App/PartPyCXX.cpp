@@ -39,6 +39,16 @@ PartExport Py::Object shape2pyshape(const TopoDS_Shape& shape)
     return shape2pyshape(TopoShape(shape));
 }
 
+// FISSION180: core-patches.md #74
+PartExport const TopoDS_Shape& shapeIn(PyObject* pyShape)
+{
+    const TopoDS_Shape& shape = static_cast<TopoShapePy*>(pyShape)->getTopoShapePtr()->getShape();
+    if (shape.IsNull()) {
+        throw Py::ValueError("Null shape");
+    }
+    return shape;
+}
+
 }  // namespace Part
 
 

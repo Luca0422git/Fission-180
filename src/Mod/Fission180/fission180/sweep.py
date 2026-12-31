@@ -45,9 +45,9 @@ import math
 
 import FreeCAD as App
 
-from . import curves, extrude
-from . import merge_faces
-from .bodies import has_result
+from . import curves, extrude, stood
+from . import mass_exact, merge_faces
+from .bodies import has_result, opened, set_shape
 
 TYPES = ("single", "rail", "surface")
 RAIL_EXTENTS = ("perpendicular", "full")
@@ -1342,13 +1342,13 @@ def auto_operation(base_shape, profiles, path_refs, rail_refs, options):
         return "new_body"
     try:
         tool = tool_shape(profiles, path_refs, rail_refs, options)
-        inside = base_shape.common(tool).Volume
-        outside = tool.Volume - inside
+        inside, whole = (sum(map(mass_exact.signed, s.Solids)) for s in (base_shape.common(tool), tool))
+        outside = whole - inside
         if inside < 1e-9 and base_shape.distToShape(tool)[0] > 1e-6:
             return "new_body"  # Fusion: a sweep that does not touch the part is a new body
     except Exception:
         return "join"
-    return "cut" if inside > outside + 1e-6 * max(1.0, tool.Volume) else "join"
+    return "cut" if inside > outside + 1e-6 * max(1.0, whole) else "join"
 
 
 # -- meta ---------------------------------------------------------------------------------------
@@ -1451,7 +1451,9 @@ class SweepFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        opened(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         has_base = (
@@ -1475,7 +1477,7 @@ class SweepFeature:
         tool = tool_shape(profiles, path, rail, options, folds=True, corners=corners, follow=follow)
         body = owner_body(obj)
         if body is not None:
-            inverse = body.getGlobalPlacement().inverse()
+            inverse = stood.place_of(body).inverse()
             if not inverse.isIdentity():
                 tool = tool.copy()
                 tool.transformShape(inverse.toMatrix(), True)
@@ -1502,7 +1504,7 @@ class SweepFeature:
             raise SweepError("The sweep has no volume. Check that the path crosses the profile.")
         if operation == "Cut" and abs(result.Volume - base.Shape.Volume) < 1e-9:
             raise SweepError("The cut does not touch the body. Move the profile or the path.")
-        obj.Shape = result.Solids[0] if len(result.Solids) == 1 else result
+        set_shape(obj, result.Solids[0] if len(result.Solids) == 1 else result)
         curves.remember(obj, LINKS)
 
     def dumps(self):
@@ -1674,7 +1676,7 @@ def base_global(body, feature=None):
     if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
         return None
     shape = tip.Shape.copy()
-    shape.Placement = body.getGlobalPlacement().multiply(shape.Placement)
+    shape.Placement = stood.place_of(body).multiply(shape.Placement)
     return shape
 
 
@@ -1722,6 +1724,7 @@ def _two_sides(profiles, path_refs, options):
         return False
 
 
+@stood.asked_for("feature")
 def build(profiles, path_refs, rail_refs, options, name="Sweep", feature=None, hide=True):
     """Create the sweep, or rebuild `feature` with new picks/options. Returns the feature (a
     different object when its kind had to change). hide=False keeps the sketches visible

@@ -214,7 +214,8 @@ PyObject* LinkViewPy::setChildren(PyObject* args)
     PyObject* pyObj;
     PyObject* pyVis = Py_None;
     short type = 0;
-    if (!PyArg_ParseTuple(args, "O|Os", &pyObj, &pyVis, &type)) {
+    // FISSION180: the format said a text ('s') for this number, so its address was used as one
+    if (!PyArg_ParseTuple(args, "O|Oh", &pyObj, &pyVis, &type)) {
         return nullptr;
     }
 
@@ -393,7 +394,8 @@ PyObject* LinkViewPy::getBoundBox(PyObject* args)
         }
 
         auto bbox = getLinkViewPtr()->getBoundBox(vpd);
-        Py::Object ret(new Base::BoundBoxPy(new Base::BoundBox3d(bbox)));
+        // FISSION180: true: it was never freed (docs/fission180/core-patches.md #90)
+        Py::Object ret(new Base::BoundBoxPy(new Base::BoundBox3d(bbox)), true);
         return Py::new_reference_to(ret);
     }
     PY_CATCH

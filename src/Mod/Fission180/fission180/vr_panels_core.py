@@ -241,6 +241,25 @@ class Router:
         return events
 
 
+class PictureFirst:
+    """After Fission was away for a while (a sketch opened, a step computed) the headset gets its next picture
+    first, and a panel's new picture (a big one takes 0.06 s) comes in the one after. Never twice running: where every
+    picture takes that long, the panels still follow."""
+
+    AWAY_S = 0.15
+
+    def __init__(self):
+        self._ended, self._put_off = None, False
+
+    def put_off(self, now):
+        """True: no panel's picture in this one. now: when this picture's turn came."""
+        self._put_off = self._ended is not None and now - self._ended > self.AWAY_S and not self._put_off
+        return self._put_off
+
+    def ended(self, now):
+        self._ended = now
+
+
 class WheelStepper:
     """The right thumbstick pushed up or down as a mouse wheel: one step as soon as it is pushed
     past THRESHOLD, then one every EVERY seconds while it stays pushed. +1 is up (pushed away:

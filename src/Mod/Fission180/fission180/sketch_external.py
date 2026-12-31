@@ -405,19 +405,22 @@ def design_step(sketch, body=None, place=None):
         body = sketch.getParentGeoFeatureGroup()
     if body is None or body.TypeId != "PartDesign::Body":
         return None, None
-    if body.Tip is not None and "BaseFeature" not in body.Tip.PropertiesList:
+    step = body.Tip
+    # (asked for the property itself: a list of all of a step's properties, for every step of every body, took longer
+    # than the rest of this)
+    if step is not None and not hasattr(step, "BaseFeature"):
         return None, None
     place = place or Place(sketch)
-    chain, seen = [], set()
-    step = body.Tip
-    while step is not None and step.Name not in seen and "BaseFeature" in step.PropertiesList:
+    seen = set()
+    while step is not None and step.Name not in seen and hasattr(step, "BaseFeature"):
         if step.getParentGeoFeatureGroup() is not body:
             break  # a copied body starts from a step outside it
         seen.add(step.Name)
-        chain.append((step.Name, place.where(step), step.Name in place.users))
+        here = (step.Name, place.where(step), step.Name in place.users)
+        if timeline_core.shown_while_sketching([here], place.at):  # (from the Tip back: the first is the newest)
+            return body, step
         step = step.BaseFeature
-    name = timeline_core.shown_while_sketching(chain, place.at)
-    return body, (sketch.Document.getObject(name) if name else None)
+    return body, None
 
 
 def later(sketch, obj, place=None):
@@ -443,7 +446,8 @@ def freed(sketch, body, place=None):
 
 def _drawn(obj):
     try:
-        return bool(obj.ViewObject is not None and obj.ViewObject.Visibility)
+        view = obj.ViewObject
+        return bool(view is not None and view.Visibility)
     except Exception:
         return False
 
@@ -475,10 +479,11 @@ def rolled_away(sketch, skip=None, place=None):
         keep |= {o.Name for o in components.ancestors(sketch)}
     except Exception:
         pass
-    show, hide = [], []
+    show, hide, noted = [], [], set()
 
     def hidden(obj):
-        if obj is not None and obj not in hide and obj.Name not in keep and _drawn(obj):
+        if obj is not None and obj.Name not in noted and obj.Name not in keep and _drawn(obj):
+            noted.add(obj.Name)
             hide.append(obj)
 
     for body in timeline_ops.bodies(doc):
@@ -552,10 +557,16 @@ def _rolling_parts(doc, obj):
 
 
 def _body_shown(body):
+    """Its eye is on, and so is the eye of each component around a body that has a solid (bodies.solid_hidden: the solid
+    is asked for last, which counts all its faces)."""
     try:
+        import FreeCAD as App
+
         from . import bodies
 
-        return bool(bodies.is_shown(body)) and not bodies.solid_hidden(body)
+        if not bodies.is_shown(body):
+            return False
+        return not (App.GuiUp and bodies.hidden_by_component(body) and bodies.has_solid(body))
     except Exception:
         return True
 

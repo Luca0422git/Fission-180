@@ -41,12 +41,14 @@
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
+#include <Base/ReadAhead.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
 
 #include "PartFeature.h"
 #include "PartPyCXX.h"
+#include "KernelGuard.h"  // FISSION180
 #include "PropertyTopoShape.h"
 #include "SameShape.h"
 #include "TopoShapePy.h"
@@ -760,6 +762,21 @@ void PropertyPartShape::SaveDocFile(Base::Writer& writer) const
     }
 }
 
+// FISSION180: this is called in other threads, while a design is opened (core-patches.md #69). Only for
+// binary files: OpenCASCADE reads the numbers of a text with variables of the whole program, which nothing
+// guards (Standard_Strtod.cxx): with several threads, numbers of 20 digits and more came out wrong
+static std::shared_ptr<void> readBinaryAhead(std::istream& file)
+{
+    auto shape = std::make_shared<TopoShape>();
+    kernelCall([&] { shape->importBinary(file); });
+    return shape->isNull() ? nullptr : std::make_shared<TopoDS_Shape>(shape->getShape());
+}
+
+[[maybe_unused]] static const bool readsAhead = [] {
+    Base::ReadAhead::setFunction("bin", &readBinaryAhead);
+    return true;
+}();
+
 void PropertyPartShape::RestoreDocFile(Base::Reader& reader)
 {
 
@@ -779,7 +796,11 @@ void PropertyPartShape::RestoreDocFile(Base::Reader& reader)
 
     std::string ver = _Ver;
 
-    if (brep.hasExtension("bin")) {
+    if (const auto read = Base::ReadAhead::take(reader)) {
+        // FISSION180: another thread has read it already (core-patches.md #69)
+        shape.setShape(*std::static_pointer_cast<TopoDS_Shape>(read));
+    }
+    else if (brep.hasExtension("bin")) {
         // FISSION180: an empty shape is stored as nothing (see SaveDocFile()), which was read as a broken
         // one here, with an error, and not when it was stored as text (core-patches.md #50)
         if (reader.peek() != std::istream::traits_type::eof()) {

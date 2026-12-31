@@ -15,11 +15,12 @@ many of them there are, as Fusion does it. No GUI code (picks.py calls it).
     slot was made shorter), it is one pick again. A Variable set
     does not (which radii would the pieces have?): it warns that it rounds only one of them.
 
-The same for Fission 180's own fillets and chamfers with sets (fillet_sets.py), set by set: a set
-that lost every edge stays, empty, until one is back. In a Variable or Asymmetric set the first edge
-says how the others are meant (where the radii begin, which side Distance 1 is on): the others keep
-what they had (`was` and `here` of the set: fillet_core.py). Not when a face was picked for such a
-set, nor for a Rule or Full Round Fillet: those are red, as before.
+The same for Fission 180's own shells and drafts, and for its fillets and chamfers with sets
+(fillet_sets.py), set by set: a set that lost every edge stays, empty, until one is back. In a
+Variable or Asymmetric set the first edge says how the others are meant (where the radii begin,
+which side Distance 1 is on): the others keep what they had (`was` and `here` of the set:
+fillet_core.py). Not when a face was picked for such a set, nor for a Rule or Full Round Fillet:
+those are red, as before.
 """
 
 import json
@@ -37,14 +38,32 @@ STEPS = {
     "PartDesign::Draft": "face",
     "PartDesign::Thickness": "face",
 }
+OWN = "PartDesign::FeaturePython"  # (Fission 180's own: a fillet or chamfer with sets, a shell, a draft)
+OWN_FACES = ("Shell", "Draft")  # (shelling.KIND, drafting.KIND)
+# {kind of a step of ours: its links that read a lost pick by the number it had, "?Face14"}
+BY_NUMBER = {
+    "Shell": ("Faces",),
+    "Draft": ("Faces",),
+    "ShellFollower": ("Faces",),  # (the same shell or draft in a second body)
+    "DraftFollower": ("Faces",),
+    "Rip": ("Face", "Edge", "Point1", "Point2"),
+    "Lip": ("Edges", "RimFace"),
+    "Unfold": ("Stationary", "Bends"),
+    "Scale": ("Point",),
+}
+LOOKED = set()  # {(design, step of BY_NUMBER)} that lost a pick since the design was opened, which was looked for
 
 
 def prop(obj):
     """The property with the picks of a step that goes on without some of them, else None."""
     if getattr(obj, "TypeId", "") in STEPS:
         return "Base"
-    from . import fillet_sets
+    if getattr(obj, "TypeId", "") != OWN:
+        return None
+    from . import bodies, fillet_sets
 
+    if bodies.kind(obj) in OWN_FACES:
+        return "Faces"
     if not fillet_sets.is_sets(obj) or _settings(obj).get("mode", "fillet") != "fillet":
         return None
     return "Picks"
@@ -162,7 +181,8 @@ def _note(obj, rows, now, whole=None):
                 continue  # (another warning)
             text = was[was.rfind("An edge of its") :] if CUT in was else ""
             if rows:
-                what = STEPS.get(obj.TypeId, "edge") + ("s" if len(rows) + now > 1 else "")
+                what = "face" if prop(obj) == "Faces" else STEPS.get(obj.TypeId, "edge")
+                what += "s" if len(rows) + now > 1 else ""
                 text = "%d of its %d %s %s %s%s: it goes on with the others. Edit it to pick again.%s" % (
                     len(rows), len(rows) + now, what, "is" if len(rows) == 1 else "are", SAID,
                     _last_at(rows), text and " " + text,
@@ -180,8 +200,67 @@ def _last_at(rows):
         return ""
 
 
+def by_number(obj, name):
+    """These steps of ours went by the number of a pick FreeCAD had lost ("?Face14") until 0.1.0-beta.7.1: right where
+    the sketch was drawn anew with as many curves, another face where not."""
+    from . import bodies
+
+    return getattr(obj, "TypeId", "") == OWN and name in BY_NUMBER.get(bodies.kind(obj), ())
+
+
+def _lost_ones(obj, name):
+    """[(place in the list, linked object, element)] of the picks `name` of `obj` that are lost."""
+    subs = [(linked, sub) for linked, subs in curves._items(getattr(obj, name, None)) for sub in subs]
+    return [(k, linked, curves._element(sub)) for k, (linked, sub) in enumerate(subs) if sub.startswith("?")]
+
+
+def lost_picks(obj, name):
+    """What the picks `name` of a step of BY_NUMBER were called that it has lost. One is by its number ("?Face14") only
+    when that is surely it (refind.still_it), or when nothing was ever noted of it: a design of before that. Of two
+    drawn anew that are both like it the number tells which only while that was so in the file (not LOOKED)."""
+    from . import picks, refind
+
+    lost = _lost_ones(obj, name)
+    if not lost or not getattr(obj, picks.PICKS, ""):
+        return []
+    nearest = (obj.Document.Name, obj.Name) in LOOKED or "Invalid" in obj.State
+    records = picks._records(obj, each=True).get(name) or []
+    gone = []
+    for k, linked, short in lost:
+        rec = records[k] if k < len(records) else None
+        if not rec or not refind.still_it(refind.pool_of(linked.Shape, linked), short, rec, nearest):
+            gone.append(short)
+    return gone
+
+
+def lost_pick(obj, *names):
+    """The first of lost_picks in the links `names` of `obj`, or None."""
+    return next((gone for name in names for gone in lost_picks(obj, name)), None)
+
+
+def name_by_number(obj):
+    """The part under a step of BY_NUMBER is about to get a new shape. A lost pick ("?Face14") of a step that is all
+    right came with a design of before 0.1.0-beta.7.2, and the part is still the one it was computed with by that
+    number: it has its name again from now on, if that face is like the one noted. True when one has."""
+    from . import bodies
+
+    if getattr(obj, "TypeId", "") != OWN or "Invalid" in obj.State:
+        return False
+    named = False
+    for name in BY_NUMBER.get(bodies.kind(obj), ()):
+        lost = _lost_ones(obj, name)
+        if not lost or not all(curves._exists(linked, short) for _k, linked, short in lost) or lost_picks(obj, name):
+            continue
+        rows = [(linked, [s.lstrip("?") for s in subs]) for linked, subs in curves._items(getattr(obj, name))]
+        setattr(obj, name, rows[0] if curves._single(getattr(obj, name)) else rows)
+        log("%s: what it had lost the name of has one again (%s)" % (obj.Label, name))
+        named = True
+    return named
+
+
 def forget(obj):
     """The person picked anew (blend.set_refs): what was missing no longer counts."""
+    LOOKED.discard((obj.Document.Name, obj.Name))
     if CUT in getattr(obj, WARNING, ""):
         setattr(obj, WARNING, "")
     if getattr(obj, MISSING, ""):

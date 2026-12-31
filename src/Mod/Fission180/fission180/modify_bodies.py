@@ -25,7 +25,7 @@ import FreeCAD as App
 
 from . import bodies
 from . import failed_steps
-from . import merge_faces
+from . import merge_faces, stood
 
 ROLE_PROP = "Fission180Role"
 ROLE = "ModifyFollower"
@@ -192,12 +192,15 @@ def base_for(lead, body):
     return _place(body, lead)
 
 
-def sync(lead, members, proxy, name):
+def sync(lead, members, proxy, name, as_it_stood=True):
     """Make `lead`'s followers match `members`, [(body, face names or None)] for the bodies
     other than the lead's: existing ones keep their place and get the new picks, missing
-    ones are made, the others removed. Returns the followers (members' order)."""
+    ones are made, the others removed. Returns the followers (members' order). A new one takes
+    the lead's part from where the others do (stood.py); as_it_stood=False: from where it is now
+    (a groove, in a body that was found because it touches now)."""
     wanted = [(b, n) for b, n in members if b is not None and b is not bodies.body_of(lead)]
     keep = {b.Name for b, _n in wanted}
+    places = stood.known(lead) if as_it_stood else {}
     for obj in followers_of(lead):
         body = bodies.body_of(obj)
         if body is None or body.Name not in keep or not isinstance(obj.Proxy, proxy):
@@ -207,6 +210,7 @@ def sync(lead, members, proxy, name):
         obj = follower_in(lead, body)
         if obj is None:
             obj = add(body, lead, proxy, name)
+            stood.enter(obj, places)
         if names is not None and "Faces" in obj.PropertiesList:
             base = obj.BaseFeature or base_for(lead, body)
             set_faces(obj, base, names)
@@ -257,18 +261,32 @@ def placement_of(obj):
     try:
         if body is None:
             body = obj.getParentGeoFeatureGroup()
-        return body.getGlobalPlacement() if body is not None else App.Placement()
+        return stood.place_of(body) if body is not None else stood.frame_of(obj)
     except Exception:
         return App.Placement()
 
 
+def _as_it_stood(source, target):
+    """From the coordinates of the body of `source` to those of the body of `target`, a step pasted by
+    0.1.0-beta.7.1.1 (bodies.other_stood) whose lead stands in no body. None: as placement_of says."""
+    if bodies.body_of(source) is not None or stood.read(target):
+        return None
+    return bodies.other_stood(target)
+
+
 def point_between(point, source, target):
     """A point in `source`'s body coordinates as `target`'s body coordinates."""
+    way = _as_it_stood(source, target)
+    if way is not None:
+        return way.multVec(point)
     glob = placement_of(source).multVec(point)
     return placement_of(target).inverse().multVec(glob)
 
 
 def vector_between(vector, source, target):
+    way = _as_it_stood(source, target)
+    if way is not None:
+        return way.Rotation.multVec(vector)
     glob = placement_of(source).Rotation.multVec(vector)
     return placement_of(target).Rotation.inverted().multVec(glob)
 
@@ -276,7 +294,7 @@ def vector_between(vector, source, target):
 def shape_between(shape, source, target):
     """A copy of a shape in `source`'s body coordinates in `target`'s body coordinates."""
     out = bodies.baked(shape)
-    move = placement_of(target).inverse().multiply(placement_of(source))
+    move = _as_it_stood(source, target) or placement_of(target).inverse().multiply(placement_of(source))
     if not move.isIdentity():
         out.transformShape(move.toMatrix(), True)
     return out
@@ -285,6 +303,9 @@ def shape_between(shape, source, target):
 def placement_between(move, source, target):
     """A move (App.Placement acting on `source`'s body coordinates) as the same move acting
     on `target`'s body coordinates."""
+    way = _as_it_stood(source, target)
+    if way is not None:
+        return way.multiply(move).multiply(way.inverse())
     a, b = placement_of(source), placement_of(target)
     return b.inverse().multiply(a).multiply(move).multiply(a.inverse()).multiply(b)
 
@@ -327,6 +348,7 @@ class _Follower:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         base = obj.BaseFeature
         body = bodies.body_of(obj)
@@ -363,7 +385,13 @@ class _Follower:
     __setstate__ = loads
 
 
-def _face_names(obj):
+def _face_names(obj, no_longer):
+    """The follower's own picked faces. `no_longer`: what the step says of one that is gone."""
+    from . import some_picks
+
+    gone = some_picks.lost_pick(obj, "Faces")
+    if gone:
+        raise FollowerError(no_longer % gone)
     link = getattr(obj, "Faces", None)
     return [s.lstrip("?") for s in (link[1] if link else []) if s]
 
@@ -390,11 +418,14 @@ class ShellFollower(_Follower):
         if "Faces" not in obj.PropertiesList:
             obj.addProperty("App::PropertyLinkSub", "Faces", "Follower", "The faces taken away")
 
+    # (its own faces and the lead's numbers: where another part stood is nothing to it, and nothing to ask about)
+    execute = _Follower.execute.__wrapped__
+
     def build(self, obj, lead, base_shape):
         from . import shelling
 
         _base, _names, options, _formulas = shelling.read(lead)
-        return shelling.build(base_shape, _face_names(obj), options)
+        return shelling.build(base_shape, _face_names(obj, shelling.NO_LONGER), options)
 
 
 class DraftFollower(_Follower):
@@ -411,7 +442,7 @@ class DraftFollower(_Follower):
         from . import drafting
 
         spec = drafting.spec_of(lead, obj)
-        return drafting.draft_shape(base_shape, _face_names(obj), spec)
+        return drafting.draft_shape(base_shape, _face_names(obj, drafting.NO_LONGER), spec)
 
 
 class ScaleFollower(_Follower):

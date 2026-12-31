@@ -91,6 +91,7 @@ def copy_to_design(component, sources=None):
             design_paste._same_labels(source, copied)
         if board:
             copies[0].Placement = App.Placement()
+        design_sync.settle_over(component.Document, new, names)
         hidden = _leave_outside(new, copies)
         with electronics_carry.together() as words:
             electronics_carry.carry(zip(sources, copies), None, ())

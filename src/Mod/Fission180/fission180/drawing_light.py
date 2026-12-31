@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""What a drawing's view draws of a part with modeled threads: a hidden copy of it that draws the same lines in a small
-part of the time (thread_turns.py; no Qt).
+"""What a drawing's view draws of a part with modeled threads, or with other long free-form faces: a hidden copy of it
+that draws the same lines in a small part of the time (thread_turns.py, long_faces.py; no Qt).
 
 An M10 x 40 bolt took 11 seconds for each view from the side and more than ten minutes seen along its axis, again after
 every change; its copy takes one and a half, and 25. The view gets the copy as its Source; what the view shows
@@ -19,13 +19,13 @@ PROP = "Fission180LightCopy"  # (on the copy: true)
 
 
 class LightCopy:
-    """The part as thread_turns.light gives it, where the part stands. It links the part, so a recompute makes it again
+    """The part as light() gives it, where the part stands. It links the part, so a recompute makes it again
     before the views that draw it."""
 
     def __init__(self, obj):
         obj.Proxy = self
         obj.addProperty("App::PropertyLinkListGlobal", "Parts", "Drawing", "The part it stands for", 4)
-        obj.addProperty("App::PropertyBool", PROP, "Drawing", "A part with modeled threads, for its drawings", 4)
+        obj.addProperty("App::PropertyBool", PROP, "Drawing", "A part with modeled threads or long free-form faces, for its drawings", 4)
         setattr(obj, PROP, True)
 
     def execute(self, obj):
@@ -54,8 +54,8 @@ MADE_KEPT = 12
 
 
 def light(shape):
-    """thread_turns.light(shape), remembered."""
-    from . import thread_turns
+    """The shape with its threads or its other long faces in pieces, remembered."""
+    from . import long_faces, thread_turns
 
     if not is_heavy(shape):
         return shape
@@ -66,6 +66,8 @@ def light(shape):
         bare = shape.copy(False)
         bare.Placement = App.Placement()
         made = thread_turns.light(bare)
+        if made is bare:
+            made = long_faces.light(bare)
         _MADE.insert(0, (shape, made))
         del _MADE[MADE_KEPT:]
     out = made.copy(False)
@@ -85,8 +87,8 @@ def shape_of(part):
 
 
 def is_heavy(shape):
-    """True for a solid with a thread that is one long face a side."""
-    from . import thread_turns
+    """True for a solid with a thread that is one long face a side, or with other long free-form faces."""
+    from . import long_faces, thread_turns
 
     if shape is None or shape.isNull():
         return False
@@ -96,7 +98,7 @@ def is_heavy(shape):
             low, high = face.ParameterRange[2:]
             if high - low >= thread_turns.LONG and surface.VDegree > 3:
                 return True
-    return False
+    return long_faces.is_long(shape)
 
 
 HEAVY = kept_shape.Kept(is_heavy)  # (each look at a drawing asks it of every part of every view)
@@ -153,8 +155,8 @@ def takes(view):
 
 
 def settle(view, also=()):
-    """The view draws the light copies of its parts with modeled threads. also: names of parts that get such a thread
-    now. True when it changed."""
+    """The view draws the light copies of its parts with modeled threads or long faces. also: names of parts that get such
+    a thread now. True when it changed."""
     from . import drawing, drawing_sight
 
     if not takes(view):
@@ -162,6 +164,9 @@ def settle(view, also=()):
     parts = [p for p in real(drawing._view_sources(view)) if drawing.alive(p)]
     wanted = []
     for part in parts:
+        if part.Name not in also and HEAVY.of(part) and drawing_sight.along_a_spring(part, view.Direction):
+            wanted.append(part)
+            continue
         copy = copy_for(part, make=part.Name in also or bool(HEAVY.of(part)))
         wanted.append(copy or part)
     changed = False

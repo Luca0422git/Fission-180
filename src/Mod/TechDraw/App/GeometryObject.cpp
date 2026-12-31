@@ -70,6 +70,7 @@
 #include "DrawViewDetail.h"
 #include "DrawViewPart.h"
 #include "GeometryObject.h"
+#include "HiddenLines.h"
 #include "DrawProjectSplit.h"
 #include "ShapeUtils.h"
 
@@ -143,20 +144,19 @@ void GeometryObject::projectShape(const TopoDS_Shape& inShape, const gp_Ax2& vie
 
     Handle(HLRBRep_Algo) brep_hlr;
     try {
-        brep_hlr = new HLRBRep_Algo();
-        //        brep_hlr->Debug(true);
-        brep_hlr->Add(inShape, m_isoCount);
+        // FISSION180: findHiddenLines() is this class's HLRBRep_Algo with Add, Update and Hide, but two views at a
+        // time do not spoil each other, and one part without an outline is not the end of all (core-patches.md #84)
+        HLRAlgo_Projector projector(viewAxis);
         if (m_isPersp) {
             double fLength = std::max(Precision::Confusion(), m_focus);
-            HLRAlgo_Projector projector(viewAxis, fLength);
-            brep_hlr->Projector(projector);
+            projector = HLRAlgo_Projector(viewAxis, fLength);
         }
-        else {
-            HLRAlgo_Projector projector(viewAxis);
-            brep_hlr->Projector(projector);
+        std::vector<gp_Pnt> leftOut;
+        brep_hlr = findHiddenLines(inShape, projector, m_isoCount, leftOut);
+        for (const gp_Pnt& middle : leftOut) {
+            const gp_Vec fromMiddle(viewAxis.Location(), middle);
+            m_leftOut.emplace_back(fromMiddle.Dot(viewAxis.XDirection()), fromMiddle.Dot(viewAxis.YDirection()), 0.0);
         }
-        brep_hlr->Update();
-        brep_hlr->Hide();
     }
     catch (const Standard_Failure& e) {
         Base::Console().error("GO::projectShape - OCC error - %s - while projecting shape\n",
@@ -164,6 +164,7 @@ void GeometryObject::projectShape(const TopoDS_Shape& inShape, const gp_Ax2& vie
         throw Base::RuntimeError("GeometryObject::projectShape - OCC error");
     }
     catch (...) {
+        Base::Console().error("GO::projectShape - unknown error while projecting shape\n");
         throw Base::RuntimeError("GeometryObject::projectShape - unknown error");
     }
 
@@ -244,6 +245,13 @@ void GeometryObject::projectShape(const TopoDS_Shape& inShape, const gp_Ax2& vie
     makeTDGeometry();
 }
 
+// FISSION180: core-patches.md #85
+void GeometryObject::forgetView()
+{
+    const std::lock_guard<std::mutex> lock(m_viewMutex);
+    m_viewIsGone = true;
+}
+
 //convert the hlr output into TD Geometry
 void GeometryObject::makeTDGeometry()
 {
@@ -258,26 +266,42 @@ void GeometryObject::makeTDGeometry()
         return;//some routines do not have a dvp (ex shape outline)
     }
 
-    if (dvp->SmoothVisible.getValue()) {
+    // FISSION180: the settings are read at once: the view may be deleted while this runs (core-patches.md #85)
+    bool smoothVisible {}, seamVisible {}, isoVisible {}, hardHidden {}, smoothHidden {}, seamHidden {}, isoHidden {};
+    {
+        const std::lock_guard<std::mutex> lock(m_viewMutex);
+        if (m_viewIsGone) {
+            return;
+        }
+        smoothVisible = dvp->SmoothVisible.getValue();
+        seamVisible = dvp->SeamVisible.getValue();
+        isoVisible = dvp->IsoVisible.getValue() && dvp->IsoCount.getValue() > 0;
+        hardHidden = dvp->HardHidden.getValue();
+        smoothHidden = dvp->SmoothHidden.getValue();
+        seamHidden = dvp->SeamHidden.getValue();
+        isoHidden = dvp->IsoHidden.getValue() && dvp->IsoCount.getValue() > 0;
+    }
+
+    if (smoothVisible) {
         extractGeometry(EdgeClass::SMOOTH, true);
     }
-    if (dvp->SeamVisible.getValue()) {
+    if (seamVisible) {
         extractGeometry(EdgeClass::SEAM, true);
     }
-    if ((dvp->IsoVisible.getValue()) && (dvp->IsoCount.getValue() > 0)) {
+    if (isoVisible) {
         extractGeometry(EdgeClass::UVISO, true);
     }
-    if (dvp->HardHidden.getValue()) {
+    if (hardHidden) {
         extractGeometry(EdgeClass::HARD, false);
         extractGeometry(EdgeClass::OUTLINE, false);
     }
-    if (dvp->SmoothHidden.getValue()) {
+    if (smoothHidden) {
         extractGeometry(EdgeClass::SMOOTH, false);
     }
-    if (dvp->SeamHidden.getValue()) {
+    if (seamHidden) {
         extractGeometry(EdgeClass::SEAM, false);
     }
-    if (dvp->IsoHidden.getValue() && (dvp->IsoCount.getValue() > 0)) {
+    if (isoHidden) {
         extractGeometry(EdgeClass::UVISO, false);
     }
 }
@@ -399,12 +423,9 @@ TopoDS_Shape GeometryObject::projectSimpleShape(const TopoDS_Shape& shape, const
         throw Base::ValueError("GO::projectSimpleShape - input shape is NULL");
     }
 
-    HLRBRep_Algo* brep_hlr = new HLRBRep_Algo();
-    brep_hlr->Add(shape);
-    HLRAlgo_Projector projector(CS);
-    brep_hlr->Projector(projector);
-    brep_hlr->Update();
-    brep_hlr->Hide();
+    // FISSION180: a view may be computed at the same time (core-patches.md #84)
+    std::vector<gp_Pnt> leftOut;
+    Handle(HLRBRep_Algo) brep_hlr = findHiddenLines(shape, HLRAlgo_Projector(CS), 0, leftOut);
 
     HLRBRep_HLRToShape hlrToShape(brep_hlr);
     TopoDS_Shape hardEdges = hlrToShape.VCompound();
@@ -435,12 +456,9 @@ TopoDS_Shape GeometryObject::projectFace(const TopoDS_Shape& face, const gp_Ax2&
         throw Base::ValueError("GO::projectFace - input Face is NULL");
     }
 
-    HLRBRep_Algo* brep_hlr = new HLRBRep_Algo();
-    brep_hlr->Add(face);
-    HLRAlgo_Projector projector(CS);
-    brep_hlr->Projector(projector);
-    brep_hlr->Update();
-    brep_hlr->Hide();
+    // FISSION180: a view may be computed at the same time (core-patches.md #84)
+    std::vector<gp_Pnt> leftOut;
+    Handle(HLRBRep_Algo) brep_hlr = findHiddenLines(face, HLRAlgo_Projector(CS), 0, leftOut);
 
     HLRBRep_HLRToShape hlrToShape(brep_hlr);
     TopoDS_Shape hardEdges = hlrToShape.VCompound();

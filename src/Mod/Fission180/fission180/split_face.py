@@ -27,7 +27,7 @@ apart (no tidy-up of faces in one plane: it would merge them again).
 
 import FreeCAD as App
 
-from . import bodies, change_log, curves, presspull_core, seam_edges
+from . import bodies, change_log, curves, presspull_core, seam_edges, stood
 
 TYPE = "PartDesign::FeaturePython"
 FISSION180_TYPE = "SplitFace"
@@ -432,7 +432,7 @@ def _global(obj, element):
     except Exception:
         parent = None
     if parent is not None:
-        place = parent.getGlobalPlacement()
+        place = stood.place_of(parent)
         if not place.isIdentity():
             out.transformShape(place.toMatrix(), True)
     return out
@@ -447,7 +447,7 @@ def _design_shape(obj):
 
 
 def _sketch_normal(sketch):
-    return sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+    return stood.place_of(sketch).Rotation.multVec(App.Vector(0, 0, 1))
 
 
 def tool_curves(tool):
@@ -479,7 +479,7 @@ def tool_surface(tool, extend, around):
     obj, sub = tool
     size = max(around.BoundBox.DiagonalLength, 1.0) * 4.0 + 50.0
     if obj.TypeId in PLANE_TYPES:
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         normal = place.Rotation.multVec(App.Vector(0, 0, 1))
         return _plane(place.Base, normal, around, size)
     if obj.TypeId == "Sketcher::SketchObject":
@@ -542,9 +542,9 @@ def direction_of(ref):
         return None
     obj, sub = ref
     if obj.TypeId in PLANE_TYPES and not sub:
-        return obj.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
+        return stood.place_of(obj).Rotation.multVec(App.Vector(0, 0, 1))
     if obj.TypeId in LINE_TYPES and not sub:
-        place = obj.getGlobalPlacement()
+        place = stood.place_of(obj)
         axis = App.Vector(1, 0, 0) if obj.TypeId == "App::Line" else App.Vector(0, 0, 1)
         return place.Rotation.multVec(axis)
     try:
@@ -858,6 +858,7 @@ class SplitFaceFeature:
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
 
+    @stood.step
     def execute(self, obj):
         try:
             self._build(obj)
@@ -926,6 +927,7 @@ def check(options):
         raise NeedsPick("Select the direction: a straight edge, a flat face, a plane or an axis.")
 
 
+@stood.asked_for("feature")
 def build(options, feature=None, name="SplitFace"):
     """Create the Split Face step (or update ``feature``). Returns it."""
     options = with_defaults(options)

@@ -83,6 +83,10 @@ private:
     bool myCheckInputs = false;
     bool myHasCheckInputs = false;
 
+    // FISSION180: BRepAlgoAPI_BooleanOperation::Build(), but only what is new in the result is checked
+    // at its end (docs/fission180/core-patches.md #89)
+    void buildPair(const Message_ProgressRange& progressRange);
+
     Standard_EXPORT void RecursiveAddTools(const TopoDS_Shape& theTool);
     Standard_EXPORT void RecursiveCutFusedTools(
         const TopTools_ListOfShape& theOriginalArguments,

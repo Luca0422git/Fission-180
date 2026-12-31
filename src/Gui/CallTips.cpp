@@ -404,8 +404,9 @@ Py::Object CallTipsList::getAttrWorkaround(Py::Object& obj, Py::String& name) co
     locals.setItem("obj", obj);
     locals.setItem("attr", name);
 
-    Py::Object bouncer(Py_CompileString("getattr(obj, attr)", "<CallTipsList>", Py_eval_input));
-    Py::Object attr(PyEval_EvalCode(bouncer.ptr(), globals.ptr(), locals.ptr()));
+    // FISSION180: true, twice: they were never freed (docs/fission180/core-patches.md #90)
+    Py::Object bouncer(Py_CompileString("getattr(obj, attr)", "<CallTipsList>", Py_eval_input), true);
+    Py::Object attr(PyEval_EvalCode(bouncer.ptr(), globals.ptr(), locals.ptr()), true);
 
     return attr;
 }

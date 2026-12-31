@@ -12,6 +12,9 @@ check and "spun done <n>" at the end. Everything is worked out by hand.
 6 A body of another component, moved later: stays; made larger: follows.
 7 What cannot be: an axis across the plane, a line of the sketch itself, a curved edge.
 8 Saved and opened: still follows. The time it takes on a part with many holes.
+9 The sketch's own body moved and turned, in a component that is too: the profile lies in the sketch's plane, on the
+  axis, there too; a part in another body, seen from there; the body moved afterwards.
+10 A design saved by a program that drew it too far off there, with an Extrude, a Fillet and a Hole on it: all stays.
 """
 
 import math
@@ -80,10 +83,98 @@ def z_axis(body):
     return next(o for o in body.Origin.OriginFeatures if o.Name.startswith("Z_Axis"))
 
 
+def _older(what, moved_later=False, higher=False):
+    """A design as a program before 2026-12-30 saved it, opened: the outline in a moved body with the body's place in it
+    once too often, an Extrude, a Fillet and a Hole on it, and nothing noted of that."""
+    from fission180 import components, extrude, fillet_core, fillet_sets, hole, sketch_spun as spun
+
+    home = App.Placement(V(40, -15, 8), App.Rotation(V(1, 2, 3), 50))
+    doc = App.newDocument("Older")
+    comp = components.new_component(doc, "Comp")
+    body = components.new_body_in(doc, comp)
+    _sk, base = block(doc, body, 20, 10, 30)
+    body.Placement = home
+    front = sketch_on_xz(doc, body)
+    spun.make(front, [base], (z_axis(body), ""))
+    setattr(helper(front), spun.DRAWN_AT, home)
+    helper(front).touch()
+    doc.recompute()
+    extrude.make(body, [(front, "")], {"operation": "new_body", "distance": 6})
+    doc.recompute()
+    made = next(o for o in reversed(doc.Objects) if o.TypeId == "PartDesign::Body" and o.Tip is not None)
+    spec, row = fillet_core.default_spec("fillet"), fillet_core.new_set("fillet")
+    row["count"], row["radius"], spec["sets"] = 1, 1.0, [row]
+    fillet_sets.make(made, made.Tip, spec, ["Edge1"])
+    doc.recompute()
+    number, face = max(enumerate(made.Tip.Shape.Faces, 1), key=lambda one: one[1].Area)
+    options = {"diameter": 3.0, "extent": "distance", "depth": 4.0}
+    hole.make_single(made, made.Tip, "Face%d" % number, face.CenterOfMass, options)
+    doc.recompute()
+    helper(front).removeProperty(spun.DRAWN_AT)
+    if moved_later:
+        body.Placement = App.Placement(V(-30, 5, 60), App.Rotation(V(3, 1, 0), 70))
+    names = front.Name, base.Name, made.Name
+    path = os.path.join(tempfile.mkdtemp(), "older.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    return (doc,) + tuple(doc.getObject(n) for n in names)
+
+
+def ten():
+    from fission180 import components, extrude, instances, sketch_spun as spun, timeline_ops
+
+    def state(front, made):
+        return points(helper(front).Shape), points(made.Shape), made.isValid() and all(o.isValid() for o in made.Group)
+
+    for what, later in (("", False), (", the body moved after its last compute", True)):
+        doc, front, base, made = _older(what, later)
+        was = state(front, made)
+        holed = len(made.Tip.BaseFeature.Shape.Faces) < len(made.Shape.Faces)
+        far = min(math.dist(p, q) for p in was[0] for q in points(base.Shape))
+        check("10 an older design%s: the outline is far off" % what, holed and was[2] and far > 5, (holed, was[2], far))
+        for time in ("computed", "computed again"):
+            for obj in doc.Objects:
+                obj.touch()
+            doc.recompute()
+            now = state(front, made)
+            off = [max(math.dist(p, q) for p, q in zip(a, b)) for a, b in zip(now[:2], was[:2])]
+            same = now[2] and [len(a) for a in now[:2]] == [len(a) for a in was[:2]]
+            check("10 an older design%s, %s: all stays" % (what, time), same and max(off) < 1e-4, (now[2], off))
+            told = timeline_ops.problem(front)
+            check("10 ... and the timeline says so", told == ("warning", spun.DRAWN_TEXT), told)
+        App.closeDocument(doc.Name)
+
+    # the block made higher is the first that happens after opening: the outline is higher, and still where it was
+    doc, front, base, made = _older("")
+    low = helper(front).Shape.Vertexes[0].Point, helper(front).Shape.Area
+    profiles, options = extrude.read(base)
+    extrude.update(base, profiles, dict(options, distance=40))
+    doc.recompute()
+    shape = helper(front).Shape
+    near_it = min((v.Point - low[0]).Length for v in shape.Vertexes)
+    check("10 made higher first: higher, in its old place", near(shape.Area, low[1] * 4 / 3) and near_it < 11, near_it)
+
+    def noted():
+        return [getattr(o, spun.DRAWN_AT).Base.Length > 1 for o in doc.Objects if spun.is_spun(o)]
+
+    copy = instances.paste_new(components.component_of(base))
+    doc.recompute()
+    check("10 pasted as a new component: noted there too", noted() == [True, True] and copy is not None, noted())
+    body = components.body_of(base)
+    fresh = sketch_on_xz(doc, body)
+    spun.make(fresh, [base], (z_axis(body), ""))
+    got = points(helper(fresh).Shape)
+    want = sorted((round(x, 5), 0.0, z) for x in (0.0, math.sqrt(125)) for z in (0.0, 40.0))
+    check("10 a new one in such a design is right", got == want and noted().count(False) == 1, got)
+    check("10 ... and nothing is said of it", timeline_ops.problem(fresh) == ("", ""), timeline_ops.problem(fresh))
+    App.closeDocument(doc.Name)
+
+
 def main():
     import traceback
 
-    for step in (one_to_four, five, six, seven, eight):
+    for step in (one_to_four, five, six, seven, eight, nine, ten):
         try:
             step()
         except Exception:
@@ -92,7 +183,7 @@ def main():
 
 
 def one_to_four():
-    from fission180 import extrude, sketch_spun as spun
+    from fission180 import extrude, sketch_spun as spun, timeline_ops
 
     doc = App.newDocument("Spun")
     body = doc.addObject("PartDesign::Body", "Block")
@@ -104,6 +195,7 @@ def one_to_four():
     check("1 a cylinder", near(swept(front), math.pi * r2 * 30), swept(front))
     box = helper(front).Shape.BoundBox
     check("1 in the plane, on one side", near(box.XMax, math.sqrt(r2)) and abs(box.XMin) < 1e-6 and box.YLength < 1e-6, box)
+    check("1 the timeline says nothing", timeline_ops.problem(front) == ("", ""), timeline_ops.problem(front))
     check("1 valid", front.isValid() and body.isValid() and helper(front) in body.Group)
 
     cut = doc.addObject("Sketcher::SketchObject", "Hole")  # along y
@@ -232,6 +324,70 @@ def seven():
             check("7 refused: " + what, False)
         except ValueError as exc:
             check("7 refused: " + what, words in str(exc) and len(doc.Objects) == before, exc)
+    App.closeDocument(doc.Name)
+
+
+def points(shape):
+    return sorted(tuple(round(c, 5) + 0.0 for c in v.Point) for v in shape.Vertexes)
+
+
+def drawn(sketch):
+    """The corners the profile's curves have in the sketch."""
+    ends = [p for geo in sketch.ExternalGeo[2:] for p in (geo.StartPoint, geo.EndPoint)]
+    return sorted({(round(p.x, 5) + 0.0, round(p.y, 5) + 0.0) for p in ends})
+
+
+def nine():
+    from fission180 import components, sketch_spun as spun
+
+    far, turn = V(40, -15, 8), App.Rotation(V(1, 2, 3), 50)
+    r = math.sqrt(125)
+    corners = sorted((round(x, 5), 0.0, z) for x in (0.0, r) for z in (0.0, 30.0))
+    for what, moved, place in (
+        ("moved", App.Placement(), App.Placement(far, App.Rotation())),
+        ("moved and turned", App.Placement(), App.Placement(far, turn)),
+        ("in a component that is too", App.Placement(V(3, 5, -7), App.Rotation(V(3, 1, 0), 70)), App.Placement(far, turn)),
+    ):
+        doc = App.newDocument("Moved")
+        comp = components.new_component(doc, "Comp")
+        body = components.new_body_in(doc, comp)
+        _sk, base = block(doc, body, 20, 10, 30)
+        comp.Placement, body.Placement = moved, place
+        doc.recompute()
+        front = sketch_on_xz(doc, body)
+        spun.make(front, [base], (z_axis(body), ""))
+        got = points(helper(front).Shape)
+        check("9 its own body, %s: where the block is" % what, got == corners, (got, corners))
+        flat = [(x, z) for x, _y, z in corners]
+        check("9 ... and so are the sketch's curves", drawn(front) == flat, (drawn(front), flat))
+        helper(front).touch()
+        doc.recompute()
+        check("9 ... after the next recompute too", points(helper(front).Shape) == corners, points(helper(front).Shape))
+        App.closeDocument(doc.Name)
+
+    # A block in the middle of the design, and the body beside it, a quarter turned about its Z axis: seen from there the
+    # block (10 wide, 6 deep) is 40 away along the body's Y axis, so it sweeps radius 37 .. sqrt(43^2 + 5^2).
+    doc = App.newDocument("Beside")
+    other = doc.addObject("PartDesign::Body", "Other")
+    _sk, base = block(doc, other, 6, 10, 20)
+    mine = doc.addObject("PartDesign::Body", "Mine")
+    mine.Placement = App.Placement(V(40, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    front = sketch_on_xz(doc, mine)
+    spun.make(front, [base], (z_axis(mine), ""))
+    r1, r2 = 37.0, math.sqrt(43**2 + 5**2)
+
+    def right():
+        got = points(helper(front).Shape)
+        want = sorted((round(x, 5), 0.0, z) for x in (r1, r2) for z in (0.0, 20.0))
+        return got == want, (got, want)
+
+    check("9 a part of another body, seen from the sketch's", *right())
+    here = App.Placement(mine.Placement)
+    mine.Placement = App.Placement(V(0, 90, 4), App.Rotation(V(1, 0, 0), 30))
+    helper(front).touch()
+    doc.recompute()
+    check("9 the sketch's body moved later: the curves stay in it", *right())
+    mine.Placement = here
     App.closeDocument(doc.Name)
 
 

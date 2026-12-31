@@ -38,11 +38,12 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import blend, commands, failed_steps, fillet_core as core, fillet_sets, kernel_blend, log
-from . import shape_checks, ui_icon
+from . import blend, blend_beside, commands, failed_steps, fillet_core as core, fillet_sets, kernel_blend, log
+from . import shape_checks, tries_outside, ui_icon
 from . import design_units
 from . import layout_items, ui_icon_path, value_limits, warn
 from .blend_field import SaveFinishes, ValueField
+from .fillet_sets import check_blend
 from .compat import QtCore, QtGui, QtWidgets
 from . import taskui
 from .taskui import ArrowDragger, Panel, ValueBoxes, _end_transaction, handle_size_at
@@ -113,45 +114,6 @@ def quiet_errors():
                 App.Console.SetStatus(name, kind, True)
             except Exception:
                 pass
-
-
-def check_blend(kind, info, base, spec, groups, refs2, features, features2, route_only):
-    """Build the blend the dialog's step will hold, without touching the document; BlendError
-    says why it does not work. Returns True when only Fission 180's own step (fillet_sets) can
-    hold it, False when FreeCAD's own Fillet / Chamfer can (`route_only`: the step is
-    FreeCAD's unless only another route than the kernel's one run builds the size).
-
-    The search for the largest size that fits, the preview's trial and OK all ask this, so
-    the size found is a size the step builds (Luca's screenshot, 2026-12-15: 4.03 mm shown,
-    OK refused). The trial of FreeCAD's step (blend.check_build) rounds the picked edges;
-    the kernel's one run rounds their tangent chain with them, but another route
-    (fillet_robust: the round swept along an edge...) builds what it is given: the picked
-    edge alone. Fission 180's step, which then holds the size, gives the kernel the picked
-    edges with their tangent chain (fillet_sets._claims): that is checked too."""
-    from . import fillet_robust
-
-    spec = copy.deepcopy(spec)
-    flat, counts = core.join_refs(groups)
-    for row, count in zip(spec.get("sets", []), counts):
-        row["count"] = count
-    with fillet_robust.source(base):
-        if not route_only:
-            fillet_sets.compute(info.shape, spec, flat, refs2, features, features2)
-            return True
-        native = next((i for i, group in enumerate(groups) if group), 0)
-        # a Distance and Angle chamfer is built in a throw-away document (trial() cannot
-        # build it); FreeCAD's own step kept the last good shape when it failed
-        blend.check_build(kind, info, groups[native], spec["sets"][native])
-        if not fillet_robust.used():
-            return False
-        # only another route built it: Fission 180's step holds it, with the picked edges'
-        # tangent chain (a size the sweep along one edge built failed there). The same edges
-        # (no chain beyond them: a thread's end, a closed circle) are the same build: not
-        # built twice (a trial on a threaded part takes a second or two)
-        names = blend.blended_edges(info, groups[native])
-        if any(m not in names for n in names for m in info.chain(n)):
-            fillet_sets.compute(info.shape, spec, flat, refs2, features, features2)
-        return True
 
 
 def solid_base(body):
@@ -1940,6 +1902,13 @@ class BlendPanel(Panel):
             check_blend(kind, info, base, spec, groups, refs2, features, features2, route_only)
             return True
 
+        def whole(value):
+            self._put(spec, row, what, value)
+            return blend_beside.question(
+                kind, info.shape, base, copy.deepcopy(spec), groups, refs2, features, features2, route_only, True
+            )
+
+        works.whole = whole  # (all of it as one question to the program beside this one)
         return works
 
     def _sizes_key(self):
@@ -2244,10 +2213,31 @@ class BlendPanel(Panel):
         unit, keep = self._unit(what), self.info.shape
         others = list(others)
 
+        whole = getattr(works, "whole", None) or (lambda _value: None)
+
+        def beside(value):
+            """One size of the search. Built here, or asked beside this one: when OpenCASCADE may not come back from it,
+            and all of them once a build takes long, for the window to live."""
+            wanted = whole(value) if job.slow else None
+            asked = tries_outside.ask(*wanted[1]) if wanted is not None else None
+            if asked is not None:
+                return [(wanted[0], asked)]
+            with tries_outside.no_wait(lambda: whole(value)) as asked:
+                job.answers[value] = value_limits._safe(works)(value)
+            return asked
+
+        def said(about, answer):
+            if about.startswith(blend_beside.WHOLE) and answer.fits is not None:
+                job.answers[job.asked] = answer.fits
+            return blend_beside.heard(about, answer)
+
+        def built(value):
+            return job.answers[value] if value in job.answers else works(value)
+
         def steps(clock):
             return self.limits.find_steps(
                 key,
-                works,
+                built,
                 value,
                 good,
                 good_known=good_known,
@@ -2266,7 +2256,7 @@ class BlendPanel(Panel):
             self._limit_job = None
             self._limit_ended(row, what, source, key, value, limit, start, inputs)
 
-        job = value_limits.Background(steps, ended, key, self._limit_paused)
+        job = value_limits.Background(steps, ended, key, self._limit_paused, slow=self._took_long, beside=beside, said=said)
         job.row, job.what, job.value, job.progress = row, what, value, progress
         self._limit_job = job
         self.error = None
@@ -2601,6 +2591,7 @@ class BlendPanel(Panel):
     # -- preview --------------------------------------------------------------------------
     def schedule(self, settle=False):
         if not self._closed:
+            self._ok_clicked = False
             self._ok_allow(True)  # (something changed: a rebuild is coming)
             super().schedule(settle)
 
@@ -2620,7 +2611,70 @@ class BlendPanel(Panel):
             self._set_error(str(exc))
             self.show_status()
         finally:
-            self._hide_live()  # the exact solid (or the reason it fails) replaces it
+            if self._beside is None:
+                self._hide_live()  # the exact solid (or the reason it fails) replaces it
+
+    # -- a size OpenCASCADE may not come back from ---------------------------------------------
+    def _whole_question(self):
+        """All of the sizes now as one question to the program beside this one, or None."""
+        return blend_beside.question(
+            self.kind,
+            self.info.shape,
+            self.base,
+            copy.deepcopy(self.spec),
+            [list(group) for group in self.groups],
+            list(self.refs2),
+            self.features,
+            self.features2,
+            self._route_only(),
+        )
+
+    _beside = None  # what the program beside this one is asked now (value_limits.Heard)
+    _unsaid = False  # it could not say: it is made here, come what may
+    _ok_clicked = False  # meanwhile
+    _took_long = False  # a size took value_limits.SLOW_S
+
+    def _without_waiting(self, work, again=None):
+        """work(), which tries sizes. True when the program beside this one has to try one first: the window lives
+        meanwhile (Cancel too, and another size ends it), and then all is made anew by again() (None: the preview, or OK
+        when it was clicked)."""
+        self._drop_beside()
+        if self._unsaid or getattr(self, "_finishing", False):  # (finishing: another command starts)
+            self._unsaid = False
+            work()
+            return False
+        with tries_outside.no_wait(self._whole_question if again is None else None) as asked:
+            work()
+        if self._beside is not None:
+            return True  # (a preview within it waits already)
+        if not asked:
+            return False
+        about, question = asked[-1]
+        if self._closed:
+            question.drop()
+            return True
+        said = self.limits.note  # ("... does not fit: limited to ...", and that one is tried now)
+
+        def heard(answer):
+            self._beside = None
+            self._unsaid = not blend_beside.heard(about, answer)
+            self._took_long = self._took_long or answer.seconds > value_limits.SLOW_S
+            if self.limits.note == value_limits.TRYING:
+                self.limits.note = said
+            clicked, self._ok_clicked = self._ok_clicked, False
+            (self.accept if clicked else again or self._recompute)()
+
+        self._beside = value_limits.Heard(question, heard, about)
+        if again is None:
+            self._set_error(None)
+            self.limits.note = value_limits.TRYING
+            self.show_status()
+        return True
+
+    def _drop_beside(self):
+        beside, self._beside = self._beside, None
+        if beside is not None:
+            beside.cancel()
 
     def _uses_step(self):
         """Fission 180's own step builds this (or already holds it)."""
@@ -2656,17 +2710,21 @@ class BlendPanel(Panel):
         """Build the blend without touching the document; BlendError says why it fails.
         The same check as the search for the largest size that fits (check_blend)."""
         route_only = self._route_only()
-        robust = check_blend(
-            self.kind,
-            self.info,
-            self.base,
-            self.spec,
-            self.groups,
-            self.refs2,
-            self.features,
-            self.features2,
-            route_only,
-        )
+        worked = time.thread_time()
+        try:
+            robust = check_blend(
+                self.kind,
+                self.info,
+                self.base,
+                self.spec,
+                self.groups,
+                self.refs2,
+                self.features,
+                self.features2,
+                route_only,
+            )
+        finally:
+            self._took_long = self._took_long or time.thread_time() - worked > value_limits.SLOW_S
         if route_only:
             # built by another route than the kernel's one run (fillet_robust), or a size
             # FreeCAD's own step failed at although the kernel built it: FreeCAD's step
@@ -2680,6 +2738,9 @@ class BlendPanel(Panel):
     def _preview(self):
         if self._limit_searching() and not self._closed:
             return  # the search of the largest size that fits previews when it ends
+        self._without_waiting(self._preview_now)
+
+    def _preview_now(self):
         value_limits.busy(self, False)  # the preview after a search: this one
         if self._closed:
             return
@@ -2746,6 +2807,7 @@ class BlendPanel(Panel):
             kernel_blend.step_begins(self.target)
             # later steps (marker rolled back, or an earlier fillet edited) stay on their edges
             blend.recompute_keeping(self.doc, self.keep)
+            tries_outside.end_if_later()  # (a step in error for that says nothing of the size)
             self._built_for = self._sizes_key()
             if optimistic and not self._whole(self._target_ok()):
                 self._back_to_good()
@@ -2888,6 +2950,8 @@ class BlendPanel(Panel):
             items = blend.plain_items(self.kind, self.info, names, self.spec["sets"][row])
             if fillet_sets.dead(self.info.shape, items):
                 return False  # (never given to FreeCAD's own step)
+        if not self._harmless():
+            return False  # (tried first, beside this program: _trial)
         return (
             bool(getattr(self, "_good_last", False))
             and good is not None
@@ -2895,6 +2959,15 @@ class BlendPanel(Panel):
             and _alive(self.target)
             and not self._uses_step()
         )
+
+    def _harmless(self):
+        """OpenCASCADE surely comes back from the sizes now (FreeCAD's own step is about to be given them)."""
+        if self._uses_step():
+            return True  # (the step asks by itself)
+        row = self._native_row()
+        names = blend.blended_edges(self.info, self.groups[row])
+        items = blend.plain_items(self.kind, self.info, names, self.spec["sets"][row])
+        return not items or blend_beside.harmless(self.kind, self.info.shape, items)
 
     def _remember_good(self):
         target = self.target
@@ -3043,15 +3116,24 @@ class BlendPanel(Panel):
             good, good_known = self._good_size(row, what, key, size)
             if size <= good:
                 return
-            limit = self.limits.find(
-                key,
-                self._limit_works(row, what),
-                size,
-                good,
-                good_known=good_known,
-                unit=self._unit(what),
-                keep=self.info.shape,
-            )
+            found = []
+
+            def find():
+                found.append(
+                    self.limits.find(
+                        key,
+                        self._limit_works(row, what),
+                        size,
+                        good,
+                        good_known=good_known,
+                        unit=self._unit(what),
+                        keep=self.info.shape,
+                    )
+                )
+
+            if self._without_waiting(find, self._compute_hint):
+                return
+            limit = found[0]
             if limit is not None and self.error and self._error_for == self._sizes_key():
                 hint = value_limits.hint(limit, "hi", self._unit(what))
                 which = self._size_name(row, what)
@@ -3092,6 +3174,9 @@ class BlendPanel(Panel):
     def _show_status_text(self):
         if self.formula_error:
             self._say("⚠ " + self.formula_error)
+            return
+        if self._beside is not None and not self.error:
+            self._say("")  # (the size is being tried: the note says so)
             return
         now = self._sizes_key()
         if self.error and self._error_for is not None and self._error_for != now:
@@ -3419,14 +3504,16 @@ class BlendPanel(Panel):
             try:
                 if self._limit_searching():  # the search still running: its end now
                     with value_limits._WaitCursor():
-                        self._limit_job.finish()
+                        if self._without_waiting(self._limit_job.finish):
+                            self._limit_cancel()
                     self._timer.stop()
-                self._preview()
+                if self._beside is None:
+                    self._preview()
                 for _ in range(3):
                     # a rebuild asked for meanwhile (sizes held at the limit after a
                     # refusal of the ones before): OK makes the sizes the boxes hold
                     stale = self._built_for is not None and self._built_for != self._sizes_key()
-                    if not self._timer.isActive() and (self.error or not stale):
+                    if self._beside is not None or not self._timer.isActive() and (self.error or not stale):
                         break
                     self._timer.stop()
                     self._preview()
@@ -3434,6 +3521,9 @@ class BlendPanel(Panel):
                 self._accepting_limit = False
             if self._closed:
                 return False  # (Esc, or another command, ended the dialog while OK computed)
+            if self._beside is not None:
+                self._ok_clicked = True  # (a size is tried beside this program first: OK then)
+                return False
             self._show_sizes()
             obj = self.target
             if self.error or obj is None:
@@ -3523,6 +3613,7 @@ class BlendPanel(Panel):
         self._ok_allow(True)
         self._closed = True
         self._limit_cancel()
+        self._drop_beside()
         value_limits.busy(self, False)
         for timer in (self._events, self._hint):
             try:

@@ -10,7 +10,7 @@ import json
 
 import FreeCAD as App
 
-from .. import warn
+from .. import failed_steps, warn
 from . import build, design_files, finished, jointing, larger, now, placing, sets, store, values
 
 TOOLS = "Construction shapes"
@@ -94,7 +94,7 @@ class Design(jointing.Joints, design_files.Files):
             if step is None or (step["file"], step["line"]) in said:
                 continue
             said.add((step["file"], step["line"]))
-            why = (obj.getStatusString() or "").strip()
+            why = failed_steps.why(obj).strip()
             self.finding(step, "%s: the step %s is in error%s. The part is not whole: open that step, or change the line." % (
                 part["title"], obj.Label, ": " + why if why not in ("", "Valid", "Touched") else ""))  # fmt: skip
 

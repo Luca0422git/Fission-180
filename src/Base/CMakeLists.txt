@@ -216,6 +216,7 @@ SET(FreeCADBase_CPP_SRCS
     PyExport.cpp
     PyObjectBase.cpp
     PythonTypeExt.cpp
+    ReadAhead.cpp  # FISSION180: core-patches.md #69
     Reader.cpp
     Rotation.cpp
     RotationPyImp.cpp
@@ -283,6 +284,7 @@ SET(FreeCADBase_HPP_SRCS
     PyObjectBase.h
     PyWrapParseTupleAndKeywords.h
     PythonTypeExt.h
+    ReadAhead.h  # FISSION180: core-patches.md #69
     Reader.h
     Rotation.h
     ServiceProvider.h
