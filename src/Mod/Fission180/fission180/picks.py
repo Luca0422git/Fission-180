@@ -1916,13 +1916,20 @@ def _wait_for_ok(doc):
 def _behind_red(doc):
     """The names of what FreeCAD left out because a step before it failed. It is computed as soon as the recompute is
     over (timeline_ops.settle), and what was noted is for it too. (With one step in error in a design, what stood on
-    the steps and the bodies behind it went to other edges and faces without a word.)"""
+    the steps and the bodies behind it went to other edges and faces without a word.) So is the step in error itself
+    until it has the shape before it. (After a Stop that can be all that is left to do, and nothing is marked: a fillet
+    behind it stayed on the number of its edge, another edge by then; 2026-12-31.)"""
+    from . import timeline_ops as ops
+
     left, red = set(), False
     for obj in doc.Objects:
         if not obj.isValid():
             red = True
-        elif "Touched" in obj.State:
-            left.add(obj.Name)
+            if not ops._is_solid_step(obj) or ops.is_suppressed(obj) or ops.passed_on(obj):
+                continue
+        elif "Touched" not in obj.State:
+            continue
+        left.add(obj.Name)
     return left if red else set()
 
 

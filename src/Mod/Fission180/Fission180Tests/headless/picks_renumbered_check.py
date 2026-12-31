@@ -595,7 +595,7 @@ def stopped(then, after="Pocket", whole=False):
     return compute
 
 
-def _stop_after(doc, step):
+def _stop_after(doc, step, waits="Fillet"):
     from fission180 import in_pieces as pieces
     from fission180 import in_pieces_ui, picks
 
@@ -610,7 +610,7 @@ def _stop_after(doc, step):
         pieces.FIRST, pieces.PIECE_S = kept
     in_pieces_ui._after_stop(doc, False)  # (as in the window: it watches for Undo from then on)
     left = pieces.waiting(doc)
-    _print(gone is False and pieces.stopped(doc) and step not in left and "Fillet" in left, "stopped", left)
+    _print(gone is False and pieces.stopped(doc) and step not in left and waits in left, "stopped", left)
 
 
 def _block_again(doc):
@@ -773,6 +773,67 @@ def _all_undone(doc):
     _built_and_undone(doc)
     doc.redo()
     _print(not doc.getObject("Pad").Shape.isNull() and doc.getObject("Pad").Length.Value == 18, "redone", "")
+
+
+def red_behind_a_stop(gone):
+    """The marker is back at a cut in the block, a chamfer after it is in error for good, and a fillet stands on that. The block
+    changes and is stopped when all that is left to compute is in another body; then the marker goes to the end. The
+    chamfer is not tried again then, it only gets the shape before it: the fillet finds its edge on that, or not
+    (`gone`: its corner is cut off), and never takes the one that has its number now."""
+    from fission180 import in_pieces, in_pieces_ui, timeline_ops
+
+    doc = App.newDocument("RedBehindAStop")
+    doc.UndoMode = 1
+    try:
+        body = doc.addObject("PartDesign::Body", "Body")
+        block = body.newObject("PartDesign::FeaturePython", "Block")
+        Block(block)
+        block.Corners = [V(0, 5, 0), V(5, 0, 0), V(60, 0, 0), V(60, 30, 0), V(0, 30, 0)]
+        body.Tip = block
+        doc.recompute()
+        # (it has element names, made from the numbers of the block: they do not tell that these are others now)
+        cut = body.newObject("PartDesign::SubtractiveBox", "Cut")
+        cut.Length, cut.Width, cut.Height, cut.Placement.Base = 4, 4, 20, V(30, 15, -5)
+        doc.recompute()
+        for kind, name, size, corner in (
+            ("Chamfer", "Chamfer", "Size", V(0, 30, 5)),
+            ("Fillet", "Fillet", "Radius", V(60, 0, 5)),
+        ):
+            before = body.Tip
+            number = next(n for n, e in enumerate(before.Shape.Edges, 1) if (e.CenterOfMass - corner).Length < 1e-6)
+            step = body.newObject("PartDesign::" + kind, name)
+            step.Base = (before, ["Edge%d" % number])
+            setattr(step, size, 2)
+            body.Tip = step
+            doc.recompute()
+        other = doc.addObject("PartDesign::Body", "Other")
+        outside = other.newObject("PartDesign::SubShapeBinder", "Outside")
+        outside.Support = [(cut, ("Face1",))]
+        doc.recompute()
+        timeline_ops.remember_references(doc)
+        chamfer, fillet = doc.getObject("Chamfer"), doc.getObject("Fillet")
+        chamfer.Size = 45
+        timeline_ops.recompute(doc)
+        _print("Invalid" in chamfer.State and fillet.isValid(), "the chamfer is in error, the fillet is not", "")
+        in_pieces_ui.operate(doc, "Marker", lambda: timeline_ops.roll(doc, {"Body": "Cut"}, "Back"))
+        number = fillet.Base[1][0]
+        doc.openTransaction("Block")
+        start = [V(0, 5, 0), V(5, 0, 0), V(55, 0, 0), V(60, 5, 0)] if gone else [*NOTCHED, V(60, 0, 0)]
+        block.Corners = [*start, V(60, 30, 0), V(0, 30, 0)]
+        _stop_after(doc, "Chamfer", waits="Outside")
+        doc.commitTransaction()
+        in_pieces_ui.operate(doc, "Marker", lambda: timeline_ops.roll_to_end(doc))
+        timeline_ops.settle(doc)
+        _print(not in_pieces.stopped(doc) and "Invalid" in chamfer.State, "all is computed, the chamfer is in error", "")
+        picked = fillet.Base[1][0]
+        if gone:
+            _print(picked.startswith("?") and not fillet.isValid(), "its corner is gone, it says so", (number, picked))
+        else:
+            at = fillet.Base[0].Shape.getElement(picked).CenterOfMass if picked[:1] != "?" else None
+            right = at is not None and (at - V(60, 0, 5)).Length < 1e-6 and fillet.isValid()
+            _print(right and picked != number, "it is on its corner, which has another number", (number, picked, at))
+    finally:
+        App.closeDocument(doc.Name)
 
 
 def rim(what, kind, way, delete=False, one_arc=False, nameless=False):
@@ -997,6 +1058,11 @@ def main():
                 rim(what, kind, way, **how)
             except Exception as exc:
                 _print(False, "%s: ran" % what, repr(exc))
+    for gone in (True, False):
+        try:
+            red_behind_a_stop(gone)
+        except Exception as exc:
+            _print(False, "a step in error, behind it after a Stop: ran", repr(exc))
     undo_fast.install()
     for what, first in (("stopped twice, Undo, Redo", False), ("stopped, Undo, Redo", True)):
         try:
