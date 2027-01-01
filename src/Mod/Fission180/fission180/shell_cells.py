@@ -23,7 +23,7 @@ import time
 import FreeCAD as App
 import Part
 
-from . import edge_kind, flat_faces, inside_solid, merge_faces, near_faces, shape_box
+from . import edge_kind, flat_faces, inside_solid, merge_faces, near_faces, seam_edges, shape_box
 
 KINDS = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
 MOST_FACES = 60
@@ -35,8 +35,13 @@ FAR = 3.0  # wall thicknesses from an inside corner in which its two walls may s
 REACH = 2.6  # wall thicknesses that a moved face is larger than its own all round
 SAME = 1e-7  # mm, or the sine of an angle
 WEIGHED = 5e-4  # of a volume: FreeCAD's own is up to 0.03 % off where two round walls cross (its pieces' are nearer)
+IN_GROUPS, WITH_CARE = "in groups", "with care"  # (among the ways of cutting: not all of it at once, shell_groups)
 NEARLY = 1e-3  # mm: how exactly a wall is measured
 MOST_MEASURED = 400  # faces of a part whose wall is measured all round
+
+
+class AllWall(Exception):
+    """The walls meet everywhere: nothing of the part is hollow."""
 
 
 def _same_surface(one, other, kind):
@@ -245,8 +250,9 @@ class _Faces:
                 if edge_kind.is_degenerate(edge) or any(same.isSame(edge) for same, _face in found[:i]):
                     continue
                 others = [(same, other) for same, other in found[i + 1 :] if same.isSame(edge)]
-                if others and others[0][1].isSame(face):
-                    continue  # (a seam)
+                if (others and others[0][1].isSame(face)) or seam_edges.is_seam(edge, face):
+                    continue  # (or it was thought to end at an open face: a cone went on far past its end, a wall 0.4 mm
+                    # too thick beside a drilled hole's tip; random part 769 of seed 22)
                 middle = (edge.FirstParameter + edge.LastParameter) / 2.0
                 at, along, sides = edge.valueAt(middle), edge.tangentAt(middle), []
                 step = min(1e-2, edge.Length / 100.0)
@@ -354,8 +360,18 @@ def _is_wall(piece, faces, asked=1):
 
 
 def _patches(groups, wall, reach):
-    made = [_moved_surface(*group, wall, reach) for group in groups]
-    return [patch for patch in made if patch is not None]
+    """[(the moved face, the box in which it matters)]: beyond FAR walls from the face it belongs to no piece asks for it
+    (_Faces.tells), and it would only cut the whole part into more and more pieces."""
+    made = [(_moved_surface(*group, wall, reach), _around(group[3], FAR * wall + 0.37)) for group in groups]
+    return [(patch, box) for patch, box in made if patch is not None]
+
+
+def _around(faces, more):
+    box = App.BoundBox()
+    for face in faces:
+        box.add(shape_box.roomy(face))
+    box.enlarge(more)
+    return box
 
 
 def _whole(cut, solid):
@@ -366,7 +382,7 @@ def _whole(cut, solid):
 def _cut_at_once(solid, patches):
     if not patches:
         return None
-    cut = [p for q in solid.generalFuse(patches)[1][0] for p in q.Solids]
+    cut = [p for q in solid.generalFuse([patch for patch, _box in patches])[1][0] for p in q.Solids]
     return cut if _whole(cut, solid) else None
 
 
@@ -374,18 +390,19 @@ def _cut_in_turn(solid, patches):
     """One face after the other, each right through the part. (All at once sometimes gives the part back uncut: two
     holes that overlap.)"""
     cut = [solid]
-    for patch in patches:
-        cut = [p for piece in cut for p in _parted(piece, patch)]
+    for patch, near in patches:
+        cut = [p for piece in cut for p in _parted(piece, patch, near)]
         if len(cut) > MOST_PIECES:
             return None
     return cut if _whole(cut, solid) else None
 
 
-def _parted(piece, patch, halvings=None):
-    """`piece` cut along `patch`: [its parts]. OpenCASCADE misses some of these cuts, where two round walls cross at an
+def _parted(piece, patch, near, halvings=None):
+    """`piece` cut along `patch`, if it comes into the box `near`: [its parts]. OpenCASCADE misses some of these cuts, where two round walls cross at an
     unlucky angle; with `halvings` such a piece is cut once more with the seam of the round face in another place, then
     cut across first, that often: its halves come apart."""
-    if not shape_box.roomy(piece).intersect(shape_box.roomy(patch)):
+    box = shape_box.roomy(piece)
+    if not box.intersect(near) or not box.intersect(shape_box.roomy(patch)):
         return [piece]
     for turn in (0.0,) if halvings is None else (0.0, 57.0, 133.0, 211.0):
         two = [p for q in piece.generalFuse([_turned(patch, turn)])[1][0] for p in q.Solids]
@@ -396,8 +413,8 @@ def _parted(piece, patch, halvings=None):
             middle = _through_its_middle(patch, piece) if halvings == HALVINGS else []
             halves = [piece]
             for knife in middle:
-                halves = [p for half in halves for p in _parted(half, knife)]
-            return [p for half in (halves if middle else _halves(piece)) for p in _parted(half, patch, halvings - 1)]
+                halves = [p for half in halves for p in _parted(half, knife, near)]
+            return [p for half in (halves if middle else _halves(piece)) for p in _parted(half, patch, near, halvings - 1)]
     return two if len(two) > 1 else [piece]
 
 
@@ -518,15 +535,15 @@ def _halves(piece):
 def _cut_with_care(solid, patches):
     """As _cut_in_turn, each cut looked at, and made in halves where it was missed: the longest way."""
     cut = [solid]
-    for patch in patches:
-        cut = [p for piece in cut for p in _parted(piece, patch, HALVINGS)]
+    for patch, near in patches:
+        cut = [p for piece in cut for p in _parted(piece, patch, near, HALVINGS)]
         if len(cut) > MOST_PIECES:
             return None
     return cut if _whole(cut, solid) else None
 
 
 def _planes_first(patches):
-    return sorted(patches, key=lambda patch: flat_faces.kind(patch) != "Plane")
+    return sorted(patches, key=lambda patch: flat_faces.kind(patch[0]) != "Plane")
 
 
 def _ways(solid, groups, wall):
@@ -534,7 +551,9 @@ def _ways(solid, groups, wall):
     not cut, or not valid, for faces that touch; the same faces in another order cut it. No new way is
     begun after LONGEST seconds."""
     begun = time.perf_counter()
+    yield IN_GROUPS
     yield _cut_at_once(solid, _patches(groups, wall, REACH * wall + 0.37))
+    yield WITH_CARE
     patches = _patches(groups, wall, solid.BoundBox.DiagonalLength)
     for order in (list, lambda these: these[::-1], _planes_first, None):
         if time.perf_counter() - begun > LONGEST:
@@ -544,7 +563,10 @@ def _ways(solid, groups, wall):
 
 def pieces(solid, kept, wall):
     """([the pieces of `solid` that are wall], [those that are hollow]) for a wall of `wall` inside its faces `kept`, one
-    way of cutting it up after the other: those that cannot be told apart are left out."""
+    way of cutting it up after the other: those that cannot be told apart are left out. (The walls are [] where only the
+    hollow is known: shell_groups.) Raises AllWall when nothing is hollow."""
+    from . import shell_groups
+
     if len(solid.Faces) > MOST_FACES or any(flat_faces.kind(f) not in KINDS for f in kept):
         return
     faces = None
@@ -552,6 +574,13 @@ def pieces(solid, kept, wall):
         if cut is None:
             continue
         faces = faces or _Faces(kept, wall)
+        if cut in (IN_GROUPS, WITH_CARE):
+            found = shell_groups.hollow(solid, faces, cut is WITH_CARE)
+            if found:
+                yield [], found
+            elif found is not None:
+                raise AllWall()
+            continue
         found = _sorted_out(solid, cut, faces)
         if found is not None and found[1]:
             yield found
@@ -653,7 +682,7 @@ def shelled(solid, kept, wall):
     for walls, hollow in pieces(solid, kept, wall):
         want = whole - sum(piece.Volume for piece in hollow)
         for cut in (lambda: at_once(solid, hollow), lambda: one_by_one(solid, hollow), lambda: as_one(solid, hollow),
-                    lambda: merge_faces.refined(walls[0].multiFuse(walls[1:]))):
+                    lambda: merge_faces.refined(walls[0].multiFuse(walls[1:])) if walls else solid.cut(hollow[::-1])):
             try:
                 made = cut()
             except Exception:

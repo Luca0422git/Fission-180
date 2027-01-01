@@ -51,6 +51,17 @@ def in_panel(name):
     return sketch_panel_buttons.find(tool().panel, name)
 
 
+def _brightest(button):
+    """How bright the word on a button is drawn (0 to 255; its frame left out)."""
+    picture = button.grab().toImage()
+    edge = 4
+    return max(
+        picture.pixelColor(x, y).lightness()
+        for x in range(edge, picture.width() - edge)
+        for y in range(edge, picture.height() - edge)
+    )
+
+
 def arrow():
     a = tool().arrows.items.get("distance")
     return a if a is not None and a.attached else None
@@ -199,6 +210,7 @@ def a_inside():
     said = agree("A", -3.0)
     h.check("A: -3: both boxes, the preview and the arrow are 3 mm inside", not said, said)
     h.check("A: OK can make it", in_panel("Fission180OffsetOK").isEnabled())
+    s["ok bright"] = _brightest(in_panel("Fission180OffsetOK"))
     h.shot("A-inside")
     st.enter()
 
@@ -301,6 +313,7 @@ def d_zero():
 def d_is_zero():
     h.check("D: 0: no offset, both boxes say 0", not agree("D", 0.0), agree("D", 0.0))
     h.check("D: OK is greyed", not in_panel("Fission180OffsetOK").isEnabled())
+    h.check("D: ... and looks it", _brightest(in_panel("Fission180OffsetOK")) < s["ok bright"] - 60, s["ok bright"])
     message = tool().panel.message
     h.check("D: the panel says why", message.isVisible() and "distance is 0" in message.text(), message.text())
     h.shot("D-zero")

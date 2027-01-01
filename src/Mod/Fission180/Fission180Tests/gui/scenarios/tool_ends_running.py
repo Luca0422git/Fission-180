@@ -14,7 +14,10 @@ D  FreeCAD's 2-Point Rectangle, then the ribbon's Measure: the Rectangle has end
    again: Measure has closed, the Rectangle runs. Esc ends it.
 E  The sketch finished: I shows the ruler, E closes Measure, opens Extrude and the pointer is the plain arrow.
    I again: Extrude has closed. Then Extrude and the ribbon's Properties: Extrude has closed.
+F  What is being drawn is kept by a command that is none of the sketch's own, as by Finish Sketch: a spline of three
+   points and then Measure, and another and then E for Extrude. L in its place drops it, as Esc does.
 """
+import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
@@ -174,9 +177,65 @@ def e_properties():
     h.check("...nothing else is open", not Gui.Control.activeDialog())
 
 
+def splines():
+    obj = session().sketch if session() is not None else App.ActiveDocument.getObject(NAME[0])
+    return len([g for g in obj.Geometry if "BSpline" in g.TypeId])
+
+
+NAME = []
+
+
+def spline_from(x0, y):
+    def spline():
+        run("Fit Point Spline", "sketch")
+        h.settle("the spline tool")
+        for x, off in ((0, 0), (6, 1.5), (12, 0)):
+            h.click(App.Vector(x0 + x, y + off, 0))
+            h.settle("a point of the spline")
+
+    return spline
+
+
+def f_sketch():
+    Gui.Control.closeDialog()
+    t.setup()
+
+
+def f_measure():
+    NAME[:] = [session().sketch.Name]
+    h.press("i")
+
+
+def f_kept():
+    h.check("F: the spline that was being drawn is made when Measure opens", splines() == 1, splines())
+    h.check("...and Measure is open", measure() is not None)
+    NAME.append(len(session().sketch.Geometry))  # (with the points the spline goes through)
+
+
+def f_line():
+    h.press("l")
+
+
+def f_dropped():
+    h.check("L drops a spline that is being drawn", splines() == 1, splines())
+    h.check("...no point of it is left", len(session().sketch.Geometry) == NAME[1], (len(session().sketch.Geometry), NAME[1]))
+    h.press(QtCore.Qt.Key_Escape)
+    h.press(QtCore.Qt.Key_Escape)
+
+
+def f_extrude():
+    h.press("e")
+
+
+def f_extruding():
+    h.check("E keeps the spline that was being drawn", splines() == 2, splines())
+    h.check("...and the sketch is closed", session() is None)
+
+
 h.run(
     "tool_ends_running",
     [t.setup, a_fillet, a_measure, a_ended, b_pan, c_line, c_ended, d_rectangle, d_measure, d_ended, d_again, e_finish,
-     e_measure, e_ruler, e_extrude, e_closed, e_properties],
+     e_measure, e_ruler, e_extrude, e_closed, e_properties, f_sketch, spline_from(5, -5), f_measure, f_kept, spline_from(25, -5),
+     f_line, f_dropped, spline_from(5, 34), f_extrude, f_extruding],
     paced_by="state",
 )

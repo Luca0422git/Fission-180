@@ -683,7 +683,10 @@ def make_way_for(name):
 
             session = sketch_mode.current()
             if session is not None and not _own_tool_running(session, name):
-                session.give_way()
+                if _is_sketch_command(name):
+                    session.give_way()
+                else:  # (Extrude with a spline being drawn: the spline is made, as by Finish Sketch)
+                    session.make_way()
             if name not in measure_ui.COMMANDS:  # (I again: a new measurement)
                 measure_ui.end_in_sketch()
         except Exception as exc:

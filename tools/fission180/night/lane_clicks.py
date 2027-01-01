@@ -275,14 +275,16 @@ class Lane:
             shape["corners"] = [list(min(ends, key=lambda q: math.dist(q, p))) for p in points]
         if self.tied(before):
             shape["tied"] = True
+        if self.tied(before, axes=True):
+            shape["held"] = True
 
     @staticmethod
-    def tied(before):
-        """What was drawn since the sketch had `before` curves snapped to an edge of the part, and goes along with it:
-        recipes.carries_along."""
+    def tied(before, axes=False):
+        """What was drawn since the sketch had `before` curves snapped to an edge of the part (or to an axis), and goes along
+        with it: recipes.carries_along."""
         pairs = [pair for c in h.in_sketch().Constraints
                  for pair in ((c.First, c.Second), (c.First, c.Third), (c.Second, c.Third)) if min(pair) > -2000]
-        return any(min(pair) <= -3 and max(pair) >= before for pair in pairs)
+        return any((min(pair) < 0 if axes else min(pair) <= -3) and max(pair) >= before for pair in pairs)
 
     def _must(self, ok, words):
         if not ok:

@@ -1410,6 +1410,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   compared the finished shape that stood in for the part, and that matched.
 - **Two solids that touch along a line can be a body that nothing can be joined to** ("Null shape", also with a tolerance). Try it with a
   block far away (`partdown/touching.py`); a thousandth of a millimetre of overlap cures it.
+- **Areas that touch are one outline** (2027-01-01): a step noted each of its sketch areas by itself. One that vanished under a changed size never came back, and a
+  shape that grew over an edge kept one piece of itself. `sketch_area_id._plan` now notes what was picked and the outline the areas make together. Only
+  parts made by hand showed it: the tools take the whole sketch. And a Shell that refuses may stand on a wrong step before it: look at the volumes of
+  the steps before looking at the Shell.
 - **A sketch area that FreeCAD marks `?InternalFace2` on opening** is found again by `sketch_area_id.heal`: before anything is computed,
   or the step fails and stays red.
 - **A progress window costs a drawing of the whole 3D view each time it is looked at.** Long work holds the view and the panels still
@@ -1636,6 +1640,17 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **OpenCASCADE's merges change the part they are given.** `UnifySameDomain` and `removeSplitter` move curves that the result shares with earlier steps, and with
   shapes kept for later (a thread's cutter). They get a copy: `merge_faces.own_copy`. Not `copy(True)` by itself: it gives every face a surface of its own, and
   `UnifySameDomain` joins the pieces of a free-form wall only when they lie on the very same one. Not `copy(False)`: it shares the curves.
+- **`BoundBox` of a part that was drawn on the screen can be a little too small** where it is round (it then comes from the triangles). What is cut or filled up to a part's box takes
+  `shape_box.roomy`. Coaxial and parallel cones are what OpenCASCADE's cuts get wrong most: a cone as a free-form face is cut right.
+- **"The same volume" does not mean "nothing changed"** (two bevels, one adds what the other takes off): compare the centre of mass too (`ai/executor.Solid.moment`). And when the
+  meaning of an AI tool's argument changes, the planner that makes the same calls from a given part must follow (`recognize_core.front_plan`).
+- **A Shell whose walls meet under the opening is a sealed hollow:** valid, its walls nowhere too thin, and wrong. `shelling._nothing_opened` looks whether the faces taken away
+  are still there. When Shell learns to make more parts, the tests that need a wall nobody can make break: they use an oval foot now.
+- **`distToShape` can miss a spot inside a flat face:** ask the edge's orientation which side of it the face is on. A vertex in the middle of a smooth edge is no corner.
+- **A pick that had every piece of a face takes every piece** when an edit cuts the face anew (`some_picks.py`), not the one that looks most like the old one.
+- **The 3D view's pointer sits on `Gui::View3DInventorViewer`,** and FreeCAD puts its own arrow back after every pan or orbit: a pointer of Fission's own is set again
+  (`sketch_cursor.ArrowPointer`). "No tool runs" is `sketch_cursor.at_rest`, not "the arrow is FreeCAD's".
+- **A window that has just opened may not have the keyboard yet:** a test that types into it settles first. Enter went to the window behind, and the Save window stayed.
 - **How to see that a boolean went wrong when its result counts as valid** (`cut_guard.py`): an edge that belongs to one face only; the middle of a new face that lies inside a
   tool, or outside the base. What helped: one tool after the other, or a round tool in two halves along its length. FreeCAD's automatic tolerance grows with
   the size of the tool (10 x its diagonal x 1e-7): a long tool can take too much with nothing else wrong.

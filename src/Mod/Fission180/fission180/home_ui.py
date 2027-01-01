@@ -51,6 +51,7 @@ LOCATE_PICKER = None  # tests: a function returning the path Locate... picks
 # QUEST HOOK (fission180/quest_shell.py sets it on the Quest; empty on a PC): the object names of the page's
 # parts that cannot work there (quest_shell_core.HOME_LEFT_OUT), not shown.
 LEAVE_OUT = ()
+HERE = "computer"  # (the same kind of hook: "headset" on the Quest, "device" on a phone or tablet): "This computer"
 
 _state = {"sub": None, "watch": None, "on": False, "loader": None, "refresh": None}
 
@@ -879,7 +880,7 @@ class HomeView(QtWidgets.QWidget):
             else:
                 _finish_unfinished_saves(root)
                 tiles = self._place_tiles(root, locations_core, locations_ui)
-            title = place["name"]
+            title = "This %s" % HERE if local else place["name"]
             if not local and status == locations_core.OFFLINE:
                 title += "  · Offline"
             found.append((location_id, title, "folder", root, tiles, empty))
@@ -889,7 +890,7 @@ class HomeView(QtWidgets.QWidget):
         # documents. but they are not")
         others = self._elsewhere_tiles(state, known)
         if others:
-            found.append((ELSEWHERE, "Elsewhere on this computer", "folder", "", others, ""))
+            found.append((ELSEWHERE, "Elsewhere on this %s" % HERE, "folder", "", others, ""))
         return found
 
     def _place_tiles(self, root, locations_core, locations_ui):
@@ -930,7 +931,7 @@ class HomeView(QtWidgets.QWidget):
                     path=path,
                     name=entry["name"],
                     where="in %s" % _folder_words(path),
-                    tip="Saved outside This computer's folder, in:\n%s" % path,
+                    tip="Saved outside This %s's folder, in:\n%s" % (HERE, path),
                     root="",
                     search="%s %s" % (entry["name"], path),
                 )

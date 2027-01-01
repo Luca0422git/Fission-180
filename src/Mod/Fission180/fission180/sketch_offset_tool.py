@@ -19,7 +19,7 @@ Here:
   zero control that way"): a blue arrow on the offset drags the distance; a number typed (the
   box by the arrow, or Distance in the panel) sets it; a click (or a drag) off the curves puts
   the offset through that point.
-- The distance has a sign (Luca, 2027-01-01: "it has no negative ... after i drag it all the
+- The distance has a sign (reported 2026-12-31: "it has no negative ... after i drag it all the
   way to zero and go past it, it just start counting back up. that is NOT how a cad program
   should be working"). More than 0 is the side the arrow starts on (the right of an open
   chain, outside a closed one), less than 0 the other side (inside). It is one number: the
@@ -875,8 +875,8 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.ok = QtWidgets.QPushButton("OK")
         self.ok.setObjectName("Fission180OffsetOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
-        # (Dark and Light draw a push button that cannot be clicked like any other: its word
-        # is greyed here, so a distance of 0 shows that there is nothing to make)
+        # (Dark and Light draw a push button that cannot be clicked like any other, and these two looks must not change
+        # without Luca's word: its word is greyed here, so a distance of 0 shows that there is nothing to make)
         self.ok.setStyleSheet(
             "QPushButton:disabled { color: %s; }" % theme.palette().get("disabled", "#7d8593")
         )

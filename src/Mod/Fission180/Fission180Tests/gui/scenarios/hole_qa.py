@@ -3,9 +3,10 @@
 
 Path 1, beginner: H with nothing selected, OK, Enter over the view, a click on the empty
         background, Esc. Nothing is made, nothing is left in the undo history.
-Path 2, wrong order: Counterbore and its sizes typed before any pick, then an edge clicked
-        before a face, then the face: the hole has the typed sizes. Enter over the 3D view
-        finishes it (Fusion: Enter is OK).
+Path 2, wrong order: Counterbore and its sizes typed before any pick, then a click that lands
+        on an edge: the hole takes the face under the pointer (only a face can be picked first,
+        as in Fusion). A click on the face moves it there, with the typed sizes. Enter over the
+        3D view finishes it (Fusion: Enter is OK).
 Path 3, Esc in the middle of picking (face and a reference edge picked): the part is as it
         was, nothing selected, the next H starts empty. Ctrl+Z, H, Esc, Ctrl+Y: the Redo list
         survives a dialog closed without a change.
@@ -31,6 +32,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore
 
+from fission180 import hole
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
@@ -153,8 +155,8 @@ def p2_nothing_yet():
 
 def p2_edge_first():
     p = panel()
-    h.check("P2 an edge first places nothing", p is not None and p.target is None)
-    h.check("P2 the dialog says to click a face first", "face" in msg().lower(), msg())
+    h.check("P2 a click on an edge takes the face under the pointer", p is not None and p.target is not None, msg())
+    h.check("P2 it is not taken for a reference", p is not None and p.target is not None and not hole.references(p.target), msg())
     h.check("P2 nothing left selected", not Gui.Selection.getSelectionEx())
     h.click(P2)
 

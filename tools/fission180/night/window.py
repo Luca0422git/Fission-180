@@ -10,6 +10,7 @@ import time
 
 sys.path.insert(0, os.environ["NIGHT"])
 
+import FreeCAD as App  # noqa: E402
 import lane_clicks  # noqa: E402
 import one  # noqa: E402
 import sums  # noqa: E402
@@ -60,6 +61,11 @@ def ended(what, faults):
     say(recipe=now["key"], stage=what, faults=faults, seconds=round(time.time() - now["began"], 2), drawn=now["recipe"])
     if faults:
         h.shot("%s-wrong" % now["key"].replace("/", "-"))
+        kept = os.path.join(os.environ["FISSION180_SMOKE_OUT"], "%s-wrong.FCStd" % now["key"].replace("/", "-"))
+        try:  # (the design as it stood, to look into)
+            App.ActiveDocument.saveCopy(kept)
+        except Exception as why:
+            say(recipe=now["key"], stage="doing", what="not kept: %s" % why)
         say(stage="closed")
         return
     b.close_front()

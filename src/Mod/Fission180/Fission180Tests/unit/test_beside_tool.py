@@ -25,7 +25,8 @@ class BesideTool(unittest.TestCase):
     def test_what_only_looks_goes_beside_it(self):
         for name in ("Std_ViewFitAll", "Std_ViewTop", "Fission180_LookAt", "Fission180_Pan", "Fission180_ZoomWindow",
                      "Fission180_OrbitFree", "Fission180_StyleWireframe", "Fission180_ShowProfile", "Fission180_ToggleBrowser",
-                     "Fission180_SelectFilterEdges", "Fission180_SelectOther", "Fission180_Save", "Std_Save"):
+                     "Fission180_SelectFilterEdges", "Fission180_SelectOther", "Fission180_Save", "Std_Save",
+                     "Fission180_FinishSketch"):  # (it is OK for the tool that runs: a spline being drawn is made)
             self.assertTrue(beside_tool.stays(name), name)
 
     def test_no_tool_of_the_sketch_tab_stays(self):

@@ -69,12 +69,15 @@ def apply(steps, edit):
 
 def carries_along(steps, edit):
     """This change may move the outline of a later step that was drawn onto an edge of the part (lane_clicks: "tied"), as
-    in Fusion: the calculated part would leave it where it is."""
+    in Fusion: the calculated part would leave it where it is. An outline that touches an axis or an edge ("held") goes on
+    touching it when its own size changes: a rectangle 22 wide whose side came to lie on the axis grows away from it."""
     name = next((edit[how] for how in ("set", "off", "on", "delete") if how in edit), None)
     names = [step["id"] for step in steps]
     if name not in names:
         return False
     k = names.index(name)
+    if steps[k].get("shape", {}).get("held") and any(key.startswith("shape.") for key in edit.get("to", ())):
+        return True
     tied = [step for step in steps[k + 1:] if step.get("tied") or step.get("shape", {}).get("tied")]
     if set(edit.get("to", ("",))) == {"distance"}:  # (an outline drawn from the same side does not see it)
         tied = [step for step in tied if step.get("plane", steps[k]["plane"]) != steps[k]["plane"]]
@@ -140,7 +143,7 @@ def profile(steps, step, stop=None):
     """g(u, v) of an extrude's outline with its upright corners rounded: the distance to its side faces. stop: only by
     the steps before that one."""
     g2 = sums.flat(step["shape"])
-    outside, inside = [], []
+    outside, inside = [], {}
     for corner in steps:
         if corner["id"] == stop:
             break
@@ -148,13 +151,17 @@ def profile(steps, step, stop=None):
             points = sums.outline(step["shape"])
             make = sums.corner_round if corner["kind"] == "round" else sums.corner_bevel
             for k in corner["corners"]:
-                g, out, _reach = make(points, k, corner["size"])
-                (outside if out else inside).append(g)
+                g, out, reach = make(points, k, corner["size"])
+                if out:
+                    outside.append(g)
+                else:
+                    inside[k] = (g, reach)
+    others = {k: sums.but_corner(points, k, inside) for k in inside}
 
     def whole(u, v):
         value = g2(u, v)
-        for g in inside:
-            value = np.maximum(g.below(u, v, value), g(u, v))
+        for k, (g, _reach) in inside.items():
+            value = np.maximum(g.below(u, v, value, others[k](u, v)), g(u, v))
         for g in outside:
             value = np.minimum(value, g(u, v))
         return value
@@ -717,6 +724,9 @@ def _depth(steps, step):
     return high - low
 
 
+SIDE = 120  # points on each side of a rim (a notch of 3.5 mm in a side of 93 lay between two of 20: part 22/192)
+
+
 def _rim(steps, step, count=72):
     """Points round a rim, with the ways inward along the level face (na) and down the side face (nb)."""
     of = by_id(steps, step["of"])
@@ -740,10 +750,10 @@ def _rim(steps, step, count=72):
                 return None, None, None
             made, na = [], []
             for a, b in zip(points, points[1:] + points[:1]):
-                t = np.linspace(0.12, 0.88, 20)
+                t = np.linspace(0.12, 0.88, SIDE)
                 made.append(np.stack([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], axis=1))
                 (dx, dy) = sums._unit(a, b)
-                na.append(np.tile((-dy, dx), (20, 1)))
+                na.append(np.tile((-dy, dx), (SIDE, 1)))
             uv, nuv = np.concatenate(made), np.concatenate(na)
             P = sums.world(plane, uv[:, 0], uv[:, 1], np.full(len(uv), level))
             return P, sums.world(plane, nuv[:, 0], nuv[:, 1], np.zeros(len(uv))), sums.world(

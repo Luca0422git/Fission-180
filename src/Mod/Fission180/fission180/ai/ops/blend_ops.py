@@ -54,12 +54,22 @@ def _broken(builder, what):
         raise BuildError("%s: these steps broke: %s" % (what, ", ".join(broken)))
 
 
+def _needs_own(kind, base, info, refs, options):
+    """Is this a size that only Fission 180's own step holds, not FreeCAD's (fillet_robust)? Raises BlendError when
+    nothing builds it. The dialogs switch to that step; the AI's edit said "too big" of a 1.5 mm round that the Fillet
+    dialog makes (random part 837 of seed 22)."""
+    from fission180 import blend, fillet_robust
+
+    with fillet_robust.source(base):
+        blend.check_build(kind, info, refs, options)
+        return bool(fillet_robust.used())
+
+
 def op_blend_insert(self, step):
     from fission180 import blend
 
     kind = step["kind"]
     base = self._tip()
-    info = blend.ShapeInfo(base.Shape)
     refs = _picks(base.Shape, step)
     if not refs:
         raise BuildError(
@@ -68,10 +78,8 @@ def op_blend_insert(self, step):
         )
     options = _options(kind, step)
     try:
-        # the dialog refuses what fails here; FreeCAD's own step is made, so a size only
-        # Fission 180's own route builds (a face used up exactly, fillet_robust) is refused
-        # here too, in words, instead of a broken step afterwards (wave 7, fix-1's finding)
-        blend.check_plain(kind, info, refs, options)
+        # what fails is refused here, in words, instead of a broken step afterwards
+        # (wave 7, fix-1's finding)
         feature = blend.insert(self.body, base, refs, kind, options, step["id"])
     except blend.BlendError as exc:
         raise BuildError("blend_insert %r: %s" % (step["id"], exc))
@@ -95,11 +103,15 @@ def op_blend_edit(self, step):
     options.update(step.get("set", {}))
     keep = blend.References(self.body, target)
     try:
-        blend.check_plain(kind, info, refs, options)  # (see op_blend_insert)
+        own = _needs_own(kind, base, info, refs, options)
     except blend.BlendError as exc:
         raise BuildError("blend_edit %r: %s" % (step["target"], exc))
     blend.set_refs(target, base, blend.base_subs(info, refs))
     blend.apply(target, options)
+    if own:
+        from fission180 import fillet_sets
+
+        target = self.objects[step["target"]] = fillet_sets.rescue(target) or target  # (in its place in the timeline)
     blend.recompute_keeping(self.doc, keep)
     _broken(self, "blend_edit %r" % step["target"])
     return target

@@ -416,7 +416,7 @@ def bring_back(obj):
     pool = refind.pool_of(linked.Shape, linked)
     left, back = [], []
     for row in rows:
-        taken = {curves._element(s) for s in subs + [b[0] for b in back]}
+        taken = {curves._element(s) for s in [s for s in subs if not _is_lost(linked, s)] + [b[0] for b in back]}
         found = pattern_copies.find_again(linked, pool, row[1], taken)
         if found.name is not None and found.why in (refind.SAME, refind.MADE):
             back.append((found.name, row))
@@ -463,7 +463,7 @@ def every_piece(obj, records):
     top open in a Shell: made thinner until a hole through its sides broke out of the top, one half was in three pieces at
     another height, FreeCAD knew none of them by name, and the Shell kept only the other half open. Random parts,
     2026-12-31.) Not for a set whose first edge says how the others are meant."""
-    from . import refind
+    from . import pattern_copies, refind
 
     if not handles(obj) or not records:
         return False
@@ -482,10 +482,18 @@ def every_piece(obj, records):
             if not made or rec.get("cp") or not (rec.get("al") or len(same) == rec.get("mc")):
                 continue
             there = refind.every_piece(pool, rec)
-            if not set(there) - {curves._element(sub) for sub in group}:
+            if len(there) == 1 and rec.get("mc") == 1:
+                continue  # (it never was in pieces: refind had this one before it, and said that it is another)
+            if not all(pattern_copies.on_its_copy(linked, one, rec) for one in there):
+                continue  # (a pattern's copies are made by the same curves: a chamfer went on to the next hole)
+            # (a lost pick's number is no name: the top in one piece again had the number one of its halves had had, and
+            # the Shell that opened both was red. Part 22/330, 2027-01-01)
+            if not set(there) - {curves._element(sub) for sub in group if not _is_lost(linked, sub)}:
                 continue
             group[:] = [
-                sub for at, sub in enumerate(group) if at not in same and curves._element(sub) not in there
+                sub
+                for at, sub in enumerate(group)
+                if at not in same and (_is_lost(linked, sub) or curves._element(sub) not in there)
             ] + there
             changed = True
             break  # (`recs` are no longer in the order of `group`; the next one is looked at in the next round)

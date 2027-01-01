@@ -2705,6 +2705,8 @@ def _piece_by_piece(solid, faces, opts, join):
         return None
     except LeftLoose:
         raise
+    except shell_cells.AllWall:
+        raise ShellError(too_thick("inside", inside)) from None
     except Exception:
         return None
 

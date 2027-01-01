@@ -30,8 +30,11 @@ reopened  one design with an Extrude (18 areas), a Revolve (2 areas), a Sweep (1
           follows, to volumes worked out by hand; saved and opened once more
 large     areas of hundreds of lines and arcs: the quicker way to work them out finds the same
 crank     a design whose links FreeCAD marks as lost while it reads the file (heal)
+outline   several areas that touch, extruded: one of them vanishes under a changed size and comes back, or the outline
+          they make together grows over other curves: it stays that outline, and the areas picked come back
 """
 
+import json
 import math
 import os
 import tempfile
@@ -776,10 +779,146 @@ def large():
         App.closeDocument(doc.Name)
 
 
+# -- the outline that several areas make together ------------------------------------------------------
+def _crossed(name, high=20.0, across=8.0):
+    """A rectangle 20 wide and `high`, its middle 5 up, and a second one 60 wide and `across` round the origin:
+    what the tester's boss over the edge of a pocket is. -> doc, sketch, set(high=, across=)."""
+    doc, body, sk = _doc(name)
+    rect = {}
+    for what, wide, tall, up in (("high", 20.0, high, 5.0), ("across", 60.0, across, 0.0)):
+        first = sk.GeometryCount
+        x, y = wide / 2.0, tall / 2.0
+        corners = [V(-x, up - y, 0), V(x, up - y, 0), V(x, up + y, 0), V(-x, up + y, 0)]
+        sk.addGeometry([Part.LineSegment(corners[i], corners[(i + 1) % 4]) for i in range(4)], False)
+        sk.addGeometry(Part.Point(V(0, up, 0)), True)
+        for i in range(4):
+            sk.addConstraint(Sketcher.Constraint("Coincident", first + i, 2, first + (i + 1) % 4, 1))
+            sk.addConstraint(Sketcher.Constraint("Vertical" if i % 2 else "Horizontal", first + i))
+        sk.addConstraint(Sketcher.Constraint("Symmetric", first, 1, first + 2, 1, first + 4, 1))
+        if up:
+            sk.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, first + 4, 1, 0.0))
+            sk.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, first + 4, 1, up))
+        else:
+            sk.addConstraint(Sketcher.Constraint("Coincident", first + 4, 1, -1, 1))
+        sk.addConstraint(Sketcher.Constraint("Distance", first, wide))
+        rect[what] = sk.addConstraint(Sketcher.Constraint("Distance", first + 1, tall))
+    doc.recompute()
+
+    def change(**sizes):
+        for what, number in sizes.items():
+            sk.setDatum(rect[what], App.Units.Quantity("%g mm" % number))
+        doc.recompute()
+
+    return doc, sk, change
+
+
+def _at(sk, *points):
+    """The sketch's areas these points lie in."""
+    return [n for n, f in extrude.regions(sk) if any(f.isInside(V(x, y, 0), 1e-6, True) for x, y in points)]
+
+
+def outline():
+    def made(name, points, **sizes):
+        doc, sk, change = _crossed(name, **sizes)
+        names = _at(sk, *points)
+        _print(len(names) == len(points), "outline, %s: %d areas picked" % (name, len(names)))
+        pad = extrude.build([(sk, n) for n in names], {"distance": 5.0, "operation": "new_body"})
+        doc.recompute()
+
+        def said(what, low, high):
+            volume, box = pad.Shape.Volume if not pad.Shape.isNull() else 0.0, pad.Shape.BoundBox
+            want = 100.0 * (high - low)
+            ok = _valid(pad) and abs(volume - want) < 1e-5 * want and abs(box.YMin - low) + abs(box.YMax - high) < 1e-5
+            _print(ok, "outline, %s, %s: %.2f, expected %.2f (%s)" % (name, what, volume, want, pad.Profile[1]))
+            _print(extrude.load_meta(pad).get("profiles") == [[sk.Name, n] for n in pad.Profile[1]],
+                   "outline, %s, %s: the step's own note says the same" % (name, what))
+
+        return doc, sk, change, said
+
+    # the whole rectangle, in three areas: y -5..-4, -4..4 and 4..15
+    doc, sk, change, said = made("whole", [(0, -4.5), (0, 0), (0, 10)])
+    said("as drawn", -5, 15)
+    change(across=12)
+    said("its lowest area gone", -5, 15)
+    change(high=24)
+    said("... and back with the next size", -7, 17)
+    change(across=60)
+    said("one area only", -7, 17)
+    change(across=8)
+    said("three again", -7, 17)
+    change(across=40, high=20)
+    said("both sizes changed in one edit", -5, 15)
+    change(across=12)
+    for what in ("opened again", "opened, its notes those of an older version"):
+        path = os.path.join(tempfile.mkdtemp(), "outline.FCStd")
+        pad = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"][0]
+        if "older" in what:
+            notes = sketch_area_id.load(pad)
+            setattr(pad, sketch_area_id.PROP, json.dumps({p: [e[:3] for e in rows] for p, rows in notes.items()}))
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        sk = doc.getObject("Sketch")
+        pad = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"][0]
+        before = len(pad.Profile[1])
+        number = [i for i, c in enumerate(sk.Constraints) if c.Type == "Distance"][3]
+        for size in (8, 12):
+            sk.setDatum(number, App.Units.Quantity("%d mm" % size))
+            doc.recompute()
+            _print(before == 2 and _valid(pad) and abs(pad.Shape.Volume - 2000) < 0.01,
+                   "outline, whole, %s, %d across: %.2f, expected 2000 (%s)" % (what, size, pad.Shape.Volume, pad.Profile[1]))
+    App.closeDocument(doc.Name)
+    # one area that grows over curves it did not touch
+    doc, sk, change, said = made("grown", [(0, 0)], across=60.0)
+    change(high=80)
+    said("higher than the other one", -35, 45)
+    change(high=20)
+    said("small again", -5, 15)
+    App.closeDocument(doc.Name)
+    # two of the three: the lowest one was never picked, and is not taken when it comes back
+    doc, sk, change, said = made("two", [(0, 0), (0, 10)])
+    said("as drawn", -4, 15)
+    change(across=6)
+    said("their edge moved", -3, 15)
+    change(across=12)
+    said("no lowest one", -5, 15)
+    change(across=8)
+    said("as drawn again", -4, 15)
+    App.closeDocument(doc.Name)
+    # only the lowest one: gone, and the same one when it comes back
+    doc, sk, change, said = made("lowest", [(0, -4.5)])
+    change(across=12)
+    change(across=8)
+    said("gone and back", -5, -4)
+    App.closeDocument(doc.Name)
+    # two circles moved apart and over each other again: the whole left one, in two areas
+    doc, body, sk = _doc("areas_apart")
+    sk.addGeometry([Part.Circle(V(x, 0, 0), V(0, 0, 1), 20) for x in (0, 24)], False)
+    doc.recompute()
+    pad = extrude.build([(sk, n) for n in _at(sk, (-12, 3), (12, 3))], {"distance": 5.0, "operation": "new_body"})
+    doc.recompute()
+    for x in (50, 24, 10):
+        sk.moveGeometry(1, 3, V(x, 0, 0), 0)
+        doc.recompute()
+        _print(_valid(pad) and abs(pad.Shape.Volume - 2000 * math.pi) < 0.05 and abs(pad.Shape.BoundBox.XMax - 20) < 1e-4,
+               "outline, circles %d apart: %.2f, expected %.2f (%s)" % (x, pad.Shape.Volume, 2000 * math.pi, pad.Profile[1]))
+    # picked again by hand: from now on that is what it is made from
+    lobe = _at(sk, (-12, 3))
+    pad.Profile = (sk, lobe)
+    doc.recompute()
+    small = pad.Shape.Volume
+    for x in (50, 10):
+        sk.moveGeometry(1, 3, V(x, 0, 0), 0)
+        doc.recompute()
+    _print(_valid(pad) and abs(pad.Shape.Volume - small) < 0.01,
+           "outline, other areas picked: %.2f, expected %.2f (%s)" % (pad.Shape.Volume, small, pad.Profile[1]))
+    App.closeDocument(doc.Name)
+
+
 def main():
     sketch_area_fill.install()  # (also installs the follower, as at start-up)
     for case in (lens, plate, offset, revolved, legacy, undo, elsewhere, slivers, reopened,
-                 cut_and_moved, large, crank):
+                 cut_and_moved, large, crank, outline):
         try:
             case()
         except Exception as exc:

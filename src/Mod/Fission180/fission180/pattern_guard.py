@@ -4,7 +4,8 @@ right (FreeCAD's own pattern of six counterbored holes that cut into one another
 random parts, 2026-12-31). Looked at right after a pattern is computed, before the steps that stand on it are; the copies
 that were left out are then made one more time, checked (boolean_guard.run). Copies that keep clear of each other, nearly
 every pattern, are not looked at; but every pattern is made again when it left nothing of the part (FreeCAD's own
-tolerance for fifteen copies was one that OpenCASCADE cannot do) or a broken face (cut_guard.broken). No Qt."""
+tolerance for fifteen copies was one that OpenCASCADE cannot do), a broken face (cut_guard.broken) or one where none can be
+(cut_guard.misplaced: a piece of a drill's tip hung in the tunnel that the hole runs into). No Qt."""
 
 import FreeCAD as App
 
@@ -53,11 +54,22 @@ def settle(obj):
 def _wrong(obj, base, originals, work, moves):
     if not obj.Shape.Solids:
         return bool(base.Shape.Solids)
-    if cut_guard.broken(obj.Shape, base.Shape):
+    if cut_guard.broken(obj.Shape, base.Shape) or _misplaced(obj.Shape, base.Shape, work, moves):
         return True
     if not _over_each_other([shape_box.roomy(tool) for tool, _how in work], moves):
         return False
     return not _adds_up(obj, base, originals, len(moves)) and left_out(base.Shape, obj.Shape, work, moves)
+
+
+def _misplaced(result, base, work, moves):
+    """(Only where the copies all add or all take: what one adds, another may cut.)"""
+    from . import pattern
+
+    hows = {how for _tool, how in work}
+    if len(hows) != 1 or len(moves) * len(work) > cut_guard.MOST_TOOLS:
+        return False
+    copies = [solid for tool, _how in work for move in moves for solid in pattern._moved(tool, move).Solids]
+    return cut_guard.misplaced(result, base, copies, hows != {"add"})
 
 
 def whole(base, result, tools, moves, title, refine):
@@ -164,11 +176,16 @@ def made(base, work, moves, title, refine):
     result = base.copy()
     for tool, how in work:
         copies, before = [pattern._moved(tool, move) for move in moves], result
-        result = boolean_guard.run(before, copies, "join" if how == "add" else "cut", what=title, pieces=False,
-                                   budget=boolean_guard.BUDGET // 2)
-        if cut_guard.broken(result, before):
-            solids = [solid for copy in copies for solid in copy.Solids]
+        solids, refusal = [solid for copy in copies for solid in copy.Solids], None
+        try:
+            result = boolean_guard.run(before, copies, "join" if how == "add" else "cut", what=title, pieces=False,
+                                       budget=boolean_guard.BUDGET // 2)
+        except boolean_guard.BooleanRefused as exc:
+            result, refusal = None, exc
+        if refusal or cut_guard.broken(result, before) or cut_guard.misplaced(result, before, solids, how != "add"):
             result = cut_guard.repaired(before, solids, how != "add", title)[1] or result
+        if result is None:
+            raise refusal
     if refine:
         result = merge_faces.refined(result)
     solids = result.Solids

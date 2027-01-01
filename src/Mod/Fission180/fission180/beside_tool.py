@@ -49,6 +49,7 @@ ALSO = {
     "Fission180_SelectThrough",
     "Fission180_SelectOther",  # (what lies under the pointer, for the tool that picks)
     "Fission180_AIPanel",
+    "Fission180_FinishSketch",  # (OK for the tool that runs: sketch_mode.finish_sketch ends it, a spline is made)
 }
 # (they begin like the ones above)
 NOT = {"Std_SelectAll", "Std_Measure", "Std_TransformManip", "Std_Part", "Std_DlgMacroExecute", "Std_Expressions"}

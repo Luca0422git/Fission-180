@@ -243,6 +243,7 @@ def _home_ui(module):
 
     _wrap(module, "_open_folder", make)
     _hook(module, "LEAVE_OUT", core.HOME_LEFT_OUT)
+    _hook(module, "HERE", "headset")
 
 
 def _scripts_ui(module):
@@ -348,12 +349,17 @@ def _phone_leave_out(module):
     _hook(module, "LEAVE_OUT", core.PHONE)  # (a PHONE HOOK the module has: None on a PC)
 
 
+def _phone_home(module):
+    _hook(module, "HERE", "device")
+
+
 # module name -> what goes in on a phone or tablet
 PHONE_HOOKS = {
     "fission180.ribbon_ui": _phone_leave_out,
     "fission180.search_ui": _phone_leave_out,
     "fission180.preferences_ui": _phone_leave_out,
     "fission180.export_ui": _phone_leave_out,
+    "fission180.home_ui": _phone_home,
     "fission180.manufacture_post_ui": _post_ui,
     "fission180.update_ui": _android_updates(core.PHONE_UPDATES_TEXT),
     "fission180.simulation_ui": _phone_no_workspace,

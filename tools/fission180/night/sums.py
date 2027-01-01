@@ -158,7 +158,9 @@ def upright(plane, shape, low, high, taper=0.0, start=None, side=None):
         u, v, w = frame(plane, P)
         value = g2(u, v)
         if taper:
-            value = (value + np.abs(w - start) * slope) * lean
+            # (pushed one way, the side goes on past the start as it is, where a shell's wall needs it; both ways, it turns)
+            away = w - start if start <= low else start - w if start >= high else np.abs(w - start)
+            value = (value + away * slope) * lean
         if not open_low and low > -FAR:
             value = np.minimum(value, w - low)
         if not open_high and high < FAR:
@@ -281,14 +283,20 @@ def corner_round(points, k, r):
             return np.where(zone(u, v), r - away, FAR)
         return np.where(zone(u, v), away - r, -FAR)
 
-    def below(u, v, value):  # (as below_fill, at any angle, for the outline alone)
+    def near(u, v):
+        """How far the round is, for places in front of it."""
         a = (u - here[0]) * one[0] + (v - here[1]) * one[1]
         b = (u - here[0]) * two[0] + (v - here[1]) * two[1]
-        near = np.maximum(*sides(u, v))
-        deep = (value >= near - 1e-9) & (near > 0) & (a < reach) & (b < reach)
-        return np.where(deep, np.maximum(value, np.hypot(u - middle[0], v - middle[1]) - r), value)
+        return np.where((a < reach) & (b < reach), np.hypot(u - middle[0], v - middle[1]) - r, FAR)
 
-    g.below = below
+    def below(u, v, value, others=FAR):  # (as below_fill, at any angle, for the outline alone)
+        a = (u - here[0]) * one[0] + (v - here[1]) * one[1]
+        b = (u - here[0]) * two[0] + (v - here[1]) * two[1]
+        side = np.maximum(*sides(u, v))
+        deep = (value >= side - 1e-9) & (side > 0) & (a < reach) & (b < reach)
+        return np.where(deep, np.maximum(value, np.minimum(np.hypot(u - middle[0], v - middle[1]) - r, others)), value)
+
+    g.below, g.near = below, near
     return g, outside, reach
 
 
@@ -306,12 +314,42 @@ def corner_bevel(points, k, size):
             return np.where((na > -1e-9) & (nb > -1e-9), _side(a, b, u, v), FAR)
         return np.where((na < 1e-9) & (nb < 1e-9), _side(a, b, u, v), -FAR)
 
-    def below(u, v, value):
-        near = np.maximum(*sides(u, v))
-        return np.where((value >= near - 1e-9) & (near > 0), np.maximum(value, _side(a, b, u, v)), value)
+    def below(u, v, value, others=FAR):
+        side = np.maximum(*sides(u, v))
+        return np.where((value >= side - 1e-9) & (side > 0), np.maximum(value, np.minimum(_side(a, b, u, v), others)), value)
 
-    g.below = below
+    g.below, g.near = below, lambda u, v: _to_stretch(a, b, u, v)
     return g, outside, size
+
+
+def _to_stretch(a, b, u, v):
+    """Distance to the stretch from a to b."""
+    (x, y), length = _unit(a, b), math.hypot(b[0] - a[0], b[1] - a[1])
+    along = np.clip((u - a[0]) * x + (v - a[1]) * y, 0.0, length)
+    return np.hypot(u - a[0] - x * along, v - a[1] - y * along)
+
+
+def but_corner(points, k, inside):
+    """others(u, v) for corner k of an outline: the distance to all of it but that corner's own two sides. inside:
+    {corner: (g, reach)} of the inside corners that are rounded or bevelled."""
+    n, stretches = len(points), []
+    for j in range(n):
+        if j in (k, (k - 1) % n):
+            continue
+        a, b = points[j], points[(j + 1) % n]
+        x, y = _unit(a, b)
+        if j in inside:
+            a = (a[0] + x * inside[j][1], a[1] + y * inside[j][1])
+        if (j + 1) % n in inside:
+            b = (b[0] - x * inside[(j + 1) % n][1], b[1] - y * inside[(j + 1) % n][1])
+        if (b[0] - a[0]) * x + (b[1] - a[1]) * y > 1e-9:
+            stretches.append((a, b))
+
+    def others(u, v):
+        found = [_to_stretch(a, b, u, v) for a, b in stretches] + [g.near(u, v) for j, (g, _r) in inside.items() if j != k]
+        return np.min(found, axis=0) if found else FAR
+
+    return others
 
 
 def _unit(a, b):

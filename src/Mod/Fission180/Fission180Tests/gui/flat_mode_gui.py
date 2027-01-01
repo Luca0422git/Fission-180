@@ -579,7 +579,7 @@ def i_hooks():
             status["phone"] and not status["missing"] and not status["installed"], status)
     wanted = ("ribbon_ui.LEAVE_OUT", "search_ui.LEAVE_OUT", "preferences_ui.LEAVE_OUT", "export_ui.LEAVE_OUT",
               "simulation_ui:enter_workspace", "render_ui:enter_workspace", "manufacture_post_ui.EDITOR",
-              "update_ui:_start_if_due", "update_ui:start_check", "update_ui:install_now")
+              "update_ui:_start_if_due", "update_ui:start_check", "update_ui:install_now", "home_ui.HERE")
     h.check("I ... in the ribbon, the command search, the shortcuts, the Export dialog, these workspaces and "
             "the update check (a newer .apk offered: android_update)",
             all(w in status["done"] for w in wanted), status["done"])

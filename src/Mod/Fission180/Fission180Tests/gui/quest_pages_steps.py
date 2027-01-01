@@ -174,6 +174,9 @@ def qp1_what_works():
         part = view.findChild(QtWidgets.QWidget, name)
         h.check("QP1 Home does not show what cannot work on the Quest (%s)" % name,
                 part is not None and not part.isVisible())
+    titles = [row.title.text() for row in view.rows.values()]
+    h.check("QP1 ... the designs here are on This headset, not on a computer",
+            "This headset" in titles and not any("computer" in title for title in titles), titles)
     h.check("QP1 ... New design, Open, Preferences and the AI panel are there",
             all(b.isVisible() for b in (view.new_button, view.open_button, view.preferences_button,
                                         view.ai_panel_button)))

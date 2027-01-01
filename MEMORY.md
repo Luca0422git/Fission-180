@@ -84,7 +84,14 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     generated"): every part is made in Fission (some with real clicks) and calculated with plain maths. At night on the home server, started by
     `workflow_dispatch` only (this session wakes itself for it); never a part of a release's tests. What it found and is right now stays in `fixed.jsonl`, played by
     `test_random_parts_freecad.py`. Found so far: Shell (`shell_cells.py`), cuts and joins that left something in place or took too much (`cut_guard.py`), patterns over each other,
-    merges that spoiled the step before. Known and left: rounds and bevels that do not fit.
+    merges that spoiled the step before, profiles of several areas that lost one of them when sizes changed (`sketch_area_id.py`: a step stays on the outline of the areas
+    it was made from), a Shell's open face cut in two and whole again (`some_picks.every_piece`). Known and left: rounds and bevels that do not fit.
+  - **Measure, the tools and sketch Offset** (Luca, 2027-01-01: "The measure tool is lacking a cursor icon? also clicking on measure doesnt override the tool thats currently
+    selected. that needs to happen with ALL tools [...] sketching offset. it has no negative [...] when im dragging the offset arrow, after i drag it all the way to zero and go past
+    it, it just start counting back up. that is NOT how a cad program should be working"). Every command ends the running tool; only what `beside_tool.py` names may stay
+    beside it. Measure's pointer is `sketch_cursor.ArrowPointer`. An offset's distance is one signed number (`sketch_offset_tool.py`: more than 0 outside or right, less than 0
+    the other side, 0 no offset); its finished dimension takes less than 0 too (`sketch_offset_side.py`). An arrow for a size that cannot be negative stops at its smallest
+    value and never counts up again (`taskui.BoxCarrier.stopped`; the tools' scenarios try it with `size_stops.py`).
   - **The front page** (README, `docs/fission180/dev/front-page.md`, `tools/fission180/screenshots.sh` takes its pictures again). Luca wants to "go global": it is the shop window. **It never says
     what Fusion has over Fission** (Luca: "We dont want to draw attention to it"). Visitors see it once `Release` moves.
   - **The new logo** (Luca's idea and choice, layout A): half a sketch with neutrons, half a part that is partly a gear. Drawn once, in `tools/fission180/app_mark.py`; `make_app_icons.py` makes

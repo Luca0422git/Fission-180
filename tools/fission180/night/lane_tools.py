@@ -163,7 +163,7 @@ class Lane:
         round_one = step["what"] == "mouth" or of["shape"]["kind"] == "circle"
         if round_one:
             return [("circle", [float(c) for c in P[7]])]
-        spots = [("line", [float(c) for c in p]) for p in (P[k * 20 + 9] * 0.5 + P[k * 20 + 10] * 0.5 for k in range(len(P) // 20))]
+        spots = [("line", [float(c) for c in p]) for p in (P[side: side + recipes.SIDE].mean(axis=0) for side in range(0, len(P), recipes.SIDE))]
         points = sums.outline(of["shape"])
         plane = of["plane"]
         w = float(sums.frame(plane, P[:1])[2][0])

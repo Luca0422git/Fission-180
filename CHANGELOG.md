@@ -70,6 +70,21 @@ shapes that came out wrong, which are right now.
   Design and Electronics.
 - **Measure has its own pointer:** the arrow with a ruler beside it, in the design and in a sketch. On a circuit board Measure, Dimension and Slice show
   their picture beside the crosshair.
+- **Offset in a sketch goes both ways.** Type less than 0 for the other side, inside a closed shape for instance, or drag the arrow through zero: the
+  number goes on into the negative and no longer counts up again. The number always says which side it is, Flip changes its sign, and at 0 there is
+  no offset: OK is grey, and the dialog says why. A finished offset's dimension takes less than 0 too, and the offset moves to the other side. An offset
+  that only just fits is no longer held a hundredth smaller.
+- **An Extrude keeps its whole profile when sizes change.** A rectangle drawn over the edge of a pocket is three areas to click. Make the pocket wider and one
+  of them is gone; make it narrower again and that strip used to stay out of the solid, without a word. A shape that grew across an edge of the part could
+  lose most of itself the same way. Now the step stays on the outline you picked, whatever runs through it, and areas that
+  were gone come back. The same holds for Revolve, Sweep and Loft, and for designs saved by older versions.
+- **Configurations:** a Shell, Fillet or Chamfer that the sizes of one configuration broke, and that Fission then builds its own way, is still switched on and
+  off by the table. Its column named the step that was gone.
+- **A Shell whose open face was cut in two and is whole again** (the part made higher than a hole that had broken out of its top) no longer fails with "The
+  face no longer exists".
+- **The arrows of sizes stop at their smallest value** when you drag them past zero, and no longer grow again on the far side: the diameters of Cylinder, Sphere,
+  Torus, Coil and Pipe, Rib, Web, Lip, Rest, Snap Fit, Flange and Bend. The arrows of Extrude, Revolve, Gear and the surface tools do so when
+  they work on both sides (Symmetric), and Surface Extend's no longer runs into an error.
 - **Rotate in a schematic** did nothing while Junction or No Connect was the tool in hand.
 - **The Quest's right-click menu** (A) in ANIMATION no longer offers Publish Video, and the command search there no longer finds what is on the PC.
 - **Ctrl+[ and Ctrl+]** on a keyboard at the Quest or the phone pass by the workspaces that are on the PC.
@@ -97,13 +112,15 @@ size change and Undo. It found these:
 - **Shell** also works beside counterbored holes and slots that the part's side cuts off, under bosses that stand out over a bevel, on feet that stand
   out at a side, and through an opening with rounded edges. It says so when a wall would hang on nothing, or would close the opening you
   picked.
+- **Shell beside many holes** is made hole by hole where OpenCASCADE gives up. That makes parts it refused, in seconds where it took a minute and a half. A wall
+  behind a drilled hole's tip is no longer up to 0.4 mm too thick, and a wall that is too thick for the part is refused at once.
 - **A hole beside a cone** (a countersink, a drill's tip) could be cut wrong, or not at all. It is looked at now, and made another way.
 - **A round or bevel that an earlier step's change breaks** is made again by itself where there is a way to make it. It stood in error until now.
 - **A hole or pocket that left material in place:** a long hole across other holes could stay partly or wholly filled, and a joined piece could be left
   out, without a word. A window through a hollow part could also take more than its own shape. After every cut and join Fission looks at the
   result now, and makes it another way when something is wrong.
-- **Patterns whose copies lie over each other:** at times a copy was left out, or only half cut, without a word, or the whole part was lost. That is
-  looked at now, and put right.
+- **Patterns whose copies lie over each other:** at times a copy was left out, or only half cut, without a word, or the whole part was lost. One left
+  a piece of a drill's tip hanging in a tunnel. That is looked at now, and put right.
 - **A round could spoil the Shell before it:** merging faces moved curves that the earlier step still used, so that step was wrong when it was needed again.
 - **Modeled threads:** the second thread of the same size in a row was cut with a cutter that the first one had bent a little.
 - **Holes and pockets on the back of a part drawn on the Front plane** go into the material, and stay on their side when an earlier step changes.
@@ -111,7 +128,7 @@ size change and Undo. It found these:
 - **A sketch on a face stays where it is** when an earlier step only turns the face's own axes (a Shell switched off under it moved it sideways).
 - **Hole dialog:** a size typed while the preview was still being made was put back to the old one.
 - **Hole takes the face when your click lands on its edge.** On a small pin nearly every click did, and the dialog only asked for a face.
-- **Steps made by an AI app:** two bevels of which one adds what the other takes off are no longer refused as "nothing changed", and turning a hole round
+- **Steps made by an AI app:** a Fillet or Chamfer can be changed to every size the dialogs make; it said "too big" at some of them. Two bevels of which one adds what the other takes off are no longer refused as "nothing changed", and turning a hole round
   means the same on every plane: the way an extrude of the sketch goes.
 - **Edges in an inside corner:** Measure shows their snap points, and a click on one adds a point to a Variable fillet. Both took the face beside it.
 

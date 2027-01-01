@@ -194,15 +194,22 @@ def create(doc):
     return table
 
 
+_EDITED = []  # [(design, the table its _edit works on and writes at the end)], the innermost last
+
+
 def _edit(doc, title, change):
     """change(table) as one undo step; the table is written after it. Nothing changes when it
     raises."""
     table = need(doc)
     original.note(doc, table)
     _note_needs(doc, table)
-    with timeline_ops.joined(doc, title):
-        result = change(table)
-        _write(doc, table)
+    _EDITED.append((doc.Name, table))
+    try:
+        with timeline_ops.joined(doc, title):
+            result = change(table)
+            _write(doc, table)
+    finally:
+        _EDITED.pop()
     return result
 
 
@@ -1718,13 +1725,16 @@ def step_replaced(old, new):
         table = stored(doc)
         if table is None:
             return
-        mine = [c for _theme, c in core.places(table) if c.get("object") == old.Name]
-        for column in mine:
-            column["object"] = new.Name
-        table.pop("along", None)  # (they name the old step)
-        table.pop("needs", None)
-        if mine:
-            _write(doc, table)
+        # (also in the table that is being edited, and written after this: the chamfer that the sizes of a row broke
+        # was made another way while that row was switched to, and its column went on naming the step that was gone)
+        for one in [table] + [edited for name, edited in _EDITED if name == doc.Name]:
+            mine = [c for _theme, c in core.places(one) if c.get("object") == old.Name]
+            for column in mine:
+                column["object"] = new.Name
+            one.pop("along", None)  # (they name the old step)
+            one.pop("needs", None)
+            if mine and one is table:
+                _write(doc, table)
     except Exception as exc:
         warn("configurations: the columns of %s were not kept: %s" % (old.Label, exc))
 

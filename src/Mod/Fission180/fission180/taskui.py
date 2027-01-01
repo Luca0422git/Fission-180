@@ -1513,10 +1513,10 @@ class BoxCarrier:
         the drag gave before). A size (a radius, a wall, a height) has no other side: pulled
         back through zero its arrow waits at the smallest one until the mouse comes back. It
         used to count up again on the far side. A press that moves nothing changes nothing."""
+        if abs(value - last) <= 1e-9:
+            return value  # (its dialog is not asked: the arrow looks on for a moment after that has closed)
         low = self.lowest() if callable(self.lowest) else self.lowest
-        if low is None or value >= low or abs(value - last) <= 1e-9:
-            return value
-        return low
+        return value if low is None or value >= low else low
 
     def box_geometry(self):
         """(anchor, tail, tip, radius): the 3D point the box belongs to (the handle's

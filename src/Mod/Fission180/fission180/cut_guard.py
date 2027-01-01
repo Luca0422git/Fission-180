@@ -120,13 +120,20 @@ def misplaced(result, base, tools, cut):
     def within(solids, point, on):
         return any(box.isInside(point) and solid.holds(point, DEEP, on) for solid, box in solids)
 
+    def on_a_face(solids, point):
+        # (asked before it counts: a place on the side of a cut letter was deep inside the letter, said OpenCASCADE)
+        spot = Part.Vertex(point)
+        return any(face.distToShape(spot)[0] < DEEP for solid in solids for face in solid.Faces)
+
     for face in _new_faces(result, base)[0]:
         point = _on(face)
         if point is not None:
-            if within(took, point, False) or (not cut and within(was, point, False)):
+            inside = [solids for solids, asked in ((tools, took), (base.Solids, was)) if (asked is took or not cut) and within(asked, point, False)]
+            if inside and not on_a_face([solid for solids in inside for solid in solids], point):
                 return True
             if not within(was, point, True) and (cut or not within(took, point, True)):
-                return True
+                if not on_a_face(base.Solids if cut else base.Solids + tools, point):
+                    return True
         if time.perf_counter() > end:
             break
     return False

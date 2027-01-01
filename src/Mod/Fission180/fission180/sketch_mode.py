@@ -2445,6 +2445,19 @@ class SketchSession:
                 warn("sketch tool: %s" % exc)
             self.tool = None
 
+    def make_way(self):
+        """A command that is none of the sketch's own starts (Extrude, Measure, Change Parameters): what is drawn or
+        typed so far is kept, as Finish Sketch keeps it, and the tool ends."""
+        if self.closed:
+            return
+        try:
+            self.close_editor(commit=True)
+            if (self.tool is not None and self.tool.active) or self.spline_drawn():
+                self.finish_tool()
+        except Exception as exc:
+            warn("sketch tool: %s" % exc)
+        self.give_way()
+
     def give_way(self):
         """A SKETCH command that waits for picks of its own starts (Offset, Mirror, the
         patterns, Move/Copy, Scale, a constraint): the tool running now ends first,
