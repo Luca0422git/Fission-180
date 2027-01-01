@@ -1874,3 +1874,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   pins, unpacked as `.fission180-cache/android/qt/6.8.3/gcc_64`) and Qt's source (`qtbase-everywhere-src-6.8.3.tar.xz`, pinned in `deps/qt-android-plugin/build.sh`, in
   `.fission180-cache/android/src/qt-android-plugin`). A minute of downloads; no Android build is needed. Check 8 (every character shown is in Android's fonts) matters whenever
   more of the program goes to the headset.
+- **A tool that got better fails the tests that wrote down what it could not do.** Shell makes walls it refused before, and `shell_rounded_box` and `limits_review` still waited for
+  the refusals (2027-01-01). Before such a push play every scenario that opens the tool (`grep -l` for its ribbon name), not only those named after it; then prove that the
+  new result is right by separate maths before the number in the test is changed.
