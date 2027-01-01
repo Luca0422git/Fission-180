@@ -1871,3 +1871,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   (`FIXED_CLOCK` in `night/fixed.py`), not a quicker one, which fails or passes by how busy the machine is.
 - **One slow question hides in a quick routine.** "Is this point inside?" takes 0.3 ms as a rule and 25 ms on a part of thirty faces with cones and crossing tubes
   (`inside_solid.py` asks the nearest face there). Measure a repair that seems slow question by question before it is given more time.
+- **`xr_check.sh`'s checks 6 to 8 skip themselves in a fresh sandbox, and "passed" at the end does not count them.** They need: gl4es for Linux (`quest_spike/build_linux.sh`, or
+  a link to one built earlier at `.fission180-cache/quest-spike/build/linux/gl4es`), Qt's Linux kit (only `qtbase` and `icu` of the host archives that `android/deps/qt-pyside/build.sh`
+  pins, unpacked as `.fission180-cache/android/qt/6.8.3/gcc_64`) and Qt's source (`qtbase-everywhere-src-6.8.3.tar.xz`, pinned in `deps/qt-android-plugin/build.sh`, in
+  `.fission180-cache/android/src/qt-android-plugin`). A minute of downloads; no Android build is needed. Check 8 (every character shown is in Android's fonts) matters whenever
+  more of the program goes to the headset.

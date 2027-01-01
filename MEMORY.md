@@ -85,9 +85,10 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     `workflow_dispatch` only (this session wakes itself for it); never a part of a release's tests. What it found and is right now stays in `fixed.jsonl`, played by
     `test_random_parts_freecad.py`. Found so far: Shell (`shell_cells.py`, cut group by group by `shell_groups.py`, up to 400 faces; round walls that run into flat ones
     as one tube, `shell_tubes.py`; rims of openings, `shell_cells._Rim`), sketches behind a step that Fission's own one takes the place of (`sketch_lies.py`: a hole and a pocket went to
-    the part's other side when a Fillet's size grew), a boss on a pattern's merged copies (`refind._left_of_copies`), Hole at a sketch point on a corner, cuts and joins that left something in place or took too much (`cut_guard.py`), patterns over each other,
+    the part's other side when a Fillet's size grew), a boss on a pattern's merged copies (`refind._left_of_copies`), Hole at a sketch point on a corner, cuts and joins that left something in place or took too much (`cut_guard.py`, limited by counted work, not by the clock), patterns over each other,
     merges that spoiled the step before, profiles of several areas that lost one of them when sizes changed (`sketch_area_id.py`: a step stays on the outline of the areas
-    it was made from), a Shell's open face cut in two and whole again (`some_picks.every_piece`). Known and left: rounds and bevels that do not fit.
+    it was made from), a Shell's open face cut in two and whole again (`some_picks.every_piece`), a Shell of which Tangent Chain leaves only the floor (made, and the dialog
+    says why: `shell_ui._little_left`). Known and left: rounds and bevels that do not fit.
   - **Measure, the tools and sketch Offset** (Luca, 2027-01-01: "The measure tool is lacking a cursor icon? also clicking on measure doesnt override the tool thats currently
     selected. that needs to happen with ALL tools [...] sketching offset. it has no negative [...] when im dragging the offset arrow, after i drag it all the way to zero and go past
     it, it just start counting back up. that is NOT how a cad program should be working"). Every command ends the running tool; only what `beside_tool.py` names may stay
