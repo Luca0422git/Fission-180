@@ -7,6 +7,7 @@ from .electronics_pcb_tools import MeasureTool
 
 class SliceTool(MeasureTool):
     name = "Slice"
+    command = "Fission180_ElecPcbSlice"
     hint = "Click on one side of the traces"
 
     def __init__(self, editor):

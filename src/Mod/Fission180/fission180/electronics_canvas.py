@@ -122,6 +122,7 @@ class Tool:
     name = ""
     hint = ""  # what to do next, in the line under the picture (self.say changes it)
     cursor = QtCore.Qt.CrossCursor
+    command = ""  # the ribbon's command whose picture stands beside the crosshair (Measure: the ruler)
     keys = ()  # key names this tool takes before the program's shortcuts do ("Space", "R")
 
     def __init__(self, canvas):
@@ -181,6 +182,11 @@ class Tool:
 
     def update(self):
         self.canvas.update()
+
+
+# (Canvas.make_way) the pages' actions that leave the tool in hand, and those that turn what it holds
+BESIDE = {"show_errors", "show_info", "show_layers", "display_layers", "show_by_name", "show_find", "info", "grid_settings", "turn_over"}
+TURNS = {"rotate", "mirror", "turn_chosen", "flip_chosen"}
 
 
 class SelectTool(Tool):
@@ -464,6 +470,16 @@ class Canvas(QtWidgets.QWidget):
         tool.start()
         return tool
 
+    def make_way(self, action=""):
+        """A command of the ribbon starts (`action`: what it calls on its page): the tool in hand ends, as in every
+        other workspace. What only looks goes beside it, and Rotate and Mirror turn what hangs on the pointer.
+        (Until 2027-01-01 only a command that is itself a tool ended the one in hand: Delete, Align or Copper Pour left
+        Ripup in hand, and the next click ripped up a wire.)"""
+        if action in BESIDE or action in TURNS and any(getattr(self.tool, way, None) for way in ("_turn", "_flip", "_over")):
+            return
+        while len(self._tools) > 1:
+            self.stop()
+
     def stop(self, tool=None):
         """The tool in hand (or `tool`, if it still is) ends."""
         if len(self._tools) < 2 or (tool is not None and self.tool is not tool):
@@ -472,8 +488,17 @@ class Canvas(QtWidgets.QWidget):
         self.lift(())
         self._tool_now()
 
+    def _pointer(self):
+        """The tool's pointer, with its picture where it has one."""
+        tool = self.tool
+        if not tool.command:
+            return tool.cursor
+        from . import sketch_cursor
+
+        return sketch_cursor.cursor_for(tool.command, self, colour=self.palette_.colour("cursor"))
+
     def _tool_now(self):
-        self.setCursor(self.tool.cursor)
+        self.setCursor(self._pointer())
         self.tool_changed.emit(self.tool)
         self.hint_changed.emit(self.tool.hint)
         self.update()
@@ -899,7 +924,7 @@ class Canvas(QtWidgets.QWidget):
                 self.release(x, y, mods_of(event))
         elif button == QtCore.Qt.MiddleButton and self._pan is not None:
             dragged, self._pan = self._pan[2], None
-            self.setCursor(self.tool.cursor)
+            self.setCursor(self._pointer())
             if not dragged and self.tool.middle(x, y, mods_of(event)):
                 self.update()
         elif button == QtCore.Qt.RightButton and self._press_seen is not None:

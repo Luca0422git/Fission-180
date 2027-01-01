@@ -222,9 +222,10 @@ def ring(plane, at, offset, middle_d, tube_d):
 
 # -- corners: a round or a bevel where two faces meet ----------------------------------------------
 def cut_corner(kind, size, a, b):
-    """What a round or a bevel leaves of an outside corner; a, b: the distances to its two faces, inside."""
+    """What a round or a bevel leaves of an outside corner; a, b: the distances to its two faces, inside. (Beyond a face
+    it takes nothing: a higher boss may stand there.)"""
     if kind == "round":
-        return np.where((a < size) & (b < size), size - np.hypot(size - a, size - b), FAR)
+        return np.where((a < size) & (b < size) & (a > -1e-9) & (b > -1e-9), size - np.hypot(size - a, size - b), FAR)
     return np.where((a > -1e-9) & (b > -1e-9), (a + b - size) / math.sqrt(2.0), FAR)
 
 

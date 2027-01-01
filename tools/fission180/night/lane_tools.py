@@ -261,10 +261,11 @@ class Lane:
         try:
             self.call("edit_step", step=name, set=options)
         except Refused as why:
-            if "Set 1 Size" not in str(why) or len(options) != 1:
+            label = next((one for one in ("Set 1 Size", "Set 1 Distance") if one in str(why)), None)
+            if label is None or len(options) != 1:
                 raise
-            # (a round that Fission made itself, where FreeCAD's fillet cannot: its size goes another way)
-            self.call("set_model_parameter", step=name, label="Set 1 Size", value=list(options.values())[0])
+            # (a round or bevel that Fission made itself, where FreeCAD's cannot: its size goes another way)
+            self.call("set_model_parameter", step=name, label=label, value=list(options.values())[0])
 
     def _change(self, steps, edit):
         if "set" in edit:

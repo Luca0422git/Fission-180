@@ -629,7 +629,7 @@ TIPS = {
         "(for lines, arcs and circles).",
         "steps": [
             "Click the curves to offset (Chain Selection takes the joined ones).",
-            "Drag, or type the distance.",
+            "Drag, or type the distance: less than 0 is the other side (inside a closed shape).",
             "Pick One Side or Symmetric; Flip to change the side.",
             "Click OK.",
         ],

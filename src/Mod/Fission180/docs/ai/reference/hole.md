@@ -52,7 +52,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `modeled` | boolean |  |  |  | cut the real thread (default: cosmetic) |
 | `full_tap` | boolean |  |  |  | thread the whole depth |
 | `tap_depth` | number or string |  |  | > 0 | thread depth (mm) |
-| `flip` | boolean |  |  |  | drill along the sketch's normal (left out: into the part, whichever side the sketch is on) |
+| `flip` | boolean |  |  |  | drill the way an extrude of the sketch goes (left out: into the part, whichever side the sketch is on) |
 | `bodies` | string or array |  |  |  | "auto": every body the feature passes through is cut / joined (what the dialog lists by itself); or a list of step ids: exactly those bodies (the dialog's "Bodies to Cut" row) |
 
 ## Answer

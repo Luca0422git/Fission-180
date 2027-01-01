@@ -19,6 +19,7 @@ POSITION_ITEMS = [
     ("Center", "center", True, "The line is the middle of the bend"),
     ("End", "end", True, "The line is where the bend ends (moving side)"),
 ]
+MIN_ANGLE = 1.0  # degrees: the flattest bend the handle gives
 
 
 def _stationary_face(shape, short, thickness):
@@ -275,6 +276,7 @@ class BendPanel(smp.SmPanel):
             size * 0.3,
             on_drag=self._dragged,
             on_release=self._dragged,
+            lowest=MIN_ANGLE,
         )
         field = self.fields["angle"]
         self.value_boxes.attach(
@@ -284,7 +286,8 @@ class BendPanel(smp.SmPanel):
     def _dragged(self, angle):
         if self._closed:
             return
-        value = max(1.0, min(180.0, round(abs(float(angle)), 1)))
+        # turned back through flat it stops there (Flip bends the other way)
+        value = max(MIN_ANGLE, min(180.0, round(float(angle), 1)))
         self.set_value("angle", value)
         self.schedule()
 

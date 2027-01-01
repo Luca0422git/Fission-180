@@ -1506,6 +1506,17 @@ class BoxCarrier:
     value_box = None  # the ArrowValueBox that follows this handle, or None
     box_owner = None  # the dialog's ValueBoxes (told which handle is in use)
     box_key = None  # this handle's key in it
+    lowest = None  # the smallest value a drag gives: a number, or a function giving it now
+
+    def stopped(self, value, last):
+        """The dragged `value`, or `lowest` when the mouse went past it (`last` is the value
+        the drag gave before). A size (a radius, a wall, a height) has no other side: pulled
+        back through zero its arrow waits at the smallest one until the mouse comes back. It
+        used to count up again on the far side. A press that moves nothing changes nothing."""
+        low = self.lowest() if callable(self.lowest) else self.lowest
+        if low is None or value >= low or abs(value - last) <= 1e-9:
+            return value
+        return low
 
     def box_geometry(self):
         """(anchor, tail, tip, radius): the 3D point the box belongs to (the handle's
@@ -2018,6 +2029,7 @@ class ArrowDragger(BoxCarrier):
         on_release=None,
         value_box=None,
         keep_pointing=False,
+        lowest=None,
     ):
         from pivy import coin
 
@@ -2027,6 +2039,7 @@ class ArrowDragger(BoxCarrier):
         # True: the arrow always points along `direction` (a fillet's diagonal arrow stands
         # on the round, inside where the edge was, and points out of the material)
         self.keep_pointing = keep_pointing
+        self.lowest = lowest  # (BoxCarrier.stopped)
         self.view = Gui.ActiveDocument.ActiveView
         # the design the view shows: once it is closed the view is gone (or about to be), and
         # asking it anything (its camera) crashed FreeCAD (sim_qa_results_close: Point Probes'
@@ -2191,6 +2204,10 @@ class ArrowDragger(BoxCarrier):
             active = drag_guard.guard_coin_dragger(self.dragger, self.root, self.view)
             # Incremental Move (navigation bar): the value goes in steps of the increment
             value = increments.linear(self.distance())
+            held = self.stopped(value, self._last)
+            if held != value:
+                value = held  # (Coin moved the arrow past it: put back before it is drawn)
+                self.dragger.translation.setValue(value, 0, 0)
             if abs(value - self._last) > 1e-9:
                 self._last = value
                 if self.on_drag:

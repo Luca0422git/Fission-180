@@ -64,6 +64,13 @@ shapes that came out wrong, which are right now.
   number pad. While it plays, the parts move with every picture of the headset, not 30 times a second.
 - **Playing an animation of many parts** takes less than half the work for each picture, on the PC too.
 - **Animation in VR no longer records the view:** it said "View: recording" while nobody saw the view it recorded. Your head is the view there.
+- **Any tool you start ends the one that is running.** In a sketch, Measure, Change Parameters, Window Selection and a dozen more left the running tool on, and
+  both took your clicks; and no sketch tool closed Measure. In Electronics, Delete, Align, Copper Pour and about 40 others left the tool in your hand, Ripup for
+  instance. Checked with every tool of Sketch, Form, the Design tabs, Drawing, Simulation, Manufacture, Animation, Render, Generative
+  Design and Electronics.
+- **Measure has its own pointer:** the arrow with a ruler beside it, in the design and in a sketch. On a circuit board Measure, Dimension and Slice show
+  their picture beside the crosshair.
+- **Rotate in a schematic** did nothing while Junction or No Connect was the tool in hand.
 - **The Quest's right-click menu** (A) in ANIMATION no longer offers Publish Video, and the command search there no longer finds what is on the PC.
 - **Ctrl+[ and Ctrl+]** on a keyboard at the Quest or the phone pass by the workspaces that are on the PC.
 - **The right stick in VR scrolls wherever the laser is on a list or a long dialog.** It did nothing while the laser was on something inside it, a field for instance.
@@ -87,6 +94,11 @@ size change and Undo. It found these:
 
 - **Shell** builds many parts it refused before (inside corners, open rims, walls that run into each other), and no longer leaves a piece of the hollow
   filled, a needle through the floor, or nothing but a sliver. A hollow that stopped half way, at the foot of a post, is noticed; a rounded rim can stay. A part made lower until a tunnel cuts its top in two is opened all over, not on one half.
+- **Shell** also works beside counterbored holes and slots that the part's side cuts off, under bosses that stand out over a bevel, on feet that stand
+  out at a side, and through an opening with rounded edges. It says so when a wall would hang on nothing, or would close the opening you
+  picked.
+- **A hole beside a cone** (a countersink, a drill's tip) could be cut wrong, or not at all. It is looked at now, and made another way.
+- **A round or bevel that an earlier step's change breaks** is made again by itself where there is a way to make it. It stood in error until now.
 - **A hole or pocket that left material in place:** a long hole across other holes could stay partly or wholly filled, and a joined piece could be left
   out, without a word. A window through a hollow part could also take more than its own shape. After every cut and join Fission looks at the
   result now, and makes it another way when something is wrong.
@@ -95,8 +107,12 @@ size change and Undo. It found these:
 - **A round could spoil the Shell before it:** merging faces moved curves that the earlier step still used, so that step was wrong when it was needed again.
 - **Modeled threads:** the second thread of the same size in a row was cut with a cutter that the first one had bent a little.
 - **Holes and pockets on the back of a part drawn on the Front plane** go into the material, and stay on their side when an earlier step changes.
+- **Holes no longer jump to the mirrored side** of the part when the Shell before them is deleted or switched off.
 - **A sketch on a face stays where it is** when an earlier step only turns the face's own axes (a Shell switched off under it moved it sideways).
 - **Hole dialog:** a size typed while the preview was still being made was put back to the old one.
+- **Hole takes the face when your click lands on its edge.** On a small pin nearly every click did, and the dialog only asked for a face.
+- **Steps made by an AI app:** two bevels of which one adds what the other takes off are no longer refused as "nothing changed", and turning a hole round
+  means the same on every plane: the way an extrude of the sketch goes.
 - **Edges in an inside corner:** Measure shows their snap points, and a click on one adds a point to a Variable fillet. Both took the face beside it.
 
 ## 0.1.0-beta.7.2

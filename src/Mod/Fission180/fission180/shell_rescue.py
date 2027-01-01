@@ -19,6 +19,11 @@ Ctrl+Z takes the edit and the switch together; with none open (a script's recomp
 marker drag already committed) it is its own step "Shell". Nothing is switched while Ctrl+Z
 has stepped back (something to redo): Ctrl+Z after the switch gives the broken step back,
 Ctrl+Y the switch.
+
+FreeCAD's Fillet and Chamfer steps the same: one that an edit before it leaves in error, where Fission 180's own step
+builds the blend by another route (fillet_robust: a boss made longer until its edge stands 0.1 mm past the part below it),
+is switched to that step (fillet_sets.rescue). The dialog always did; a size changed before the blend left it red until
+somebody opened its dialog and said OK (random parts, 2026-12-31).
 """
 
 from . import in_pieces, log, picks, warn
@@ -46,8 +51,9 @@ def computed(obj):
     from . import shape_id
 
     still = App.listDocuments()
-    for key in [key for key in _COMPUTED if key[0] not in still]:
-        del _COMPUTED[key]
+    for known in (_COMPUTED, _BLENDS):
+        for key in [key for key in known if key[0] not in still]:
+            del known[key]
     if obj.Shape.isNull():
         return
     kept = _COMPUTED.setdefault((obj.Document.Name, obj.Name), [])
@@ -145,9 +151,73 @@ def _half_made(obj, part, shape):
     return answer
 
 
-def repair(doc):
-    """Switch every broken Thickness step of `doc` that Fission 180's shell builds. Returns
-    the new steps. Never raises."""
+_BLENDS = {}  # {(design, step in error): what it was tried with}: once is enough
+ROUNDS = 12  # a blend put right may leave the next one in error, which was not computed before
+
+
+def _blend_key(obj):
+    from . import shape_id
+
+    sizes = [getattr(obj, prop, None) for prop in ("Radius", "Size", "Size2", "Angle", "ChamferType", "FlipDirection")]
+    return shape_id.of(obj.Base[0].Shape), tuple(obj.Base[1]), tuple(str(size) for size in sizes)
+
+
+def broken_blends(doc):
+    """FreeCAD's Fillet and Chamfer steps of `doc` in error that Fission 180's own were not tried for yet."""
+    from . import blend_beside
+
+    found = []
+    for type_id in blend_beside.STEPS:
+        for obj in doc.findObjects(type_id):
+            try:
+                if "Invalid" not in obj.State or getattr(obj, "Suppressed", False) or not obj.Base or not obj.Base[1]:
+                    continue
+                if "Invalid" in obj.Base[0].State or _BLENDS.get((doc.Name, obj.Name)) == _blend_key(obj):
+                    continue
+                found.append(obj)
+            except Exception:
+                continue
+    return found
+
+
+def broken(doc):
+    """All that repair() would look at."""
+    return broken_native(doc) or broken_blends(doc)
+
+
+def _repair_blends(doc, told):
+    from . import fillet_sets
+
+    done = []
+    for _round in range(ROUNDS):
+        fresh = []
+        for obj in broken_blends(doc):
+            if _in_blend_dialog(obj):
+                continue
+            name, label = obj.Name, obj.Label
+            _BLENDS[(doc.Name, name)] = _blend_key(obj)
+            try:
+                new = fillet_sets.rescue(obj)
+            except Exception as exc:
+                warn("%s could not be switched to Fission 180's own step: %s" % (label, exc))
+                continue
+            if new is None:
+                continue
+            fresh.append(new)
+            if told is not None:
+                told(name, new)
+            log("%s: FreeCAD's step could not build it after an earlier step changed; it is now Fission 180's own" % label)
+        if not fresh:
+            break
+        done += fresh
+        doc.recompute()
+    return done
+
+
+def repair(doc, told=None):
+    """Switch every broken Thickness step of `doc` that Fission 180's shell builds, and every Fillet and Chamfer in error
+    that its own step builds. Returns the new steps; told(name of the old one, the new one) is called for each. Never
+    raises."""
     from . import shelling
 
     name = getattr(doc, "Name", None)
@@ -171,19 +241,24 @@ def repair(doc):
                     continue  # (it would be FreeCAD's step again, as broken, at each recompute another one)
             except Exception:
                 continue
-            label = obj.Label
+            label, was = obj.Label, obj.Name
             try:
                 new = shelling._replace(obj, base, names, options, formulas)
             except Exception as exc:
                 warn("%s could not be switched to Fission 180's shell: %s" % (label, exc))
                 continue
             done.append(new)
+            if told is not None:
+                told(was, new)
             log(
                 "%s: FreeCAD's shell could not build it after an earlier step changed; "
                 "it is now Fission 180's shell step" % label
             )
         if done:
             doc.recompute()
+        done += _repair_blends(doc, told)
+    except Exception as exc:
+        warn("the steps an earlier one broke were not looked at: %s" % exc)
     finally:
         _busy.discard(name)
     return done
@@ -203,6 +278,15 @@ def _in_dialog(obj):
         return any(t is not None and t is obj for t in held)
     except Exception:
         return False
+
+
+def _in_blend_dialog(obj):
+    """True when an open Fillet / Chamfer dialog makes or edits `obj`: it switches its own step."""
+    import sys
+
+    dialogs = sys.modules.get("fission180.fillet_ui")
+    panel = dialogs.BlendPanel.last if dialogs is not None else None
+    return panel is not None and not getattr(panel, "_closed", True) and getattr(panel, "target", None) is obj
 
 
 # -- in the window: after every recompute -----------------------------------------------------
@@ -225,7 +309,7 @@ class _Observer:
                 return
             if picks.operating(doc):
                 return  # (a step is on another face for a moment: after_operation)
-            if not broken_native(doc):
+            if not broken(doc):
                 return
             if _pending(doc):
                 # a dialog's transaction is open (its OK recomputes, then commits): switched
@@ -244,7 +328,7 @@ class _Observer:
 def after_operation(doc):
     """A timeline operation has settled which faces its steps rest on (timeline_ops.
     recompute_kept, in its undo step): a shell that is still broken is switched now."""
-    if _observer is not None and not _in_history(doc) and broken_native(doc):
+    if _observer is not None and not _in_history(doc) and broken(doc):
         repair(doc)
 
 

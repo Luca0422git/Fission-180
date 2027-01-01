@@ -1592,8 +1592,9 @@ def _rim(solid, faces, offset, join):
         return None
 
 
-def _opened(solid, faces, normals, inner, offset):
-    """`solid` without its inside `inner` (`offset` < 0), which goes on through the openings `faces`: checked, or None."""
+def _opened(solid, faces, normals, inner, offset, loose=None):
+    """`solid` without its inside `inner` (`offset` < 0), which goes on through the openings `faces`: checked, or None.
+    `loose`: a list that gets the number of pieces when it falls into several."""
     try:
         depth = -offset
         slabs = []
@@ -1617,6 +1618,8 @@ def _opened(solid, faces, normals, inner, offset):
             inside = inside.fuse(slab)
         result = solid.cut(inside)
         if result is None or result.isNull() or len(result.Solids) != 1:
+            if loose is not None and result and min((one.Volume for one in result.Solids), default=0.0) > SMALLEST_PIECE * solid.Volume:
+                loose.append(len(result.Solids))
             return None
         result = result.Solids[0]
         if not _sound(result, solid, 0.0) or _unchanged(solid, result):
@@ -2678,13 +2681,18 @@ def _piece_by_piece(solid, faces, opts, join):
     from . import shell_cells
 
     try:
-        kept, loose = _kept(solid, faces), 0
+        kept, loose, closed = _kept(solid, faces), 0, None
         if _smooth_opening(solid, faces):
             return _opened_pieces(solid, faces, kept, inside)
         for made in shell_cells.shelled(solid, kept, inside):
             if len(made.Solids) > 1:
                 if min(piece.Volume for piece in made.Solids) > SMALLEST_PIECE * made.Volume:
                     loose = loose or len(made.Solids)
+                continue
+            if faces and _nothing_opened(made, faces):
+                if closed is not None and abs(made.Volume - closed) < 1e-6 * solid.Volume:
+                    return None  # (two ways of making it say so: nor do the others open anything)
+                closed = made.Volume
                 continue
             try:
                 _check(solid, made, inside, 0.0, kept if faces else None, faces)
@@ -2716,8 +2724,46 @@ def _smooth_opening(solid, faces):
     return False
 
 
+def _opened_plain(solid, faces, kept, inside):
+    """As _opened_pieces, when the rim's rounds are no larger than the wall: the inside is that of the part without its
+    small rounds, which is open there from the start. So what stands up through the height of the closed inside's ceiling
+    keeps its shape (the tip of a drilled hole's wall: pulled up from that height it was a post; random part 1109, seed
+    21). Or None."""
+    from . import shell_cells
+
+    if not _small_rounds(solid, [], inside):
+        return None
+    plain = _plain(solid, inside)
+    if plain is None:
+        return None
+    gone = [other for face in faces for other in plain.Faces if _on_the_same_plane(face, other)]
+    if len(gone) != len(faces):
+        return None
+    stay = [face for face in plain.Faces if not any(face.isSame(other) for other in gone)]
+    for _walls, hollow in shell_cells.pieces(plain, stay, inside):
+        for cut in (shell_cells.at_once, shell_cells.one_by_one, shell_cells.as_one):
+            made = cut(solid, hollow)
+            if len(made.Solids) != 1 or not made.isValid() or not _sound(made.Solids[0], solid, 0.0):
+                continue
+            made = made.Solids[0]
+            if misplaced(solid, kept, made, -inside, False, faces) is None and (
+                shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None
+            ):
+                return made
+    return None
+
+
+def _on_the_same_plane(face, other):
+    one, two = _plane_normal(face), _plane_normal(other)
+    return (
+        one is not None and two is not None and one.getAngle(two) < 1e-6
+        and abs((other.CenterOfMass - face.CenterOfMass).dot(one)) < 1e-6 and other.distToShape(face)[0] < 1e-6
+    )
+
+
 def _opened_pieces(solid, faces, kept, inside):
-    """The closed inside made piece by piece, and opened (as _rim does with OpenCASCADE's)."""
+    """The closed inside made piece by piece, and opened (as _rim does with OpenCASCADE's). Raises LeftLoose when the
+    right wall falls into pieces: that of a hole that is not deep, and hangs from the face that is taken away."""
     import Part
 
     from . import shell_cells
@@ -2725,11 +2771,17 @@ def _opened_pieces(solid, faces, kept, inside):
     normals = _rim_exact(solid, faces)
     if normals is None:
         return None
+    made = _opened_plain(solid, faces, kept, inside)
+    if made is not None:
+        return made
     for closed in shell_cells.shelled(solid, list(solid.Faces), inside):
         rooms = [Part.Solid(shell.reversed()) for shell in closed.Shells if shell.Volume < 0]
         if len(rooms) != 1 or shell_cells.not_where_it_should_be(solid, list(solid.Faces), [], closed, inside) is not None:
             continue
-        made = _opened(solid, faces, normals, rooms[0], -inside)
+        loose = []
+        made = _opened(solid, faces, normals, rooms[0], -inside, loose)
+        if loose:
+            raise LeftLoose(FALLS_APART % (inside, loose[0]))
         if made is not None and shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None:
             return made
     return None
@@ -2840,8 +2892,20 @@ def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None
     if outside <= 0 and shape_checks.grown(solid, result) >= -1e-9 * shape_checks.volume(solid):
         # OpenCASCADE gave the solid part back: the walls filled the whole inside.
         raise ShellError(too_thick("inside", inside))
+    if outside <= 0 and removed and _nothing_opened(result, removed):
+        raise ShellError(too_thick("inside", inside))
     if kept is not None and thin_spot(solid, kept, removed, result, biggest) is not None:
         raise ShellError(too_thick(what, biggest))  # a wall turned inside out (a round part)
+
+
+def _nothing_opened(result, removed):
+    """Is every face that was taken away still there? The walls met under it, as in one half of a slotted rod's end: what
+    is hollow further down has no way out."""
+    sizes = [(face.Area, face.CenterOfMass) for face in result.Faces]
+    return all(
+        any(abs(size - face.Area) <= 1e-6 * face.Area and (at - face.CenterOfMass).Length < 1e-5 for size, at in sizes)
+        for face in removed
+    )
 
 
 def trial(shape, names, options, explain=True):

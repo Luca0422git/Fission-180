@@ -22,6 +22,7 @@ from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import primitive_input as pi
+from Fission180Tests.gui import size_stops
 
 V = App.Vector
 s = {"made": 0.0}
@@ -339,6 +340,13 @@ h.run(
         e_dp,
         e_teeth,
         e_symmetric,
+        *size_stops.steps(
+            "Symmetric Thickness",
+            lambda: panel().handles.get("thickness"),
+            lambda: panel().thickness.value(),
+            0.01,
+            lambda: ui.type_into(panel().thickness.widget, "10"),
+        ),
         e_check,
         e_kept,
         save,

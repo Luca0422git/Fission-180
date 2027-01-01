@@ -848,6 +848,9 @@ class SurfacePanel(BodyPanel):
         except Exception as exc:
             warn("%s handles: %s" % (self.title, exc))
             specs = []
+        if self._lowest() is not None:
+            for spec in specs:  # (typed below 0: the handle stands at the size, where it can go)
+                spec["value"] = abs(spec["value"])
         wanted = {s["key"]: s for s in specs}
         for key in list(self.handles):
             if key not in wanted:
@@ -907,6 +910,7 @@ class SurfacePanel(BodyPanel):
                     spec["size"],
                     on_drag=lambda d, k=key: self._dragged(k, d),
                     on_release=lambda d, k=key: self._dragged(k, d),
+                    lowest=self._lowest,
                 )
             else:
                 from .revolve_ui import AngleHandle
@@ -921,6 +925,7 @@ class SurfacePanel(BodyPanel):
                     pointing=spec.get("pointing", 1.0),
                     on_drag=lambda a, k=key: self._dragged(k, a),
                     on_release=lambda a, k=key: self._dragged(k, a),
+                    lowest=self._lowest,
                 )
         except Exception as exc:
             warn("%s handle unavailable: %s" % (self.title, exc))
@@ -962,6 +967,12 @@ class SurfacePanel(BodyPanel):
             self.changed()
         except Exception as exc:
             warn("%s drag: %s" % (self.title, exc))
+
+    def _lowest(self):
+        """Symmetric goes the same way out on both sides (Extrude, Revolve, Thicken): less
+        than 0 means nothing there, so its handle stops at 0. Else less than 0 is the other
+        side."""
+        return 0.0 if self.options.get("direction") == "symmetric" else None
 
     def handle_value(self, key, raw):
         """The field value a handle at `raw` stands for (subclasses: a symmetric whole
@@ -2780,6 +2791,10 @@ class ExtendPanel(_HeldNumber, SurfacePanel):
     chain_label = "Enable Chaining"
     default_box = "distance"
     limited_box = "edges"
+
+    def _lowest(self):
+        """Natural and Tangent go on outwards only; Perpendicular goes either way."""
+        return None if self.options.get("extend_type") == "perpendicular" else 0.0
 
     def limit_works(self, what):
         from . import surface_geom as g

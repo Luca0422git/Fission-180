@@ -358,6 +358,7 @@ def reopened(name):
     def save():
         b.key("s", "ctrl")
         h.wait_for(lambda: b.dialog() is not None, "the Save window that asks what changed")
+        h.settle()  # (a window just shown may not have the keyboard yet)
         b.type_text("\n")
         h.wait_for(lambda: b.dialog() is None, "the Save window to close")
         h.settle()

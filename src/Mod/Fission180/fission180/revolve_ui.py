@@ -183,6 +183,7 @@ class AngleHandle(BoxCarrier):
         pointing=1.0,
         on_drag=None,
         on_release=None,
+        lowest=None,
     ):
         from pivy import coin
 
@@ -198,6 +199,7 @@ class AngleHandle(BoxCarrier):
         self.pointing = 1.0 if pointing >= 0 else -1.0
         self.on_drag = on_drag
         self.on_release = on_release
+        self.lowest = lowest  # (taskui.BoxCarrier.stopped)
         self._value = float(angle)
         self._shown = None  # the angle the drawing shows
         self._pending = None  # the angle the mouse asks for (set by the mouse callbacks)
@@ -405,6 +407,8 @@ class AngleHandle(BoxCarrier):
                 self._wheel.show(self.view, self.center, self.axis, self.zero, self.radius)
                 self._wheel.update(self._value, protractor.core.on_snap(self._value))
             pending = self._pending
+            if pending is not None:
+                pending = self.stopped(pending, self._value)
             if pending is not None and abs(pending - self._value) > 1e-6:
                 self._value = pending
                 self._draw()
@@ -2169,6 +2173,10 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
     def _side_sign(self):
         return -1.0 if self.angle.value() < 0 else 1.0
 
+    def _lowest_angle(self):
+        """Symmetric turns the same angle each way, so less than 0 means nothing there."""
+        return 0.0 if self.direction.currentData() == "symmetric" else None
+
     def _handle_angle(self, value):
         """Where the side-one handle sits for an angle value."""
         if self.direction.currentData() == "symmetric":
@@ -2180,7 +2188,8 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
         self._last_handle = "angle"
         value = round(value, 1)
         if self.direction.currentData() == "symmetric":
-            value = min(abs(value), 180.0)
+            # the same angle each way: turned back through the profile it stops at 0
+            value = min(max(value, 0.0), 180.0)
         elif self.direction.currentData() == "two_sides":
             limit = 360.0 - self.angle2.value()
             value = max(-limit, min(limit, value))
@@ -2444,6 +2453,7 @@ class RevolvePanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel):
                 pointing=-1.0 if a1 < 0 else 1.0,
                 on_drag=self._dragged,
                 on_release=self._released,
+                lowest=self._lowest_angle,
             )
             self._attach_box("angle")
             if "angle2" in wanted:

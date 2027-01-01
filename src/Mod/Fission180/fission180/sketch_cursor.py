@@ -14,7 +14,11 @@ colour (Preferences > Display > Cursor crosshair colour).
 
 Each cursor made here is remembered (its picture's cache key), so a tool can tell its
 own pointer from a FreeCAD tool's picture pointer (is_own): a FreeCAD tool started while
-a Fission 180 tool ran takes the view over (sketch_draw.DrawTool._taken_over)."""
+a Fission 180 tool ran takes the view over (sketch_draw.DrawTool._taken_over).
+
+Measure picks, it does not draw: its pointer is the arrow with the ruler beside it
+(ArrowPointer; Luca, 2027-01-01: "The measure tool is lacking a cursor icon?"). In a sketch
+the pointer tells whether a drawing tool runs, so what asks that goes through at_rest()."""
 
 from . import ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
@@ -26,7 +30,9 @@ ICON_BOX = (27.0, 27.0, 36.0, 36.0)  # the picture: bottom right (x, y, w, h on 
 
 _cache = {}  # (icon file, ratio, colour) -> QCursor
 _keys = set()  # cache keys of the pictures of the cursors made here
+_arrows = set()  # of those, the arrows with a picture (ArrowPointer)
 _icons = {}  # command -> ribbon icon name
+ARROW = ((4, 3), (4, 33), (11.5, 26.5), (16.5, 38), (22, 35.5), (17, 24.5), (27, 24.5))  # on the grid; its tip is hot
 
 
 def icon_for(command):
@@ -113,7 +119,25 @@ def _shadow(image):
     return shade
 
 
-def picture(icon_path, ratio, colour):
+def _draw_crosshair(painter, scale, colour):
+    # FreeCAD's crosshair (its pointer pictures: "m16,3v9m0,8v9m-13-13h9m8,0h9", 2.5 wide)
+    pen = QtGui.QPen(colour, 2.5 * scale)
+    pen.setCapStyle(QtCore.Qt.RoundCap)
+    painter.setPen(pen)
+    for x1, y1, x2, y2 in ((16, 3, 16, 12), (16, 20, 16, 29), (3, 16, 12, 16), (20, 16, 29, 16)):
+        painter.drawLine(QtCore.QPointF(x1 * scale, y1 * scale), QtCore.QPointF(x2 * scale, y2 * scale))
+
+
+def _draw_arrow(painter, scale, _colour):
+    """The everyday arrow: white, with a dark line around it, so that it shows on any background."""
+    pen = QtGui.QPen(QtGui.QColor(20, 20, 20), 2.5 * scale)
+    pen.setJoinStyle(QtCore.Qt.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(QtGui.QColor(255, 255, 255))
+    painter.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(x * scale, y * scale) for x, y in ARROW]))
+
+
+def picture(icon_path, ratio, colour, draw=_draw_crosshair):
     """The pointer's picture (a QPixmap of SIZE points at `ratio` device pixels each)."""
     px = max(1, int(round(SIZE * ratio)))
     scale = px / CANVAS
@@ -121,12 +145,7 @@ def picture(icon_path, ratio, colour):
     pixmap.fill(QtCore.Qt.transparent)
     painter = QtGui.QPainter(pixmap)
     painter.setRenderHint(QtGui.QPainter.Antialiasing)
-    # FreeCAD's crosshair (its pointer pictures: "m16,3v9m0,8v9m-13-13h9m8,0h9", 2.5 wide)
-    pen = QtGui.QPen(colour, 2.5 * scale)
-    pen.setCapStyle(QtCore.Qt.RoundCap)
-    painter.setPen(pen)
-    for x1, y1, x2, y2 in ((16, 3, 16, 12), (16, 20, 16, 29), (3, 16, 12, 16), (20, 16, 29, 16)):
-        painter.drawLine(QtCore.QPointF(x1 * scale, y1 * scale), QtCore.QPointF(x2 * scale, y2 * scale))
+    draw(painter, scale, colour)
     if icon_path:
         x, y, w, h = (v * scale for v in ICON_BOX)
         image = _render_icon(icon_path, max(1, int(round(w))))
@@ -139,34 +158,39 @@ def picture(icon_path, ratio, colour):
     return pixmap
 
 
-def cursor_for(command, widget=None):
+def cursor_for(command, widget=None, arrow=False, colour=None):
     """The pointer for the tool of `command` on `widget` (its screen's pixel ratio); a
-    plain crosshair picture when the command has no ribbon picture."""
+    plain crosshair picture when the command has no ribbon picture. `arrow`: an arrow
+    instead of the crosshair (a tool that picks)."""
     try:
         ratio = float(widget.devicePixelRatioF()) if widget is not None else 1.0
     except Exception:
         ratio = 1.0
     name = icon_for(command)
     path = ui_icon_path(name) if name else ""
-    colour = crosshair_colour()
-    key = (path, ratio, colour.rgb())
+    colour = colour or crosshair_colour()
+    key = (path, ratio, colour.rgb(), arrow)
     cursor = _cache.get(key)
     if cursor is None:
-        pixmap = picture(path, ratio, colour)
-        hot = HOT
+        pixmap = picture(path, ratio, colour, _draw_arrow if arrow else _draw_crosshair)
+        hot = ARROW[0][0] * SIZE / CANVAS if arrow else HOT
         try:
             app = QtWidgets.QApplication.instance()
             if app is not None and app.platformName() == "xcb":
-                hot = int(round(HOT * ratio))  # as FreeCAD does on Linux (X11)
+                hot = hot * ratio  # as FreeCAD does on Linux (X11)
         except Exception:
             pass
+        hot = int(round(hot))
         cursor = QtGui.QCursor(pixmap, hot, hot)
         _cache[key] = cursor
-        _keys.add(pixmap.cacheKey())
+        made = {pixmap.cacheKey()}
         try:
-            _keys.add(cursor.pixmap().cacheKey())
+            made.add(cursor.pixmap().cacheKey())
         except Exception:
             pass
+        _keys.update(made)
+        if arrow:
+            _arrows.update(made)
     return cursor
 
 
@@ -181,6 +205,46 @@ def is_own(cursor):
         return cursor.pixmap().cacheKey() in _keys
     except Exception:
         return False
+
+
+def at_rest(cursor):
+    """No drawing tool runs: the pointer over the sketch is the arrow, with or without Measure's picture."""
+    shape = cursor.shape()
+    if shape != QtCore.Qt.BitmapCursor:
+        return shape == QtCore.Qt.ArrowCursor
+    return cursor.pixmap().cacheKey() in _arrows
+
+
+class ArrowPointer(QtCore.QObject):
+    """The arrow with a command's picture, over the 3D view `widget` (Gui::View3DInventorViewer) until stop(). FreeCAD
+    puts its plain arrow back after each pan and orbit: then this one comes back."""
+
+    def __init__(self, command, widget):
+        super().__init__()
+        self.command, self.widget = command, widget
+        self._put()
+        widget.installEventFilter(self)
+
+    def _put(self):
+        if self.widget.cursor().shape() == QtCore.Qt.ArrowCursor:
+            self.widget.setCursor(cursor_for(self.command, self.widget, arrow=True))
+
+    def eventFilter(self, obj, event):
+        try:
+            if self.widget is not None and event.type() == QtCore.QEvent.CursorChange:
+                self._put()
+        except Exception as exc:
+            warn("pointer: %s" % exc)
+        return False
+
+    def stop(self):
+        widget, self.widget = self.widget, None
+        try:
+            widget.removeEventFilter(self)
+            if at_rest(widget.cursor()):
+                widget.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
+        except Exception:
+            pass  # (the view has closed)
 
 
 def forget():

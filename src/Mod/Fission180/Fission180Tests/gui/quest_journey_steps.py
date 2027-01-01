@@ -763,10 +763,20 @@ def qj6b_check():
     )
 
 
+def clear_spot(role):
+    """The point of a plane's square where the laser passes farthest from the solid, before the square and behind it: a
+    face seen through a square takes the click (PlanePicker.square_for_click). The squares' size goes by where the
+    headset is (Monado's moves): at some sizes a fixed spot had the solid's top face behind it (2026-12-31)."""
+    import Part
+
+    solid = body_solid().Shape
+    spots = [picker().spot(role, a / 10.0, b / 10.0) for a in range(-8, 9, 4) for b in range(-8, 9, 4)]
+    return max(spots, key=lambda spot: solid.distToShape(Part.makeLine(EYE, EYE + (spot - EYE) * 3.0))[0])
+
+
 def qj6c_plane():
-    p = picker()
     J["t"] += 1.0
-    laser_click(p.spot("XZ_Plane", -0.6, 0.6), towards=V(0.0, -1.0, 0.3))
+    laser_click(clear_spot("XZ_Plane"), towards=V(0.0, -1.0, 0.3))
 
 
 qj6c_plane.ready = lambda: picker() is not None

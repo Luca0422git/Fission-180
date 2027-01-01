@@ -67,6 +67,20 @@ def apply(steps, edit):
     return steps
 
 
+def carries_along(steps, edit):
+    """This change may move the outline of a later step that was drawn onto an edge of the part (lane_clicks: "tied"), as
+    in Fusion: the calculated part would leave it where it is."""
+    name = next((edit[how] for how in ("set", "off", "on", "delete") if how in edit), None)
+    names = [step["id"] for step in steps]
+    if name not in names:
+        return False
+    k = names.index(name)
+    tied = [step for step in steps[k + 1:] if step.get("tied") or step.get("shape", {}).get("tied")]
+    if set(edit.get("to", ("",))) == {"distance"}:  # (an outline drawn from the same side does not see it)
+        tied = [step for step in tied if step.get("plane", steps[k]["plane"]) != steps[k]["plane"]]
+    return bool(tied)
+
+
 def in_order(recipe):
     """There is something to undo or redo at every such edit. (A size "changed" to what it is leaves nothing to undo.)"""
     at, most, after = 0, 0, states(recipe)
@@ -292,8 +306,11 @@ class Part:
         _low, _high, start, way = span(self.steps, step)
         lean = math.radians(step.get("taper", 0.0))
         beside = (Part(self.steps, until or step["id"])(there(_sides(self.steps, step))) > 1e-6).any()
+        over_rim = until is None and self._over_rim(step, start, way)
 
         def move(value, P, ends):
+            if over_rim and FEET in ends:  # (its wall goes on along the bevel, up into the boss)
+                raise CannotSay("the hollow of a boss that stands out over a bevel")
             if beside and FEET in ends:  # (some of its sides are inside the part: no outside faces, but g() counts them)
                 raise CannotSay("the hollow of a boss that stands half inside the part")
             low, high = _open(step, "bottom", ends), _open(step, "top", ends)
@@ -317,6 +334,16 @@ class Part:
             return both
 
         return move
+
+    def _over_rim(self, step, start, way):
+        """Does a boss stand out over a rim that was bevelled or rounded before?"""
+        on = step["on"]
+        before = self.steps[: self.steps.index(step)]
+        if not any(one["do"] == "corner" and (one["of"], one["what"]) == (on["step"], on["end"]) and _on(one) for one in before):
+            return False
+        u, v, _w = sums.frame(step["plane"], _sides(self.steps, step))
+        just_under = sums.world(step["plane"], u, v, np.full(len(u), start - way * 1e-3))
+        return bool((Part(self.steps, step["id"])(just_under) < 0).any())
 
     def _under(self, step, until=None):
         """What a boss stands on, without the face it stands on: g(P, open_ends)."""
@@ -436,6 +463,40 @@ def start_spot(steps, step):
     good &= part(sums.world(plane, U, V, np.full(len(U), w + sign * 0.05))) < -0.04
     k = np.flatnonzero(good)
     return plane, w, sign, (float(U[k[0]]), float(V[k[0]])) if len(k) else None
+
+
+def level_face(steps, step, of, plane, w, sign):
+    """The pieces of the level face at `w` of step `of` as they are when `step` comes: [(how far the best spot of it is
+    from its outline in steps of the grid, [(u, v, that of this spot), ...])], the roomiest piece first. (A groove across
+    a block leaves two faces to click, and a hollow part has nothing but a rim.)"""
+    box = flat_box(of["shape"])
+    cell = max(box[2] - box[0], box[3] - box[1]) / 80.0
+    us, vs = np.arange(box[0] + cell / 2, box[2], cell), np.arange(box[1] + cell / 2, box[3], cell)
+    u, v = np.meshgrid(us, vs)
+    part = Part(steps, step["id"])
+
+    def at(height):
+        return part(sums.world(plane, u.ravel(), v.ravel(), np.full(u.size, height))).reshape(u.shape)
+
+    there = np.pad((at(w - sign * 0.05) > 0.01) & (at(w + sign * 0.05) < -0.01), 1)
+    room, left = np.zeros(there.shape, int), there.copy()
+    while left.any():
+        room += left
+        left = _next_to(left, every=True)
+    out, todo = [], there.copy()
+    while todo.any():
+        piece = np.zeros(there.shape, bool)
+        piece[np.unravel_index(np.argmax(np.where(todo, room, 0)), room.shape)] = True
+        while True:
+            more = (_next_to(piece) | piece) & todo
+            if (more == piece).all():
+                break
+            piece = more
+        todo &= ~piece
+        rows, columns = np.nonzero(piece)
+        spots = [(float(us[j - 1]), float(vs[i - 1]), int(room[i, j])) for i, j in zip(rows, columns)]
+        out.append((max(spot[2] for spot in spots), spots))
+    return sorted(out, key=lambda piece: -piece[0])
 
 
 def other_areas(steps, step):
@@ -735,25 +796,75 @@ def in_one_piece(full):
     return int(seen.sum()) == int(left.sum())
 
 
-def falls_apart(steps):
-    """Is the calculated part in more than one piece? Looked at with cells far smaller than coarse()'s, and every wall
-    half a cell thinner than it is: the walls of a shell that hang on nothing may miss the next one by 0.1 mm."""
+def _next_to(cells, every=False):
+    """The cells with every neighbour (six; four on a flat grid) in `cells`, or with one of them; those in `cells` as
+    well."""
+    out = cells.copy()
+    for axis in range(cells.ndim):
+        for way in (1, -1):
+            beside = np.zeros_like(cells)
+            here, there = [slice(None)] * cells.ndim, [slice(None)] * cells.ndim
+            here[axis], there[axis] = (slice(1, None), slice(None, -1)) if way == 1 else (slice(None, -1), slice(1, None))
+            beside[tuple(here)] = cells[tuple(there)]
+            out = out & beside if every else out | beside
+    return out
+
+
+def pieces(steps):
+    """The shares of the calculated part that its pieces have, the largest first: [1.0] when it is in one. What hangs
+    together over less than two fifths of a wall (a boss that touches a round rim along a line, the walls of a shell that
+    miss the next one by 0.1 mm) counts as apart. Cells far smaller than coarse()'s, without the outermost ones."""
     wall = min([step["thick"] for step in steps if step["do"] == "shell" and _on(step)] or [2.0])
     low, high = box_of(steps, 0.5)
-    full, _cell = coarse(steps, cells=int(min(4e6, (high - low).prod() / (wall / 5.0) ** 3)), thinner=0.5)
-    seen = np.zeros_like(full)
-    seen[np.unravel_index(int(np.argmax(full)), full.shape)] = True
-    while True:  # (whole rows at once: a few rounds, where in_one_piece() goes cell by cell)
-        before = int(seen.sum())
-        for axis in range(3):
-            solid, there = np.moveaxis(full, axis, 2), np.moveaxis(seen, axis, 2)
-            row = np.cumsum(~solid, axis=2) + (np.arange(solid.shape[0] * solid.shape[1]) * (solid.shape[2] + 1)).reshape(
-                solid.shape[0], solid.shape[1], 1)
-            reached = np.zeros(int(row.max()) + 1, dtype=bool)
-            reached[row[there]] = True
-            there |= reached[row] & solid
-        if int(seen.sum()) == before:
-            return before < int(full.sum())
+    whole, _cell = coarse(steps, cells=int(min(4e6, (high - low).prod() / (wall / 5.0) ** 3)))
+    full = _next_to(whole, every=True)
+    rows = []  # for each axis: which cell is in which row of cells that are all inside, one after the other
+    for axis in range(3):
+        solid = np.moveaxis(full, axis, 2)
+        rows.append(np.cumsum(~solid, axis=2) + (np.arange(solid.shape[0] * solid.shape[1]) * (solid.shape[2] + 1)).reshape(
+            solid.shape[0], solid.shape[1], 1))
+    found, left, total = [], full.copy(), float(max(int(whole.sum()), 1))
+    while left.any() and len(found) < 8:
+        seen = np.zeros_like(full)
+        seen[np.unravel_index(int(np.argmax(left)), full.shape)] = True
+        before = 0
+        while int(seen.sum()) != before:  # (whole rows at once: a few rounds, where in_one_piece() goes cell by cell)
+            before = int(seen.sum())
+            for axis, row in enumerate(rows):
+                there = np.moveaxis(seen, axis, 2)
+                reached = np.zeros(int(row.max()) + 1, dtype=bool)
+                reached[row[there]] = True
+                there |= reached[row] & np.moveaxis(full, axis, 2)
+        left &= ~seen
+        share = int((_next_to(seen) & whole).sum()) / total
+        if share > 1e-3:  # (else: a crumb of the cells, in a corner)
+            found.append(share)
+    return sorted(found, reverse=True)
+
+
+def falls_apart(steps):
+    """Is the calculated part in more than one piece?"""
+    return len(pieces(steps)) > 1
+
+
+def only_touches(steps):
+    """Does a boss of these stand on its face along a line only (on the rim of a hollow part that is round at the top, for
+    one)? Fission 180 makes that a body of its own, as there is nothing to join."""
+    for step in steps:
+        if step.get("op") != "join" or not step.get("on") or not _on(step):
+            continue
+        low, high, start, way = span(steps, step)
+        side, before = profile(steps, step, step["id"]), Part(steps, step["id"])
+        left, bottom, right, top = flat_box(step["shape"])
+        u, v = (axis.ravel() for axis in np.meshgrid(np.linspace(left, right, 120), np.linspace(bottom, top, 120)))
+        within = side(u, v) > 0
+        u, v = u[within], v[within]
+        under = before(sums.world(step["plane"], u, v, np.full(len(u), start - 1e-3 * way)), ((step["on"]["step"], step["on"]["end"]),))
+        if not len(u) or under.max() > 0.05:
+            continue
+        if not any(before(sums.world(step["plane"], u, v, np.full(len(u), w))).max() > 0.05 for w in np.linspace(low, high, 9)[1:-1]):
+            return True  # (nor do its sides stand in anything)
+    return False
 
 
 def makeable(steps):

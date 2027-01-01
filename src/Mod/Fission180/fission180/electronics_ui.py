@@ -554,6 +554,9 @@ class Command:
             if said:
                 commands.tell(said)
                 return
+            canvas = getattr(editor(), "canvas", None)
+            if canvas is not None:
+                canvas.make_way(getattr(self, "method", ""))
             self.run()
         except ValueError as exc:  # (ElectronicsError and the core's refusals: words for the person)
             commands.tell(str(exc))

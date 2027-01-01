@@ -1953,12 +1953,13 @@ def told(obj):
 
 
 # -- FreeCAD's fillet becomes this step ------------------------------------------------------
-def replace(old, build):
+def replace(old, build, follow=False):
     """Put a new step in the place of `old` in its body (the dialog's step turning from
     FreeCAD's Fillet into Fission 180's, when a second set or another type is chosen):
     `build(body)` makes the new step (at the history marker, which is moved right after
     `old` first). The steps after it are linked to the new one; `old` is deleted. Returns
-    the new step."""
+    the new step. follow: what stands on a face or an edge of `old` (a sketch, a later blend) goes over to the same one
+    of the new step (else picks and the dialog see to that)."""
     body = bodies.body_of(old)
     tip = body.Tip
     was_tip = tip is old
@@ -1967,6 +1968,12 @@ def replace(old, build):
     from . import configurations
 
     configurations.step_replaced(old, new)  # (its columns in the configuration table)
+    if follow:
+        from . import modify_bodies, shelling
+
+        shelling._compute(new)  # (its faces must be there to point the later steps at them)
+        shelling._repoint(old, new)
+        modify_bodies.move_followers(old, new)
     expressions = []
     try:
         expressions = list(old.ExpressionEngine)
@@ -1979,6 +1986,31 @@ def replace(old, build):
     old.Document.removeObject(old.Name)
     body.Tip = new if (was_tip or tip is None) else tip
     return new, expressions
+
+
+def carry_label(label, name, new):
+    """The label of a step replaced by one of the other kind (FreeCAD's Fillet <-> Fission
+    180's own step) goes to the new step when the person gave it, and when it is FreeCAD's
+    label of that kind ("Chamfer" onto the new Chamfer001): the step keeps the name the
+    Parameters dialog groups its sizes under and formulas reach it by, and the timeline
+    still numbers it "Chamfer 1". A default label that is not one of the new step's kind
+    ("f1" of a step named f1) does not go: the timeline would show "f1" instead of "Fillet
+    1". (Copied always, a step named "f1" showed as "f1" after the swap: fix-1, wave 7;
+    never copied when default, a chamfer given a second set was listed as Chamfer001 in
+    Change Parameters: fix-6, book_params_units F.)"""
+    try:
+        from . import timeline_core
+
+        if timeline_core.is_default_label(label, name) and not timeline_core.is_default_label(
+            label, new.Name
+        ):
+            return
+    except Exception:
+        pass
+    try:
+        new.Label = label
+    except Exception:
+        pass
 
 
 def rescue(feature):
@@ -2012,26 +2044,19 @@ def rescue(feature):
     row = spec["sets"][0]
     row.update({k: v for k, v in options.items() if k in row})
     row["count"] = len(refs)
-    label = feature.Label
-    custom = True
-    try:
-        from . import timeline_core
-
-        custom = not timeline_core.is_default_label(label, feature.Name)
-    except Exception:
-        pass
+    label, name = feature.Label, feature.Name
 
     def build(body):
         new = make(body, base, spec, refs)
         some_picks.taken_over(new, feature)  # (the edges it goes on without)
         return new
 
-    new, _expressions = replace(feature, build)
-    if custom:  # a name the user gave stays; "Chamfer 1" is numbered again by its kind
-        try:
-            new.Label = label
-        except Exception:
-            pass
+    new, expressions = replace(feature, build, follow=True)
+    for path, text in expressions:  # (the formulas of its sizes)
+        own = {"Radius": "Size1", "Size": "Size1", "Size2": "SizeB1", "Angle": "Angle1"}.get(path.lstrip("."))
+        if own is not None and own in new.PropertiesList:
+            new.setExpression(own, text)
+    carry_label(label, name, new)
     return new
 
 

@@ -847,7 +847,7 @@ ARGS = {
     "extrude.to2": "side two: as to",
     "extrude.start_from": "start object: as to",
     "bodies_auto": '"auto" (every body it passes through) or step ids',
-    "hole.flip": "drill along the sketch's normal (left out: into the part)",
+    "hole.flip": "drill the way an extrude of the sketch goes (left out: into the part)",
     "shell.bodies": 'several bodies: [{"body": step id, "faces": selector}]',
     "overwrite": "",
     "plan_approach.target": "the body, mesh, component, drawing or study it is about (id or "

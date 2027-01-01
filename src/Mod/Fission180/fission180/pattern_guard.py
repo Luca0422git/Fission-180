@@ -8,7 +8,7 @@ tolerance for fifteen copies was one that OpenCASCADE cannot do) or a broken fac
 
 import FreeCAD as App
 
-from . import boolean_guard, cut_guard, inside_solid, log, warn
+from . import boolean_guard, cut_guard, inside_solid, log, shape_box, warn
 
 KINDS = ("PartDesign::LinearPattern", "PartDesign::PolarPattern", "PartDesign::Mirrored")
 MOST = 400  # copies: more than that are not looked at
@@ -55,7 +55,7 @@ def _wrong(obj, base, originals, work, moves):
         return bool(base.Shape.Solids)
     if cut_guard.broken(obj.Shape, base.Shape):
         return True
-    if not _over_each_other([tool.BoundBox for tool, _how in work], moves):
+    if not _over_each_other([shape_box.roomy(tool) for tool, _how in work], moves):
         return False
     return not _adds_up(obj, base, originals, len(moves)) and left_out(base.Shape, obj.Shape, work, moves)
 
@@ -64,7 +64,7 @@ def whole(base, result, tools, moves, title, refine):
     """`result` (pattern.combine: what is added first, then what is cut), or the part made once more when a copy is
     missing in it. Never raises."""
     try:
-        if not _over_each_other([tool.BoundBox for tool, _how in tools], moves):
+        if not _over_each_other([shape_box.roomy(tool) for tool, _how in tools], moves):
             return result
         work = sorted(tools, key=lambda one: one[1] != "add")
         if not left_out(base, result, work, moves):
@@ -78,8 +78,8 @@ def whole(base, result, tools, moves, title, refine):
 
 
 def _same_place(one, other):
-    a, b = one.BoundBox, other.BoundBox
-    return (a.Center - b.Center).Length < 1e-4 * (1.0 + b.DiagonalLength)
+    """(Not by their boxes: that of a part drawn already is a little smaller.)"""
+    return (one.CenterOfGravity - other.CenterOfGravity).Length < 1e-4 * (1.0 + other.BoundBox.DiagonalLength)
 
 
 def _place(move, point):

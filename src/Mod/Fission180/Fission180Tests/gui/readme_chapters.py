@@ -25,6 +25,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
+from fission180 import screens
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import readme_designs as designs
 
@@ -105,7 +106,7 @@ no_note.done_what = "the note beside the pointer to go"
 def grab():
     main = Gui.getMainWindow()
     corner = main.mapToGlobal(QtCore.QPoint(0, 0))
-    return main.screen().grabWindow(0, corner.x(), corner.y(), main.width(), main.height())
+    return screens.of(main).grabWindow(0, corner.x(), corner.y(), main.width(), main.height())
 
 
 def picture(name):

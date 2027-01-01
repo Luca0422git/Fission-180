@@ -1878,7 +1878,7 @@ KEEPS_SHAPES = frozenset(
 NOTHING_CHANGED = (
     " Warning: no solid changed, so this step did nothing to the part. Usual causes: it points "
     "away from the part (a cut goes along its sketch's normal: from a sketch on the top face it "
-    "needs flip: true; a hole goes against it, with flip: true along it), a size that cannot "
+    "needs flip: true; a hole goes into the part, with flip: true the way an extrude goes), a size that cannot "
     "fit (a wall thicker than the part), or a pick that missed. Undo takes it back."
 )
 
@@ -1930,6 +1930,10 @@ class Solid:
         # extruding a small key beside it took, 2026-12-21.)
         return self._number("volume", lambda shape: round(geometry_facts.quick(shape, "Volume"), 6))
 
+    def moment(self):
+        """Volume times centre of mass, of all its solids together."""
+        return self._number("moment", lambda shape: sum((one.CenterOfMass * one.Volume for one in shape.Solids), App.Vector()))
+
     def _all(self):
         """The rest that tells two apart (a hole moved: all but the marks stay, 2026-12-24)."""
         return self._number(
@@ -1942,9 +1946,14 @@ class Solid:
         )
 
     def as_big(self, other):
-        """The same volume and the same box; what cannot be measured is another one."""
+        """The same volume in the same place, and the same box; what cannot be measured is another one. (In place: a bevel
+        on an inside corner and one on an outside corner add and take the same. The night's part 125, seed 21.)"""
         try:
-            return self.box == other.box and (self.shape.isSame(other.shape) or self.volume() == other.volume())
+            return self.box == other.box and (
+                self.shape.isSame(other.shape)
+                or self.volume() == other.volume()
+                and (self.moment() - other.moment()).Length <= 1e-5 * max(1.0, abs(self.volume()))
+            )
         except Exception:
             return False
 

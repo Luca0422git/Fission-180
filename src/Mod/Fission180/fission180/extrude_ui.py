@@ -2122,14 +2122,17 @@ class ExtrudePanel(
         self.user_picked_operation = True
         self._changed()
 
+    def _lowest_distance(self):
+        """Symmetric goes the same way out on both sides, so less than 0 means nothing there:
+        the arrow stops at the profile (it used to count up again behind it)."""
+        return 0.0 if self.direction.currentData() == "symmetric" else None
+
     def _arrow_value(self, distance):
-        """Where the arrow sits for a distance (the symmetric whole length is split)."""
-        if (
-            self.direction.currentData() == "symmetric"
-            and self.measurement.currentData() == "whole"
-        ):
-            return distance / 2.0
-        return distance
+        """Where the arrow sits for a distance: Symmetric's stands at the size in front of the
+        profile (also of a distance typed below 0), and its whole length is split."""
+        if self.direction.currentData() != "symmetric":
+            return distance
+        return abs(distance) / 2.0 if self.measurement.currentData() == "whole" else abs(distance)
 
     def _again(self, key, value, released):
         """True when an arrow is let go at the value of its last drag step: that step
@@ -2145,12 +2148,15 @@ class ExtrudePanel(
         again = self._again("distance", value, released)
         self.drop_formula("distance")
         snap = self._drag_snap("distance")  # over a parallel face or a point: its height
+        if snap is not None and value <= 0.0 and self._lowest_distance() is not None:
+            snap = None  # (at its stop the arrow takes no height from behind the profile)
+            self._clear_snap_mark()
         if snap is not None:
             value = snap[0]
         else:
             value = design_units.dragged(value, self.doc)
             if self.direction.currentData() == "symmetric":
-                value = abs(value)
+                value = max(value, 0.0)
                 if self.measurement.currentData() == "whole":
                     value *= 2.0
         if self._snapped("distance", self.distance, value, snap) and not again:
@@ -3325,6 +3331,7 @@ class ExtrudePanel(
                     size,
                     on_drag=self._dragged,
                     on_release=lambda v: self._dragged(v, True),
+                    lowest=self._lowest_distance,
                 )
                 self._attach_box("distance")
             if options["direction"] == "two_sides" and options["extent2"] == "distance":

@@ -128,24 +128,24 @@ class Lane:
         x.click(pos)
         h.settle()
 
-    def face_spot(self, steps, step, of, plane, w, sign):
-        """The roomiest spot of the level face of step `of`, where `step` starts."""
-        box = recipes.flat_box(of["shape"])
-        u, v = (a.ravel() for a in np.meshgrid(np.linspace(box[0], box[2], 41), np.linspace(box[1], box[3], 41)))
-        part = recipes.Part(steps, step["id"])
-        deep = 0.04 * max(box[2] - box[0], box[3] - box[1])
-        under = part(sums.world(plane, u, v, np.full(len(u), w - sign * deep)))
-        over = part(sums.world(plane, u, v, np.full(len(u), w + sign * deep)))
-        just = part(sums.world(plane, u, v, np.full(len(u), w - sign * 0.05)))
-        room = np.where(just > 0.04, np.minimum(under, -over), -1.0)
-        room = np.minimum(room, sums.flat(of["shape"])(u, v))
-        if step.get("shape"):  # (near what will be drawn, if there is room)
-            c = recipes.flat_box(step["shape"])
-            room = np.where(room > 0.5 * deep, room + deep - 0.002 * np.hypot(u - (c[0] + c[2]) / 2, v - (c[1] + c[3]) / 2), room)
-        k = int(np.argmax(room))
-        if room[k] < 0.2 * deep:
+    def face_spots(self, steps, step, of, plane, w, sign):
+        """A good spot of each piece of the level face of step `of`, where `step` starts: far from its outline, and near
+        what will be drawn when there is room."""
+        out = []
+        for most, spots in recipes.level_face(steps, step, of, plane, w, sign):
+            if most < 2:
+                continue
+            # (Hole shows X and Y of the click, and one of them may count the other way: on an axis nobody can tell)
+            told = [spot for spot in spots if min(abs(spot[0]), abs(spot[1])) > 1.0 and spot[2] >= min(2, most)]
+            u, v, _room = max(told or spots, key=lambda spot: spot[2])
+            if step.get("shape"):
+                box = recipes.flat_box(step["shape"])
+                u, v, _room = min((spot for spot in spots if spot[2] >= min(4, most)),
+                                  key=lambda spot: math.hypot(spot[0] - (box[0] + box[2]) / 2, spot[1] - (box[1] + box[3]) / 2))
+            out.append(_vec(plane, u, v, w))
+        if not out:
             raise sums.CannotSay("too little of the face to click")
-        return _vec(plane, u[k], v[k], w)
+        return out
 
     def on_face(self, steps, step):
         """(plane, height, sign, a spot of the face)."""
@@ -153,7 +153,7 @@ class Lane:
         if spot is None:
             raise sums.CannotSay("no spot of the face is there")
         of = recipes.by_id(steps, step["on"]["step"])
-        return plane, w, sign, self.face_spot(steps, step, of, plane, w, sign)
+        return plane, w, sign, self.face_spots(steps, step, of, plane, w, sign)[0]
 
     # -- dialogs -------------------------------------------------------------------------------------
     def type(self, row, text, number=1):
@@ -250,22 +250,39 @@ class Lane:
             arcs = [g for g in h.in_sketch().Geometry[before:] if hasattr(g, "Radius")]
             self._must(len(arcs) == 2, "a slot is drawn")
             one, two = (self.flat_of(plane, g.Center) for g in arcs)
-            self._must(min(abs(one[0] - two[0]), abs(one[1] - two[1])) < 1e-6, "the slot is straight")
+            off = min(abs(one[0] - two[0]), abs(one[1] - two[1]))
+            if 1e-6 <= off < 2.0:  # (one end snapped to a corner or the middle of an edge near by: some ten pixels)
+                raise sums.CannotSay("the slot is not quite straight: one end of it snapped to the part")
+            self._must(off < 1e-6, "the slot is straight")
             shape["at"] = [(one[0] + two[0]) / 2.0, (one[1] + two[1]) / 2.0]
             shape["length"] = math.dist(one, two)
         else:
             points = sums.outline(shape)
             b.key("l")
             h.settle()
-            for p in points + points[:1]:
+            for p in points:
                 b.at(*at(*p))
                 h.settle()
+            # (back to where the first point came to lie: it may have snapped to the grid)
+            first = [g for g in h.in_sketch().Geometry[before:] if hasattr(g, "StartPoint")][0]
+            b.at(*at(*self.flat_of(plane, first.StartPoint)))
+            h.settle()
             b.end_tool()
             lines = [g for g in h.in_sketch().Geometry[before:] if hasattr(g, "StartPoint")]
             self._must(len(lines) == len(points), "%d lines are drawn" % len(points))
             ends = [self.flat_of(plane, p) for g in lines for p in (g.StartPoint, g.EndPoint)]
             shape["at"] = [0.0, 0.0]
             shape["corners"] = [list(min(ends, key=lambda q: math.dist(q, p))) for p in points]
+        if self.tied(before):
+            shape["tied"] = True
+
+    @staticmethod
+    def tied(before):
+        """What was drawn since the sketch had `before` curves snapped to an edge of the part, and goes along with it:
+        recipes.carries_along."""
+        pairs = [pair for c in h.in_sketch().Constraints
+                 for pair in ((c.First, c.Second), (c.First, c.Third), (c.Second, c.Third)) if min(pair) > -2000]
+        return any(min(pair) <= -3 and max(pair) >= before for pair in pairs)
 
     def _must(self, ok, words):
         if not ok:
@@ -339,6 +356,9 @@ class Lane:
             e.choose("Direction", "Symmetric")
         if step["op"] == "cut":
             e.choose("Operation", "Cut")
+        elif step["op"] == "join" and e.row("Operation").currentText() == "Cut":
+            # (a boss that starts partly in another one: Cut is proposed, as in Fusion, and a person picks Join)
+            e.choose("Operation", "Join")
         if step.get("taper"):
             self.type("Taper Angle", "%g" % step["taper"])
         way = recipes.span(steps, step)[3]
@@ -392,6 +412,8 @@ class Lane:
             points = [g for g in h.in_sketch().Geometry[before:] if type(g).__name__ == "Point"]
             self._must(len(points) == len(step["at"]), "%d points are drawn" % len(step["at"]))
             step["at"] = [list(self.flat_of(plane, V(g.X, g.Y, 0))) for g in points]
+            if self.tied(before):
+                step["tied"] = True
             self.finish()
             self.turn_to(steps, step["id"], P, normal)
             b.key("h")
@@ -481,8 +503,13 @@ class Lane:
         low, high, _s, _w = recipes.span(steps, base)
         for end in step["open"]:
             sign, w = (1, high) if end == "top" else (-1, low)
-            P = self.face_spot(steps, step, base, base["plane"], w, sign)
-            self.click_on(steps, step["id"], P, "Face", self._normal(base["plane"], sign))
+            if any(most < 2 for most, _spots in recipes.level_face(steps, step, base, base["plane"], w, sign)):
+                raise sums.CannotSay("a sliver of the face is too narrow to click")
+            for P in self.face_spots(steps, step, base, base["plane"], w, sign):
+                had = _count(e.row("Faces/Body").text())
+                self.click_on(steps, step["id"], P, "Face", self._normal(base["plane"], sign))
+                if _count(e.row("Faces/Body").text()) < had:  # (one face after all: the click let go of it)
+                    self.click_on(steps, step["id"], P, "Face", self._normal(base["plane"], sign))
         self.type("Inside Thickness", "%g" % step["thick"])
         self.ok()
 
@@ -594,6 +621,10 @@ class Lane:
         name = App.ActiveDocument.Label
         b.key("s", "ctrl")
         h.settle()
+        if b.dialog() is not None:  # (from the second save on, it asks what changed in this version)
+            b.key("enter")
+            h.wait_for(lambda: b.dialog() is None, "the Save window to close")
+            h.settle()
         b.close_front()
         b.open_from_home(name)
 

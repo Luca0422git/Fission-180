@@ -23,6 +23,7 @@ import Part
 from PySide import QtCore
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plastic2_steps as ps
 from Fission180Tests.gui import versions_input as vi
 
@@ -247,6 +248,13 @@ h.run(
         hook_and_groove,
         longer_beam,
         deeper_catch,
+        *size_stops.steps(
+            "Catch Depth",
+            lambda: ps.snap_panel().arrows.get("catch_depth"),
+            lambda: ps.snap_panel().fields["catch_depth"].value(),
+            0.1,
+            lambda: ps.type_field(ps.snap_panel(), "catch_depth", "1"),
+        ),
         ok_snap,
         one_step,
         undone,

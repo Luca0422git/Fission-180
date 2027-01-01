@@ -14,7 +14,8 @@ class SketchOffsetCommand:
     title = "Offset"
     tip = (
         "Offset curves: click them (Chain Selection takes the curves joined to the one "
-        "clicked), then drag or type the distance; One Side or Symmetric, Flip, OK (O)"
+        "clicked), then drag or type the distance, less than 0 for the other side; One Side or "
+        "Symmetric, Flip, OK (O)"
     )
     icon = "sk_offset"
 

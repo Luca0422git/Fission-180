@@ -855,7 +855,7 @@ def front_plan(steps):
     as the dialogs count). This module reads the part with XZ's normal -Y (PLANES); here
     the plan's numbers are turned to the tools' way, building the same solid: a sketch's
     offset from XZ changes its sign (also in its "why"), and an extrude of a sketch drawn on
-    XZ (not on a face) goes the other way round: one side flips, two sides swap. Returns
+    XZ (not on a face) goes the other way round: one side flips, two sides swap, and so does a hole that says flip. Returns
     new steps (the given ones are not changed)."""
     on_xz = set()
     out = []
@@ -875,6 +875,8 @@ def front_plan(steps):
                     )
         elif tool == "extrude" and args.get("profile") in on_xz:
             args = turned_extrude(args)
+        elif tool == "hole" and args.get("sketch") in on_xz and args.get("flip"):
+            args["flip"] = False  # (true: the way an extrude goes; hole_ops.op_hole_points)
         step["args"] = args
         out.append(step)
     return out

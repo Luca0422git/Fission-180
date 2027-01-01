@@ -339,33 +339,30 @@ def brought():
     _print(ok, "a few flat faces: quick enough to be made here (%s)" % found)
 
 
-def _left(part, inside, made):
-    """Is `made` the part without `inside`?"""
-    return not isinstance(made, str) and made.isValid() and abs(made.Volume - part.Volume + inside.Volume) < 1e-3
-
-
 def crashes():
     """OpenCASCADE crashes on the sharp wall of a rod with a slot, and never comes back from a cone's (both took FreeCAD
-    with them): this program goes on, and makes them piece by piece (shell_cells), here and in a search's try."""
+    with them): this program goes on. Both walls meet under the opening, so what is hollow below would have no way out:
+    refused, here and in a search's try, and made a little thinner."""
     from fission180 import shelling, tries_outside
 
     slotted, cone = _rod(slot=4.0), _cone()
-    inside = Part.makeCylinder(4.5, 13, V(0, 0, 3.5))  # (below the slot; beside it the walls fill the rod)
-    _print(_left(slotted, inside, _wall(slotted, [_top(slotted)], "inside", 3.5)),
-           "a slotted rod, a wall OpenCASCADE crashes on: this program is here, and the wall is right")
+    said = _wall(slotted, [_top(slotted)], "inside", 3.5)
+    _print(isinstance(said, str), "a slotted rod, a wall OpenCASCADE crashes on: refused, and this program is here")
     thin = _wall(slotted, [_top(slotted)], "inside", 1.0)
     _print(not isinstance(thin, str) and abs(_in_picture(thin) - 1) < 2e-3, "its 1 mm wall is made as before")
     tries_outside.RISK_S[0], kept = 2.0, tries_outside.RISK_S[0]  # (the time limit of its own; the others take 0.1 s)
     try:
-        lean = 2.0 * 1.04**0.5  # (the wall of a side that leans 1 in 5, measured level)
-        inside = Part.makeCone(7.6 - lean, 4.0 - lean, 18, V(0, 0, 2)).cut(Part.makeBox(20, 20, 20, V(-10, -2, 8)))
-        _print(_left(cone, inside, _wall(cone, [_top(cone)], "inside", 2.0)),
-               "a cone's wall it never comes back from: this program goes on, and the wall is right")
+        said = _wall(cone, [_top(cone)], "inside", 2.0)
+        _print(isinstance(said, str), "a cone's wall it never comes back from: refused, and this program goes on")
         tries_outside._FATE.clear()  # (as if nobody had tried: now the search's own try ends on it)
         for name, part, wall in (("rod", slotted, 3.5), ("cone", cone, 2.0)):
             options = shelling.with_defaults({"inside": wall})
             found = _wait(tries_outside.ask("fission180.shelling", "fits", [part], [[[_top(part)]], options]))
-            _print(found.fits is True, "a search's try of the %s: it fits (%s)" % (name, found.why))
+            _print(found.fits is False and bool(found.why), "a search's try of the %s: refused, with a reason" % name)
+        for name, part, wall in (("rod", slotted, 2.9), ("cone", cone, 1.9)):
+            made = _wall(part, [_top(part)], "inside", wall)
+            ok = not isinstance(made, str) and made.isValid() and len(made.Shells) == 1
+            _print(ok, "%g mm in the %s: made, and open at the top (%s)" % (wall, name, made))
     finally:
         tries_outside.RISK_S[0] = kept
     tries_outside.close()

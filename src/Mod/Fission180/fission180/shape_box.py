@@ -10,6 +10,7 @@ yet (hidden, or no window) got a coarser mesh than the same part in view (2026-1
 
     plain(shape)   to compare: quick, of the geometry alone (for free-form faces that of their control points)
     exact(shape)   for a size: the true one
+    roomy(shape)   to ask first whether a place can be on it at all: at no cost, and never too small
 """
 
 import math
@@ -40,6 +41,20 @@ def exact(shape):
     if "round" not in facts:
         facts["round"] = all(type(face.Surface).__name__ in ROUND for face in shape.Faces)
     return App.BoundBox(plain(shape) if facts["round"] else geometry_facts.tight_box(shape))
+
+
+def roomy(shape):
+    """A box that all of `shape` lies in, as quick as BoundBox: that one with a tenth of its size round it. (The triangles
+    of a round part lie up to 3 % of its radius inside it: the guard of cuts took a wall that was right for one outside the
+    part, only in the window and only when the part had been drawn. Random parts, 2026-12-31.)"""
+    import FreeCAD as App
+
+    from . import shape_read
+
+    box = App.BoundBox(shape_read.of("BoundBox")(shape))
+    if box.isValid():
+        box.enlarge(0.1 * box.DiagonalLength + 1e-2)
+    return box
 
 
 def exact_of(shapes):

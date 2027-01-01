@@ -1223,6 +1223,7 @@ class MeasureTool(BoardTool):
 
     name = "Measure"
     hint = "Click the first place"
+    command = "Fission180_ElecPcbMeasure"
 
     def __init__(self, editor):
         super().__init__(editor)

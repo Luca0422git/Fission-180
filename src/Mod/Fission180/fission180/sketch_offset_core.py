@@ -136,6 +136,19 @@ def direction_at(curve, rev, at_end):
     return _mul(t, -1.0) if rev else t
 
 
+def right_at(curve, rev, point):
+    """The way the distance grows at `point` of the curve: the unit normal to the right of the
+    chain's direction (outwards, for a closed chain)."""
+    kind = curve[0]
+    if kind == LINE:
+        return _right(direction_at(curve, rev, False))
+    if kind == FREE:
+        normal = _right(_unit(curve[1].direction(curve[1].nearest(point)[0])))
+    else:
+        normal = _unit(_sub(point, curve[1]))  # (anticlockwise: the right is away from the centre)
+    return _mul(normal, -1.0) if rev else normal
+
+
 def points(curve, n=48):
     """A polyline along the curve (for the preview)."""
     kind = curve[0]
@@ -636,6 +649,22 @@ def largest(found, curves, side, start):
         if hi - lo <= 1e-10 * max(1.0, hi):
             break
     return lo
+
+
+def largest_step(found, curves, sides, start, step):
+    """The largest multiple of `step` that fits on every one of `sides` (less than one step: as
+    found); None when nothing does. It is offset once more to be sure: the halving stops just
+    short of where a curve vanishes, and rounded that was the very distance that does not work
+    (30 typed inside a 30 mm high rectangle was held at 15 mm, and OK then refused it)."""
+    caps = [largest(found, curves, side, start) for side in sides]
+    if None in caps:
+        return None
+    cap = min(caps)
+    for count in (math.floor(cap / step + 1e-7), math.ceil(cap / step) - 1):
+        held = round(count * step, 9)
+        if held > TOL and all(works(found, curves, side * held) for side in sides):
+            return held
+    return cap
 
 
 def nice(value):

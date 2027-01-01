@@ -271,6 +271,25 @@ def drawing_of_a_configuration():
         App.closeDocument(doc.Name)
 
 
+def as_much_on_as_off():
+    """A bevel on an inside corner and one on an outside corner of an L: one adds what the other takes. Until 2027-01-01
+    the AI's Chamfer was refused ("left every solid's volume as it was"); found by a random part."""
+    from fission180.ai import executor
+
+    points = [App.Vector(x, y) for x, y in ((0, 0), (60, 0), (60, 20), (30, 20), (30, 40), (0, 40), (0, 0))]
+    ell = Part.Face(Part.makePolygon(points)).extrude(App.Vector(0, 0, 10))
+    upright = {(round(e.Vertexes[0].X), round(e.Vertexes[0].Y)): e for e in ell.Edges if abs(e.tangentAt(e.FirstParameter).z) > 0.9}
+    bevelled = ell.makeChamfer(4, [upright[30, 20], upright[0, 40]])
+    check(abs(bevelled.Volume - ell.Volume) < 1e-6, "the two bevels add and take the same", bevelled.Volume - ell.Volume)
+    doc, body = design(ell)
+    before = executor.shape_signature(doc)
+    put(body, bevelled)
+    check(not executor._same_volumes(executor.shape_signature(doc), before), "... and count as a change")
+    put(body, ell.copy())
+    check(executor._same_volumes(executor.shape_signature(doc), before), "... the same part built anew does not")
+    App.closeDocument(doc.Name)
+
+
 def mesh_bodies():
     """The live picture and a section keep what they read of a mesh body."""
     import Mesh
@@ -294,7 +313,7 @@ def mesh_bodies():
 
 
 def main():
-    for part in (mesh_bodies, every_change_is_seen, one_long_face, read_once, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
+    for part in (mesh_bodies, every_change_is_seen, one_long_face, as_much_on_as_off, read_once, toolpaths, results_of_an_older_version, drawing_of_a_configuration):
         try:
             part()
         except Exception as exc:

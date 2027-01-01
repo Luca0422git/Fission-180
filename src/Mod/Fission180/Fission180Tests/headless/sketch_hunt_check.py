@@ -603,6 +603,17 @@ def case_offset_sign_and_dimension():
             abs(box.XMin + 2.2) < 1e-6 and abs(box.XMax - 12.2) < 1e-6,
             "+2.2 on a %s square goes outward: x %g..%g" % (name, box.XMin, box.XMax),
         )
+        before = len(sk.Geometry)
+        _call(
+            host,
+            "sketch_modify",
+            {"sketch": ident, "kind": "offset", "curves": [0, 1, 2, 3], "distance": -1.5},
+        )
+        xs = sorted(
+            {round(p.x, 6) for g in range(before, before + 4) for p in (sk.getPoint(g, 1), sk.getPoint(g, 2))}
+        )
+        _print(xs == [1.5, 8.5], "-1.5 on a %s square goes inward: x %s" % (name, xs))
+        sk.Document.undo()
     dims = [i for i, c in enumerate(sk.Constraints) if c.Type == "Distance"]
     named = "dimension %d, d" % dims[-1] in r["text"]
     _print(named, "the answer names the offset's dimension (index and d-name): %s" % r["text"])

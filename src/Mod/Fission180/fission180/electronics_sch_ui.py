@@ -582,7 +582,7 @@ class SchematicPage(EditorPage):
 
     def rotate(self):
         tool = self.canvas.tool
-        if hasattr(tool, "_turn") and tool is not self.canvas.idle:  # (what hangs on the pointer)
+        if getattr(tool, "_turn", None) and tool is not self.canvas.idle:  # (what hangs on the pointer)
             tool.key("Space")
             self.canvas.update()
             return True

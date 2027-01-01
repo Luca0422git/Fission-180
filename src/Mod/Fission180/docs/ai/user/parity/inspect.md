@@ -121,6 +121,7 @@ scenario `gaps_offset_plane_to.py`.
 | Show Snap Points (start, end, middle, centre) | Same: dots on the edge/face under the mouse; clicking one measures that point. |
 | Click a value to copy it | Same (clipboard). |
 | Dimension drawn in the 3D view | A line between the closest points with the distance written next to it. |
+| Measure's pointer | The arrow with Fission 180's ruler beside it while Measure is open, in the design and in a sketch, also after a pan or orbit (`sketch_cursor.ArrowPointer`; Luca 2027-01-01). Until then the plain arrow. The board editor's Measure, Dimension and Slice have their picture beside the crosshair. Scenarios `tool_ends_running`, `elec_tool_ends` |
 | Restart Selection, Close | Same. Measure changes nothing in the design (no undo step). |
 | Measure inside a sketch (SKETCH tab > INSPECT, or I) | Same: the sketch stays open; Measure shows at the top of the sketch's panel and measures sketch curves and points (construction lines too); Close / Esc end Measure only; Finish Sketch ends both. |
 | The Center of Mass sign can be measured from | Same: while Measure is open its centre is a dot to click (a point). |

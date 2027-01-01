@@ -3,18 +3,19 @@
 Fission180Tests/unit/test_shell_computed_freecad.py. Each check prints "shell computed OK|BAD <what>",
 the last line "shell computed done <n> checks, <m> bad".
 
-A box 60 x 40 x 30 with a round foot below it, open at the top, 2 mm inside wall: FreeCAD's own Shell
+A box 60 x 40 x 30 with an oval foot below it, open at the top, 2 mm inside wall: FreeCAD's own Shell
 step (Thickness). The foot moved to the side of the box: the step is "Up-to-date" and its faces cross each
 other (2026-12-30: nothing said so). It is red in the timeline then; not after Undo, again after Redo, not
 in a design that is merely opened, and its walls are looked at once. (That is FreeCAD 1.1.4; Fission 180's own
 program refuses this wall with a reason, core patch 32: then only that is asked.) Where Fission 180's own step builds
-the wall it takes the place of FreeCAD's (shell_rescue.repair)."""
+the wall, as with a round foot, it takes the place of FreeCAD's (shell_rescue.repair)."""
 
 import os
 import tempfile
 import traceback
 
 import FreeCAD as App
+import Part
 
 V = App.Vector
 CHECKS = []
@@ -25,7 +26,7 @@ def _print(ok, what):
     print("shell computed %s %s" % ("OK" if ok else "BAD", what), flush=True)
 
 
-def _design(name):
+def _design(name, oval=False):
     """(the design, its foot, its shell)"""
     from fission180 import shelling
 
@@ -35,9 +36,16 @@ def _design(name):
     box = body.newObject("PartDesign::AdditiveBox", "Box")
     box.Length, box.Width, box.Height = 60, 40, 30
     doc.recompute()
-    foot = body.newObject("PartDesign::AdditiveCylinder", "Foot")
-    foot.Radius, foot.Height = 5, 30
-    foot.Placement = App.Placement(V(30, 20, -20), App.Rotation())
+    if oval:  # (a side that is no plane, cylinder, cone or ball: no way of ours walls it when it stands out at the side)
+        drawn = body.newObject("Sketcher::SketchObject", "Oval")
+        drawn.addGeometry(Part.Ellipse(V(0, 0, 0), 6, 4))
+        drawn.Placement = App.Placement(V(30, 20, -20), App.Rotation())
+        foot = body.newObject("PartDesign::Pad", "Foot")
+        foot.Profile, foot.Length = drawn, 30
+    else:
+        foot = body.newObject("PartDesign::AdditiveCylinder", "Foot")
+        foot.Radius, foot.Height = 5, 30
+        foot.Placement = App.Placement(V(30, 20, -20), App.Rotation())
     doc.recompute()
     faces = foot.Shape.Faces
     top = max(range(len(faces)), key=lambda i: faces[i].CenterOfMass.z)
@@ -51,7 +59,7 @@ def _design(name):
 
 def _move(doc, foot, x):
     doc.openTransaction("Move the foot")
-    foot.Placement = App.Placement(V(x, 20, -20), App.Rotation())
+    (getattr(foot, "Profile", None) or [foot])[0].Placement = App.Placement(V(x, 20, -20), App.Rotation())
     doc.recompute()
     doc.commitTransaction()
 
@@ -70,7 +78,7 @@ def said_at_the_step():
     look = shell_rescue._wrong_wall
     shell_rescue._wrong_wall = lambda obj: looks.append(obj.Name) or look(obj)
     try:
-        doc, foot, shell = _design("ShellSaid")
+        doc, foot, shell = _design("ShellSaid", oval=True)
         _print(
             shell.TypeId == shelling.NATIVE and shell.Shape.isValid(),
             "FreeCAD's own step, a sound shell",
@@ -122,9 +130,25 @@ def said_at_the_step():
         shell_rescue._wrong_wall = look
 
 
+def round_foot():
+    """Since 2027-01-01 Fission 180's own step walls the round foot at the side too."""
+    from fission180 import shell_rescue, shelling, timeline_ops
+
+    doc, foot, shell = _design("ShellRound")
+    _move(doc, foot, 4)
+    timeline_ops.problem(shell)
+    shell_rescue.computed(shell)
+    made = shell_rescue.repair(doc)
+    _print(len(made) == 1 and made[0].TypeId != shelling.NATIVE, "a round foot at the side: ours in its place %s" % made)
+    shape = made[0].Shape if made else None
+    # (measured at 1500 places when it was first made: every one right)
+    _print(made and shape.isValid() and abs(shape.Volume - 16579.60) < 0.05, "sound, %s mm3" % (shape and shape.Volume))
+    _print(made and timeline_ops.problem(made[0]) == ("", ""), "not red")
+    App.closeDocument(doc.Name)
+
+
 def ours_in_its_place():
-    """(No part is known whose wall ours builds where FreeCAD's comes out broken without an error: the look at
-    the wall is made to say so of a sound one.)"""
+    """(The look at the wall is made to say that a sound one is broken.)"""
     from fission180 import shell_rescue, shelling
 
     look, breaks = shell_rescue._wrong_wall, shelling._native_breaks
@@ -155,7 +179,7 @@ def main():
     from fission180 import shell_rescue
 
     shell_rescue.watch()  # (as in the program)
-    for case in (said_at_the_step, ours_in_its_place):
+    for case in (said_at_the_step, round_foot, ours_in_its_place):
         try:
             case()
         except Exception as exc:

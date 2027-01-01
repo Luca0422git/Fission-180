@@ -53,6 +53,7 @@ POSITION_LABELS = [("Inside", "inside"), ("On Center", "center"), ("Outside", "o
 ACTIVE_STYLE = "QPushButton { background: #1f6fbf; color: white; border: 1px solid #5aa0e6; }"
 HANDLE = Live((0.30, 0.62, 0.95), "arrow")  # Fusion's manipulator blue
 HANDLE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")
+MIN_SIZE = 0.02  # mm: the smallest diameter (Box: side) an arrow gives
 OUTLINE = Live((0.35, 0.70, 1.0), "pick_edge")
 SNAP_PIXELS = 10.0  # a click this near the origin, a corner or a centre on the plane lands on it
 
@@ -274,6 +275,7 @@ class LinearHandle(BoxCarrier):
         scale=1.0,
         color=HANDLE,
         name="",
+        lowest=None,
     ):
         from pivy import coin
 
@@ -282,6 +284,7 @@ class LinearHandle(BoxCarrier):
         self.direction = App.Vector(direction)
         self.direction.normalize()
         self.scale = float(scale)
+        self.lowest = lowest  # (taskui.BoxCarrier.stopped)
         self.size_hint = float(size)
         self.color = color
         self.name = name
@@ -508,6 +511,8 @@ class LinearHandle(BoxCarrier):
             self._paint()
             self.pixels.update(self.view, self.position())
             pending = self._pending
+            if pending is not None:
+                pending = self.stopped(pending, self._value)
             if pending is not None and abs(pending - self._value) > 1e-9:
                 self._value = pending
                 self._draw()
@@ -1073,6 +1078,8 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
     # Fields never held at a limit: refused with the reason (Offset; whole numbers: a bisection
     # needs any value).
     NO_LIMIT_KEYS = ("offset",)
+    # a diameter's arrow pulled in through the centre stops at MIN_SIZE, as Hole's does
+    SIZES = ("diameter", "inner_diameter", "torus_diameter")
     # Where numbers typed over the 3D view go: while placing, the first of these not typed
     # yet; afterwards the field of the arrow dragged last, else READY_KEY.
     TYPE_ORDER = ()
@@ -1688,7 +1695,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
         self.set_field(field, value)
 
     def _size_value(self, key, field, value):
-        value = max(0.02, round(abs(value), 2))
+        value = max(MIN_SIZE, round(value, 2))
         self.options[key] = value
         self.set_field(field, value)
 
@@ -2059,6 +2066,11 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
             warn("%s handles: %s" % (self.title, exc))
             return []
 
+    def _lowest(self, name):
+        """The smallest value the handle `name` gives, None when less than 0 is the other
+        side (taskui.BoxCarrier.stopped)."""
+        return MIN_SIZE if name in self.SIZES else None
+
     HANDLE_PIXELS = 26.0  # Fusion's arrows keep their size on screen
 
     def handle_size(self):
@@ -2091,6 +2103,7 @@ class PlacedPanel(proposed_operation.Proposes, extrude_finish.SaysWhy, Panel, va
                     on_release=lambda v, n=name, f=on_drag: self._handle_released(n, f, v),
                     scale=scale,
                     name=name,
+                    lowest=lambda n=name: self._lowest(n),
                 )
                 self._attach_box(name)
             except Exception as exc:
@@ -2386,7 +2399,7 @@ class BoxPanel(PlacedPanel):
         to the other side of that corner, as the rubber band did while placing (it grew
         back on the same side before, away from the arrow: found by the primitives QA)."""
         self.options[side_key] = side if value >= 0 else -side
-        self._size_value(key, field, value)
+        self._size_value(key, field, abs(value))
 
     def _handle_specs(self):
         o = self.options

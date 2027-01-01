@@ -12,6 +12,7 @@ WAYS = [("parallel", "Straight from place to place"), ("horizontal", "Horizontal
 
 class DimensionTool(MeasureTool):
     name = "Dimension"
+    command = "Fission180_ElecPcbDimension"
     hint = "Click the first place"
     keys = ("Backspace",)
 

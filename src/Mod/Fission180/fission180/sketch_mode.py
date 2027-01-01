@@ -36,7 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import busy, log, theme, warn
-from . import sketch_geometry, sketch_point_first, sketch_rings, sketch_solved
+from . import sketch_cursor, sketch_geometry, sketch_point_first, sketch_rings, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -2430,7 +2430,7 @@ class SketchSession:
                 return False
             shape = gl.cursor().shape()
             if shape != QtCore.Qt.PointingHandCursor:
-                self._drawing_cursor = shape != QtCore.Qt.ArrowCursor
+                self._drawing_cursor = not sketch_cursor.at_rest(gl.cursor())
             return self._drawing_cursor
         except Exception:
             return False
@@ -2512,7 +2512,7 @@ class SketchSession:
         from . import recent
 
         try:
-            if self.gl is None or self.gl.cursor().shape() == QtCore.Qt.ArrowCursor:
+            if self.gl is None or sketch_cursor.at_rest(self.gl.cursor()):
                 return False
         except Exception:
             return False
@@ -2576,7 +2576,7 @@ class SketchSession:
                 return  # the right-click menu is open: OK or Cancel is coming
             if pointer.buttons() != QtCore.Qt.NoButton:
                 return
-            cursor_on = self.gl is not None and self.gl.cursor().shape() != QtCore.Qt.ArrowCursor
+            cursor_on = self.gl is not None and not sketch_cursor.at_rest(self.gl.cursor())
             if (
                 cursor_on
                 or self._spline_panel_shown()
@@ -3011,7 +3011,8 @@ class SketchSession:
         Enter still went to the ended tool (Project: it projected the face clicked next)."""
         try:
             if self.gl is not None and _is_valid(self.gl):
-                if self.gl.cursor().shape() == QtCore.Qt.BitmapCursor:
+                cursor = self.gl.cursor()
+                if cursor.shape() == QtCore.Qt.BitmapCursor and not sketch_cursor.at_rest(cursor):
                     self.gl.setCursor(QtCore.Qt.ArrowCursor)
         except Exception as exc:
             warn("sketch cursor: %s" % exc)
@@ -3147,7 +3148,7 @@ class SketchSession:
         last = recent.last()
         if last is None or last[0] not in ENTER_FINISHES:
             return False
-        return self.gl is not None and self.gl.cursor().shape() != QtCore.Qt.ArrowCursor
+        return self.gl is not None and not sketch_cursor.at_rest(self.gl.cursor())
 
     def _accept_fields(self, field):
         """FreeCAD's Ctrl+Enter in a value field: every field of the shape keeps what it
@@ -3183,7 +3184,7 @@ class SketchSession:
         try:
             if len(self.sketch.Geometry) != count:
                 return  # Enter finished the shape already
-            if self.gl.cursor().shape() == QtCore.Qt.ArrowCursor:
+            if sketch_cursor.at_rest(self.gl.cursor()):
                 return
             field = self._focused_field()
             if field is not None:
@@ -4480,6 +4481,16 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             parameters.read(doc, rest, kind)
             return None, text
         got = parameters.read(doc, text, kind)
+        if not angle and got.value is not None and got.value <= -1e-7:
+            from . import sketch_offset_side
+
+            if sketch_offset_side.is_distance(self.sketch, self.index):
+                # an offset's distance: less than 0 is the other side of where it is now
+                # (apply() puts it there); the dimension itself takes the size
+                self._other_side = -got.value
+                if not got.plain:
+                    return None, "-(%s)" % got.formula
+                return App.Units.Quantity("%r mm" % self._other_side), None
         if not got.plain:
             return None, got.formula
         value = got.value
@@ -4551,6 +4562,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         if text.strip() == self._current_text().strip() or not text.strip():
             return True
         doc = self.sketch.Document
+        self._other_side = None
         try:
             q, expression = self._value(text)
         except Exception as exc:
@@ -4584,6 +4596,13 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         silence.__enter__()  # says what it means
         doc.openTransaction("Edit Dimension")
         try:
+            other = None
+            if self._other_side is not None:
+                from . import sketch_offset_side
+
+                other = sketch_offset_side.OtherSide(self.sketch, self.index, self._other_side)
+                other.place()
+                geometry = sketch_geometry.snapshot(self.sketch)
             if owner is not None:
                 # Fusion: the dimension IS the parameter it was named (`Width = 12`): what
                 # is typed into it later is Width's new value, and everything that uses
@@ -4655,6 +4674,8 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 self._set_number(q)
             if sketch_solved.solve(self.sketch) != 0:
                 raise ValueError(CONFLICT)
+            if other is not None and not other.landed():
+                raise ValueError(sketch_offset_side.HELD)
             sketch_rings.keep_order(self.sketch, geometry)
             if not scaled:
                 held = ctools.fixes_moved(self.sketch, geometry)
@@ -4695,6 +4716,10 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
             silence.__exit__(None, None, None)
         transactions.close(doc)
         log("dimension set to %s" % text.strip())
+        if other is not None and other.changes:
+            from . import commands
+
+            commands.tell(other.said())
         if scaled:
             QtCore.QTimer.singleShot(0, self.session.show_all_if_outside)
         return True

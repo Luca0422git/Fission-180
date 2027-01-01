@@ -264,8 +264,24 @@ def moving_studies():
         App.closeDocument(doc.Name)
 
 
+def guards():
+    """The guards of cuts and patterns take a right step for right, also when the part it was made in has been drawn."""
+    from fission180 import cut_guard, pattern_guard, shape_box
+
+    disc = Part.makeCylinder(22.5, 24.0)
+    rod = Part.makeCylinder(5.65, 40.0, App.Vector(-20, -5.04, 13.37), App.Vector(1, 0, 0))
+    for deviation, degrees in DETAILS:
+        base = disc.copy()
+        draw(base, deviation, degrees)
+        check(shape_box.roomy(base).isInside(App.Vector(-22.5, 0, 13)), "the roomy box holds all of a part drawn at %g" % deviation)
+        for what, cut, made in (("cut", True, base.cut(rod)), ("join", False, base.fuse(rod))):
+            check(not cut_guard.misplaced(made, base, [rod], cut), "a right %s of a part drawn at %g" % (what, deviation))
+            check(not cut_guard.left_wrong(made, [rod], base.BoundBox, cut), "it is all there, %s, %g" % (what, deviation))
+        check(pattern_guard._same_place(base.cut(rod).copy(), base.cut(rod)), "one place, drawn at %g or not" % deviation)
+
+
 def main():
-    for part in (same_drawn, saved_before, toolpaths_before, sizes, moving_studies):
+    for part in (same_drawn, saved_before, toolpaths_before, sizes, moving_studies, guards):
         try:
             part()
         except Exception:

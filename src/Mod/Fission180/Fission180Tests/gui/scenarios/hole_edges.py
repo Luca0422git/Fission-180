@@ -3,7 +3,8 @@
 
 1. An empty design: H and CREATE > Thread open their dialogs, say a solid is needed, a click
    on the empty view does nothing; Esc. No error anywhere.
-2. A box: H, click the top face (a preview), then Ctrl+Z with the dialog still open: the
+2. A box: H, a click that lands on the top face's edge takes the face (on a small pin nearly
+   every click does), Esc; H, click the top face (a preview), then Ctrl+Z with the dialog still open: the
    dialog ends and the unfinished hole goes (cancelled, like every Fission 180 dialog), Ctrl+Y
    brings nothing back; the hole is made again.
 3. A second body (a block made with New Body): clicking its face in the Hole dialog drills the
@@ -69,6 +70,27 @@ def start_hole():
     h.fit()
     s["v"] = h.solid_volume()
     h.ribbon("Hole")
+
+
+def point_at_edge():
+    h.move(h.screen_point(V(20, 0.1, 10)))  # (a pixel or two beside the front edge)
+
+
+def click_on_edge():
+    lit = Gui.Selection.getPreselection().SubElementNames
+    h.check("the edge lights up, not the face", bool(lit) and "Edge" in lit[0], lit)
+    h.click(V(20, 0.1, 10))
+
+
+def edge_took_face():
+    p = hs.hole_panel()
+    h.check("a click on the face's edge places the hole on the face", p is not None and p.target is not None, hs.message(p))
+    h.check("... one that is drilled down from the top", s["v"] - h.solid_volume() > 1, (s["v"], h.solid_volume()))
+    h.press(QtCore.Qt.Key_Escape)
+
+
+def edge_cancelled():
+    h.check("Esc takes it back", abs(h.solid_volume() - s["v"]) < 1e-6, (s["v"], h.solid_volume()))
 
 
 def click_top():
@@ -226,6 +248,11 @@ h.run(
     ]
     + b.box_steps("HoleEdges")
     + [
+        start_hole,
+        point_at_edge,
+        click_on_edge,
+        edge_took_face,
+        edge_cancelled,
         start_hole,
         click_top,
         undo_inside,

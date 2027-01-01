@@ -872,9 +872,11 @@ def _edit_plan(ctx, args, obj):
             '({"plane": "XZ"}, {"offset": 5}: mm off it or a formula, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
+        from ... import fillet_sets
+
         raise UserError(
-            "Change this fillet's sizes with set_model_parameter (label \"Set 1 "
-            'Size"...): list_parameters shows them.'
+            "Change this %s's sizes with set_model_parameter (label \"Set 1 %s\"...): list_parameters shows them."
+            % (("chamfer", "Distance") if fillet_sets.kind_of(obj) == "chamfer" else ("fillet", "Size"))
         )
     if (args.get("add_edges") or args.get("add_faces")) and kind != "blend":
         raise UserError("add_edges / add_faces only apply to a fillet or chamfer.")

@@ -457,6 +457,45 @@ def _all_there(linked, pool, groups):
     return _like(groups, names) if names else []
 
 
+def every_piece(obj, records):
+    """A pick of `obj` is gone, and it had every piece there was of the face or edge that this was one of: it takes every
+    piece there is now. True when there are others than before. (A block with a groove across its top, both halves of the
+    top open in a Shell: made thinner until a hole through its sides broke out of the top, one half was in three pieces at
+    another height, FreeCAD knew none of them by name, and the Shell kept only the other half open. Random parts,
+    2026-12-31.) Not for a set whose first edge says how the others are meant."""
+    from . import refind
+
+    if not handles(obj) or not records:
+        return False
+    linked, groups = getattr(obj, prop(obj))[0], _groups(obj)
+    known, spec = _like(groups, records), _settings(obj)
+    if known is None:
+        return False
+    pool, changed = refind.pool_of(linked.Shape, linked), False
+    for i, (group, recs) in enumerate(zip(groups, known)):
+        row = spec["sets"][i] if spec else {}
+        if row.get("was") or row.get("radius_type") == "variable":
+            continue
+        for rec in [rec for sub, rec in zip(group, recs) if rec and _is_lost(linked, sub)]:
+            made = refind.origins_of(rec)
+            same = [at for at, one in enumerate(recs) if one and one["k"] == rec["k"] and refind.origins_of(one) == made]
+            if not made or rec.get("cp") or not (rec.get("al") or len(same) == rec.get("mc")):
+                continue
+            there = refind.every_piece(pool, rec)
+            if not set(there) - {curves._element(sub) for sub in group}:
+                continue
+            group[:] = [
+                sub for at, sub in enumerate(group) if at not in same and curves._element(sub) not in there
+            ] + there
+            changed = True
+            break  # (`recs` are no longer in the order of `group`; the next one is looked at in the next round)
+    if not changed:
+        return False
+    _put(obj, groups)
+    log("%s: every piece of what it had picked (cut in other pieces by an earlier step)" % obj.Label)
+    return True
+
+
 def _new_pieces(pool, name, rec, names):
     """The pieces of pick `name` (`rec`: what is remembered of it) that are not among the picks `names`;
     and whether the step had every piece before (else the others were left out on purpose)."""

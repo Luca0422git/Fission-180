@@ -983,6 +983,7 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
         self.observer = Observer()
         Gui.Selection.addObserver(self.observer)
         self.gate = common.install_gate(self)
+        self.pointer = common.note_pointer()
 
     def _unwatch(self):
         if self.observer is not None:
@@ -990,6 +991,8 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             self.observer = None
         common.remove_gate(self.gate)
         self.gate = None
+        common.forget_pointer(getattr(self, "pointer", None))
+        self.pointer = None
 
     # -- clicks ---------------------------------------------------------------------------
     def _selection_changed(self):
@@ -1108,7 +1111,13 @@ class HolePanel(proposed_operation.PreviewInTurns, Panel):
             self.message.setText("From Sketch: click points or circles of a sketch.")
             return
         if self.target is None:
-            self.message.setText("Place the hole first: click a face.")
+            # An edge is no use before the hole has a face: a click beside one is a click on the face under the
+            # pointer (a pin's end a few millimetres wide is nearly all edge; random parts, 2026-12-31).
+            found = common.face_at_pointer(self.pointer)
+            if found is None or not _is_solid_feature(found[0]):
+                self.message.setText("Place the hole first: click a face.")
+            else:
+                self._face_clicked(*found)
             return
         try:
             edge = obj.Shape.getElement(short).copy()

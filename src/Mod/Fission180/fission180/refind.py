@@ -1124,6 +1124,17 @@ def pieces(pool, rec, name):
     return ["%s%d" % (kind, i) for i in _pieces_of(pool, kind, index, found)]
 
 
+def every_piece(pool, rec):
+    """The names of all there is of the edge or face that `rec` was a piece of: [] when that is not sure."""
+    if getattr(pool, "owner", None) is None:
+        return []
+    kind = rec["k"]
+    found = pool.made_by(kind, rec)
+    if not found or len(_pieces_of(pool, kind, found[0], found)) != len(found):
+        return []
+    return ["%s%d" % (kind, i) for i in found]
+
+
 def _whole_again(pool, kind, rec, scale):
     """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
     cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and

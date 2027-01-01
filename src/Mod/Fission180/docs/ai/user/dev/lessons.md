@@ -1840,3 +1840,7 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   open designs saved by the released version and compare: `git archive` of its module, run in plain FreeCAD, saves them in a minute.
 - **A test design that is "drawn anew" needs new curve numbers:** add the new curves first, then delete the old ones. `sketch.Geometry = [...]` and
   `deleteAllGeometry()` begin at 1 again, and a face in the same place FreeCAD finds by itself: move it a little as well.
+- **A click test aims at the whole way of the laser, not at the spot alone** (2026-12-31). The Quest journey's click on the
+  XZ square was red once with Monado: the squares' size goes by where the headset is, Monado's moves, and at some sizes the
+  solid's top face lay behind the fixed spot, which takes the click (as it should). Found by forcing the size
+  (`PlanePicker._vr_side`) and clicking at each; the step now picks the spot whose way passes farthest from the solid.

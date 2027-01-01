@@ -33,6 +33,7 @@ from PySide import QtCore
 
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import hole_steps as hs
 from Fission180Tests.gui import primitive_input as pi
@@ -412,6 +413,13 @@ h.run(
         click_line,
         chained,
         size_2,
+        *size_stops.steps(
+            "Section Size",
+            lambda: panel().handles.get("section_size"),
+            lambda: panel().size.value(),
+            0.02,
+            lambda: ui.type_into(panel().size.widget, "size"),
+        ),
         drag_distance,
         distance_dragged,
         half,

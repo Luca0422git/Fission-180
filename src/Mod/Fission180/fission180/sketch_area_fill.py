@@ -243,7 +243,7 @@ def _look_at_cut(obj):
     try:
         how = cut_guard.settle(obj)
         if how:
-            log("%s: OpenCASCADE got a part of it wrong; made once more, %s" % (obj.Label, how))
+            log("%s: OpenCASCADE got a part of it wrong or knew it only roughly; made once more, %s" % (obj.Label, how))
     except Exception as exc:
         warn("%s was not looked at: %s" % (getattr(obj, "Label", "a step"), exc))
 
@@ -336,6 +336,9 @@ class Filler:
             warn("the areas of %s: %s" % (getattr(obj, "Label", "?"), exc))
 
     def slotDeletedDocument(self, doc):
+        from . import cut_guard
+
+        cut_guard.forget(doc.Name)
         for key in [k for k in _FOUND if k[0] == doc.Name]:
             del _FOUND[key]
         _JUST.difference_update([k for k in _JUST if k[0] == doc.Name])

@@ -6,7 +6,7 @@ An ellipse 60 x 30 about (-50, 0) and a loop of three lines and a spline ((10, -
 are in the sketch.
 A  O, a click on the ellipse, 3, Enter: one curve 3 mm out; the panel said that it stays as it is
    made. One Ctrl+Z takes it back, Ctrl+Y brings it again.
-B  O, the ellipse, a click inside it, 20, Enter: held at 7.49 mm: its ends bend with a radius of
+B  O, the ellipse, a click inside it, -20, Enter: held at 7.49 mm: its ends bend with a radius of
    7.5 (15 x 15 / 30).
 C  O, a click on the spline takes the loop; 2, Enter: a loop 2 mm out, its corners joined. Finish
    Sketch: the areas are there.
@@ -112,7 +112,7 @@ def b_inside():
 
 
 def b_type():
-    st.keys("20\n")
+    st.keys("-20\n")
 
 
 def b_made():
@@ -120,7 +120,7 @@ def b_made():
     from fission180 import sketch_offset_tool
 
     note = sketch_offset_tool._last.get("note", "")
-    h.check("B ... and said so", "20 mm does not fit: limited to 7.49 mm" in note, note)
+    h.check("B ... and said so", "-20 mm does not fit: limited to -7.49 mm" in note, note)
     st.sketch_ok("B")
     st.undo()
 

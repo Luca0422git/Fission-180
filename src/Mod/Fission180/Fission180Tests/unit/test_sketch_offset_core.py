@@ -209,6 +209,35 @@ class Offsets(unittest.TestCase):
         limit = core.largest(found, curves, -1, 30.0)
         self.assertAlmostEqual(limit, 10.0, places=6)
 
+    def test_the_limit_in_steps_really_fits(self):
+        # (30 typed inside a 30 mm high rectangle was held at 15, which cannot be made)
+        points = [(-80.0, -15.0), (-30.0, -15.0), (-30.0, 15.0), (-80.0, 15.0)]
+        curves = {i: line(points[i], points[(i + 1) % 4]) for i in range(4)}
+        found = core.chains(curves)
+        for start in (15.0, 16.0, 20.0, 30.0, 40.0, 100.0):
+            held = core.largest_step(found, curves, [-1], start, 0.01)
+            self.assertAlmostEqual(held, 14.99, places=9, msg=start)
+            self.assertTrue(core.works(found, curves, -held))
+        self.assertAlmostEqual(core.largest_step(found, curves, [1, -1], 30.0, 0.5), 14.5)
+        # less than one step fits: as found
+        self.assertTrue(14.9 < core.largest_step(found, curves, [-1], 30.0, 100.0) < 15.0)
+
+    def test_the_way_the_distance_grows(self):
+        ring = ("arc", (0.0, 0.0), 10.0, 0.0, math.pi)
+        middle = (0.0, 10.0)
+        for curve, rev, point, way in (
+            (line((0.0, 0.0), (10.0, 0.0)), False, (5.0, 0.0), (0.0, -1.0)),
+            (line((0.0, 0.0), (10.0, 0.0)), True, (5.0, 0.0), (0.0, 1.0)),
+            (ring, False, middle, (0.0, 1.0)),
+            (ring, True, middle, (0.0, -1.0)),
+            (("circle", (0.0, 0.0), 10.0), False, middle, (0.0, 1.0)),
+        ):
+            self.assertTrue(near(core.right_at(curve, rev, point), way), (curve, rev))
+            # ... is where the offset of a distance above 0 is
+            moved = core.offset_curve(curve, rev, 2.0)
+            foot = core.nearest_on(moved, point)[0]
+            self.assertTrue(near(foot, (point[0] + 2 * way[0], point[1] + 2 * way[1])), foot)
+
     def test_outer_side_has_no_limit(self):
         curves = rectangle()
         self.assertTrue(core.works(core.chains(curves), curves, 500.0))

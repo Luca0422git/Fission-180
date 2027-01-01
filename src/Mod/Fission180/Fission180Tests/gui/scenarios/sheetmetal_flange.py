@@ -16,6 +16,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import sheetmetal_steps as sm
 from Fission180Tests.gui import surface_steps as st
 
@@ -427,6 +428,13 @@ h.run(
         drag_height,
         dragged,
         type_height,
+        *size_stops.steps(
+            "Height",
+            lambda: sm.panel().arrows.get("height"),
+            lambda: sm.panel().f_height.value(),
+            0.1,
+            type_height,
+        ),
         ok_edge,
         edge_done,
         undo,

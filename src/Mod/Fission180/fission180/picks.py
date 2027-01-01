@@ -1176,11 +1176,15 @@ def _take_pieces(obj, prop):
     for good, whole again or not. In a timeline operation that is done at its end. True when some were added."""
     if not some_picks.take_pieces(obj, _in_order(obj, prop)):
         return False
+    _pieces_taken(obj)
+    return True
+
+
+def _pieces_taken(obj):
     if obj.Document.Name in _DURING:
         _CUT.add((obj.Document.Name, obj.Name))
     else:
         _remember_picks(obj, failed=True)
-    return True
 
 
 def how_many(doc, base, more):
@@ -1235,8 +1239,16 @@ def _go_on_without(obj):
         records = _records(obj, each=True).get(prop)
         if not records or not all(records):
             records = before
-        changed = some_picks.go_on_without(obj, records) or changed
+        changed = _all_or_some(obj, records) or changed
     return changed
+
+
+def _all_or_some(obj, records):
+    """A pick of `obj` is gone: every piece there is now of the face it was a piece of, else the picks that are left."""
+    if some_picks.every_piece(obj, records):
+        _pieces_taken(obj)
+        return True
+    return some_picks.go_on_without(obj, records)
 
 
 def failed_behind(obj):
@@ -1941,7 +1953,7 @@ class Keeper:
                 if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
                     sketch_kept.keep(target)
                 if item[2] == some_picks.prop(target) and _PAUSED[0] == 0 and watched(target):
-                    some_picks.go_on_without(target, _records(target, each=True).get(item[2]))
+                    _all_or_some(target, _records(target, each=True).get(item[2]))
 
 
 def _to_come(target, prop, just_computed):

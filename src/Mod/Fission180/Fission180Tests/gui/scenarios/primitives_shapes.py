@@ -31,6 +31,7 @@ from PySide import QtCore
 
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import primitive_input as pi
 
@@ -482,6 +483,13 @@ h.run(
         cylinder_first,
         drag_diameter,
         diameter_dragged,
+        *size_stops.steps(
+            "Diameter",
+            lambda: cyl_panel().handles.get("diameter"),
+            lambda: cyl_panel().diameter.value(),
+            0.02,
+            lambda: ui.type_into(cyl_panel().diameter.widget, "20"),
+        ),
         type_height,
         cylinder_ok,
         cylinder_kept,

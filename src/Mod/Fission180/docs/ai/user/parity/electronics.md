@@ -80,6 +80,10 @@ becoming its last panels. What is not in the last column is greyed with why, or 
 | 3D PCB `elec_pcb3d` | PCB, CREATE, MODIFY, INSPECT, SELECT (the last two as in SOLID) | Push to 2D PCB, 3D PCB Settings, PCB Hole, Move Component, Flip Component |
 | LIBRARY `elec_library` | CREATE, SYMBOL, FOOTPRINT, PACKAGE, CONNECT | New Component / Symbol / Footprint / Package, Pin, SMD Pad, PTH Pad, Connect, Variant |
 
+Every command of these tabs ends the tool in hand, as in the other workspaces (`electronics_canvas.Canvas.make_way`; until 2027-01-01 only a
+command that is a tool itself did, so Delete or Align left Ripup in hand). Info, Display Layers, Show, Errors, Find and Grid Settings only look
+and leave it; Rotate, Mirror and Flip turn a part that hangs on the pointer. Scenario `elec_tool_ends`.
+
 The names are in `tools/fission180/data/fusion-menus.txt`, areas ELECTRONICS.
 
 **Keys** [A2] (Windows; Cmd / Option on a Mac):

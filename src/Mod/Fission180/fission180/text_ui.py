@@ -486,12 +486,12 @@ class TextLayer(QtCore.QObject):
         if session.closed or self.closed:
             return False
         try:
-            from . import sketch_areas
+            from . import sketch_areas, sketch_cursor
 
             if session.editor is not None or sketch_areas._waiting():
                 return False
             gl = session.gl
-            return gl is not None and gl.cursor().shape() == QtCore.Qt.ArrowCursor
+            return gl is not None and sketch_cursor.at_rest(gl.cursor())
         except Exception:
             return False
 

@@ -60,6 +60,8 @@ def playing(recipe, lane, doing=lambda what: None):
         stage = "step %d %s" % (n + 1, steps[n]["id"]) if k < 0 else "edit %d %s" % (k + 1, json.dumps(edits[k]))
         doing(stage)
         faults = []
+        if k >= 0 and recipes.carries_along(recipes.states(recipe)[k], edits[k]):
+            raise sums.CannotSay("an outline drawn onto an edge of the part goes along with that edge")
         try:
             if k < 0:
                 lane.step(steps, steps[n])
@@ -68,6 +70,8 @@ def playing(recipe, lane, doing=lambda what: None):
         except sums.CannotSay:
             raise
         except Refused as why:
+            if "made of one solid" in str(why):
+                raise sums.CannotSay("a crumb came off before (compare() found it right), and there is no Shell for two") from None
             if "falls into" in str(why) and recipes.falls_apart(steps[: n + 1] if k < 0 else recipes.states(recipe)[k + 1]):
                 raise sums.CannotSay("the walls would hang on nothing, and Fission 180 says so") from None
             faults = [["refused", str(why)]]
@@ -83,6 +87,9 @@ def playing(recipe, lane, doing=lambda what: None):
         faults += timeline.spoiled(k < 0)
         faults += [list(fault) for fault in judge.compare(lane.shape(), steps[: n + 1] if k < 0 else recipes.states(recipe)[k + 1])]
         if faults:
+            now = steps[: n + 1] if k < 0 else recipes.states(recipe)[k + 1]
+            if recipes.only_touches(now):
+                raise sums.CannotSay("a boss touches the part along a line only, and Fission 180 made it a body of its own")
             return stage, faults
         yield
     return None

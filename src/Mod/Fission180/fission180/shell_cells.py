@@ -23,7 +23,7 @@ import time
 import FreeCAD as App
 import Part
 
-from . import edge_kind, flat_faces, inside_solid, near_faces
+from . import edge_kind, flat_faces, inside_solid, merge_faces, near_faces, shape_box
 
 KINDS = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
 MOST_FACES = 60
@@ -198,7 +198,7 @@ class _Faces:
         spot = Part.Vertex(point)
         far = FAR * self.wall
         for edge, sides in self.edges:
-            if not edge.BoundBox.isInside(point) and not self._within(edge.BoundBox, point, far):
+            if not self._within(shape_box.roomy(edge), point, far):
                 continue
             gap, places, infos = edge.distToShape(spot)
             if gap > far or infos[0][0] != "Edge":
@@ -225,13 +225,16 @@ class _Faces:
         return math.sqrt(sum(gap * gap for gap in gaps)) <= far
 
     def _behind(self, way, foot, edge, sides, param):
-        """Does `way`, from the edge's nearest place, lead away from both its faces, into the part?"""
-        along = edge.tangentAt(param)
+        """Does `way`, from the edge's nearest place, lead away from both its faces, into the part? (Where the air between
+        the two is a narrow wedge, under a boss that stands out over a bevel, it may be past one of them that is thought
+        to go on: the wall is as thick as the other one asks. Random parts, 2026-12-31.)"""
+        along, deep = edge.tangentAt(param), []
         for face, side in sides:
             u, v = face.Surface.parameter(foot)
-            if way.dot(face.normalAt(u, v).cross(along) * side) > 1e-9 or self.depth(face, foot + way) < -1e-7:
+            if way.dot(face.normalAt(u, v).cross(along) * side) > 1e-9:
                 return False
-        return True
+            deep.append(self.depth(face, foot + way) >= -1e-7)
+        return any(deep)
 
     def _known_edges(self):
         """[(edge, ((face, +1 or -1: which side of the edge it lies on), ...))]: where two of the faces meet, or one
@@ -241,16 +244,18 @@ class _Faces:
             for i, (edge, face) in enumerate(found):
                 if edge_kind.is_degenerate(edge) or any(same.isSame(edge) for same, _face in found[:i]):
                     continue
-                others = [other for same, other in found[i + 1 :] if same.isSame(edge)]
-                if others and others[0].isSame(face):
+                others = [(same, other) for same, other in found[i + 1 :] if same.isSame(edge)]
+                if others and others[0][1].isSame(face):
                     continue  # (a seam)
                 middle = (edge.FirstParameter + edge.LastParameter) / 2.0
                 at, along, sides = edge.valueAt(middle), edge.tangentAt(middle), []
                 step = min(1e-2, edge.Length / 100.0)
-                for one in [face] + others[:1]:
+                for its, one in [(edge, face)] + others[:1]:
                     u, v = one.Surface.parameter(at)
                     way = one.normalAt(u, v).cross(along)
                     gaps = [one.distToShape(Part.Vertex(at + way * (step * sign)))[0] for sign in (1, -1)]
+                    if abs(gaps[0] - gaps[1]) < step / 2.0:  # (OpenCASCADE found no place inside the face: a hole's
+                        gaps = [0.0, step] if its.Orientation == "Forward" else [step, 0.0]  # cut off floor)
                     sides.append((one, 1 if gaps[0] < gaps[1] else -1))
                 out.append((edge, tuple(sides)))
         return out
@@ -265,15 +270,37 @@ class _Faces:
                 found = [(same, face) for same, face in found if not same.isSame(corner)]
                 at, ways = corner.Point, []
                 for face in faces:
-                    ways += _round_the_tip(face, at)
+                    tip, its = _round_the_tip(face, at), []
                     for edge in face.Edges:
                         if edge_kind.is_degenerate(edge):
                             continue
                         for end, sign in ((edge.FirstParameter, 1.0), (edge.LastParameter, -1.0)):
                             if (edge.valueAt(end) - at).Length < 1e-6:
-                                ways.append(edge.tangentAt(end) * sign)
+                                its.append(edge.tangentAt(end) * sign)
+                    ways += tip + its + ([] if tip else _into_the_face(face, at, its))
                 out.append((at, faces, ways))
         return out
+
+
+def _into_the_face(face, at, ways):
+    """The way into a face from its corner `at`, where its two edges there (`ways`) lead straight away from each other or
+    turn round it: those two alone do not say on which side it lies. (A hole that the part's side cuts off has no seam,
+    and its rim a corner where the seam was: random part 717 of seed 21.)"""
+    if len(ways) != 2:
+        return []
+    one, two = ways
+    try:
+        normal = face.normalAt(*face.Surface.parameter(at))
+    except Exception:
+        return []  # (a cone's own tip)
+    between = one + two
+    straight = between.Length < 1e-3
+    way = (normal.cross(one) if straight else between).normalize()
+    step = min([1e-2] + [edge.Length / 100.0 for edge in face.Edges if not edge_kind.is_degenerate(edge)])
+    there, back = (face.distToShape(Part.Vertex(at + way * (step * sign)))[0] for sign in (1, -1))
+    if straight:
+        return [way if there < back else way * -1.0]
+    return [way * -1.0] if there > step / 10.0 and back < step / 10.0 else []
 
 
 def _round_the_tip(face, at):
@@ -358,7 +385,7 @@ def _parted(piece, patch, halvings=None):
     """`piece` cut along `patch`: [its parts]. OpenCASCADE misses some of these cuts, where two round walls cross at an
     unlucky angle; with `halvings` such a piece is cut once more with the seam of the round face in another place, then
     cut across first, that often: its halves come apart."""
-    if not piece.BoundBox.intersect(patch.BoundBox):
+    if not shape_box.roomy(piece).intersect(shape_box.roomy(patch)):
         return [piece]
     for turn in (0.0,) if halvings is None else (0.0, 57.0, 133.0, 211.0):
         two = [p for q in piece.generalFuse([_turned(patch, turn)])[1][0] for p in q.Solids]
@@ -423,7 +450,7 @@ def _still_in(cut, patch):
     shares = (0.04, 0.21, 0.37, 0.46, 0.63, 0.71, 0.88)
     spots = [patch.valueAt(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b) for a in shares for b in shares]
     for piece in cut:
-        box = piece.BoundBox
+        box = shape_box.roomy(piece)
         near = [spot for spot in spots if box.isInside(spot)]
         if near:
             holds = inside_solid.Inside(piece).holds
@@ -543,13 +570,17 @@ def _sorted_out(solid, cut, faces):
     return walls, hollow
 
 
-def _one_by_one(solid, hollow):
+def at_once(solid, hollow):
+    return solid.cut(hollow)
+
+
+def one_by_one(solid, hollow):
     for piece in sorted(hollow, key=lambda piece: -piece.Volume):
         solid = solid.cut(piece)
     return solid
 
 
-def _as_one(solid, hollow):
+def as_one(solid, hollow):
     return solid.cut(hollow[0].multiFuse(hollow[1:]) if len(hollow) > 1 else hollow[0])
 
 
@@ -561,6 +592,7 @@ def not_where_it_should_be(solid, kept, removed, made, wall):
     if len(solid.Faces) > MOST_MEASURED or any(flat_faces.kind(f) not in KINDS for f in kept):
         return None
     old = {face.hashCode() for face in solid.Faces}
+    nearly = max(NEARLY, wall / 1000.0)  # (where a flat wall runs into a round one, a sliver 0.002 mm thick may be left)
     skin = near_faces.Near(kept, near_faces.padded)
     openings = [face.Surface for face in removed]
     rims = [edge for face in removed for edge in face.Edges if not edge_kind.is_degenerate(edge)]
@@ -570,14 +602,14 @@ def not_where_it_should_be(solid, kept, removed, made, wall):
             continue
         for point in _some_spots(face):
             gap = skin.distance(point)
-            if gap < NEARLY or abs(gap - wall) < NEARLY or any(_lies_on(surface, point) for surface in openings):
+            if gap < NEARLY or abs(gap - wall) < nearly or any(_lies_on(surface, point) for surface in openings):
                 continue  # (on the part's outside, right, or on the rim of an opening)
             if gap < wall:
                 if rims and Part.Compound(rims).distToShape(Part.Vertex(point))[0] <= gap + NEARLY:
                     continue  # (a rim that stands across the wall, where a round runs into the opening)
                 return point
             faces = faces or _Faces(kept, wall)
-            if min(faces.corner_depths(point), default=math.inf) > wall + NEARLY:
+            if min(faces.corner_depths(point), default=math.inf) > wall + nearly:
                 return point
     # and just past the wall, below the part's own faces, there is nothing
     beyond = wall + max(1e-2, 0.02 * wall)
@@ -620,8 +652,8 @@ def shelled(solid, kept, wall):
     whole = solid.Volume
     for walls, hollow in pieces(solid, kept, wall):
         want = whole - sum(piece.Volume for piece in hollow)
-        for cut in (lambda: solid.cut(hollow), lambda: _one_by_one(solid, hollow), lambda: _as_one(solid, hollow),
-                    lambda: walls[0].multiFuse(walls[1:]).removeSplitter()):
+        for cut in (lambda: at_once(solid, hollow), lambda: one_by_one(solid, hollow), lambda: as_one(solid, hollow),
+                    lambda: merge_faces.refined(walls[0].multiFuse(walls[1:]))):
             try:
                 made = cut()
             except Exception:

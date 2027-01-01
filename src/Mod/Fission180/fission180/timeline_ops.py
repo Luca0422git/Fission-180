@@ -225,7 +225,11 @@ def settle_now(doc):
                 doc.recompute()
             if _reattach(doc):
                 doc.recompute()
-            if _hold_frames(doc):
+            for _round in range(HOLD_ROUNDS):
+                # (what stands on a sketch put right is right after it: a Shell deleted turned the sketch of a boss and
+                # that of the hole on the boss; the boss came back, the hole stayed beside it. Random parts, 2026-12-31)
+                if not _hold_frames(doc):
+                    break
                 doc.recompute()
             if _follow_counts(doc):
                 doc.recompute()
@@ -293,6 +297,7 @@ def _keep_splits(doc):
 # holes swung round and out of the plate (2026-12-21). Fusion's sketches stay put.
 # Not when the face itself moved: it takes its sketch along, also when it turned in its plane.
 _FRAMES = {}  # design -> {sketch: (its Placement, its AttachmentOffset, its face)}
+HOLD_ROUNDS = 12  # sketches that stand on one another, at most, that are turned back
 
 
 def _on_a_face(sketch):
@@ -3208,7 +3213,7 @@ def _picks_paused(fn):
 
 
 @_picks_paused
-def _compute_there(doc, lain, rounds=12):
+def _compute_there(doc, lain, rounds=HOLD_ROUNDS):
     """goes_along: the recompute, with every sketch lying as `lain` says ({name: its frame})."""
     _FRAMES[doc.Name] = lain  # (what every recompute compares with: settle)
     recompute_kept(doc)

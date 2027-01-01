@@ -16,13 +16,17 @@ The other way round, a cut also took what it should have left (a window through 
 right cut lies inside its tool, and none outside the part it was made in (misplaced).
 
 A face that the step made and that FreeCAD calls broken (the tip of a hole 0.03 mm from the part's outside) is put right the
-same way: what stands on it would fail sooner or later. No Qt."""
+same way: what stands on it would fail sooner or later. So is a step that is right but for a corner or an edge which
+OpenCASCADE knows only roughly (loose: to 7 and to 27 mm, in parts of 60 mm): the next cuts there came out wrong. Merging the
+flat pieces of such a step makes that corner rough in the steps before it as well (they share it), and nothing can be made
+right on those: they are computed once more first (_undamaged). No Qt."""
 
 import time
 
 import FreeCAD as App
+import Part
 
-from . import inside_solid, shape_read
+from . import inside_solid, shape_box, shape_read
 
 CUTS = ("PartDesign::Pocket", "PartDesign::Hole", "PartDesign::Groove")
 JOINS = ("PartDesign::Pad", "PartDesign::Revolution")
@@ -36,11 +40,14 @@ SAME = 2e-3  # two ways took the same, within this share of it
 FUZZY = (0.0, 1e-6, 1e-5, 1e-4)
 TURNS = (20.0, 65.0, 110.0, 155.0, 5.0, 35.0, 80.0, 125.0, 170.0)  # degrees: where a tool is split lengthwise
 LOOSE = 0.03  # mm: an edge that OpenCASCADE knows no better than this, where the part had none such, is a wrong cut's
+ROUGH = 0.1  # mm: a step that makes one no better known than this is made again
 SPEND_S = 15.0  # seconds, for a whole step: then it stays as it was
 LOOK_S = 0.05  # seconds: so long the new faces are looked at (a third of a millisecond each), for each of two questions
 MIDDLES = ((0.5, 0.5), (0.3, 0.6), (0.7, 0.2), (0.15, 0.15), (0.85, 0.85), (0.2, 0.8), (0.8, 0.3))  # of a face, tried in turn
 ONE_BY_ONE, HALVES = "with the tools one by one", "with its tool in halves"
+FREE_FORM = "with its tool's cones as free-form faces"  # (OpenCASCADE misses where two cones of parallel axes meet)
 _busy = set()
+_LEFT = {}  # (design, step): how roughly its corners were known when it was made
 
 
 def _spread(count):
@@ -77,7 +84,7 @@ def places(tool, box, count=PLACES, tries=TRIES):
 def left_wrong(result, tools, box, cut, count=PLACES, tries=TRIES):
     """Does `result` still hold what a tool took away, or lack what one added? `tools`: solids; `box`: the part's own
     before (a cut), or anything as large as the tools (a join)."""
-    solids = [(inside_solid.Inside(solid), shape_read.of("BoundBox")(solid)) for solid in result.Solids]
+    solids = [(inside_solid.Inside(solid), shape_box.roomy(solid)) for solid in result.Solids]
     for tool in tools[:MOST_TOOLS]:
         for point in places(tool, box, count, tries):
             held = any(own.isInside(point) and solid.holds(point, 1e-6, not cut) for solid, own in solids)
@@ -102,20 +109,13 @@ def _on(face):
     return None
 
 
-def _roomy(solid):
-    """Its box with a little room: a place on its flat side is on the box, or a rounding beside it."""
-    box = App.BoundBox(shape_read.of("BoundBox")(solid))
-    box.enlarge(DEEP)
-    return box
-
-
 def misplaced(result, base, tools, cut):
     """Does a face that the step made lie inside a tool or outside the part it was cut from (joined: inside either of the
     two, or on neither)?"""
     if len(tools) > MOST_TOOLS:
         return False
     end = time.perf_counter() + LOOK_S
-    was, took = ([(inside_solid.Inside(solid), _roomy(solid)) for solid in solids] for solids in (base.Solids, tools))
+    was, took = ([(inside_solid.Inside(solid), shape_box.roomy(solid)) for solid in solids] for solids in (base.Solids, tools))
 
     def within(solids, point, on):
         return any(box.isInside(point) and solid.holds(point, DEEP, on) for solid, box in solids)
@@ -144,8 +144,26 @@ def broken(result, base):
     return False
 
 
+def loose(result, base):
+    """Did the step leave a corner or an edge that is only known roughly, where `base` had none like it?"""
+    return _loosest(result) > max(ROUGH, 1.01 * _loosest(base))
+
+
 def settle(obj):
     """How the step `obj` was put right ("" when nothing was wrong with it)."""
+    how = _settle(obj)
+    if not obj.Shape.isNull():
+        _LEFT[(obj.Document.Name, obj.Name)] = _loosest(obj.Shape)
+    return how
+
+
+def forget(document):
+    """The design of this name is closed."""
+    for key in [key for key in _LEFT if key[0] == document]:
+        del _LEFT[key]
+
+
+def _settle(obj):
     cut = obj.TypeId in CUTS
     if not (cut or obj.TypeId in JOINS) or (obj.Document.Name, obj.Name) in _busy or "Invalid" in obj.State:
         return ""
@@ -162,31 +180,48 @@ def settle(obj):
     box = base.Shape.BoundBox if cut else tool.BoundBox
     if not tools:
         return ""
+    key = (obj.Document.Name, obj.Name)
+    if _loosest(obj.Shape) > ROUGH:
+        _busy.add(key)
+        try:
+            _undamaged(base)
+        finally:
+            _busy.discard(key)
     wrong = left_wrong(obj.Shape, tools, box, cut)
-    if not (wrong or broken(obj.Shape, base.Shape) or misplaced(obj.Shape, base.Shape, tools, cut)):
+    bad = wrong or broken(obj.Shape, base.Shape) or misplaced(obj.Shape, base.Shape, tools, cut)
+    if not (bad or loose(obj.Shape, base.Shape)):
         return ""
     if not base.Shape.isValid():
         return ""
-    key = (obj.Document.Name, obj.Name)
     _busy.add(key)
     try:
-        return _again(obj, base.Shape, tools, box, cut, wrong)
+        return _again(obj, base, tools, box, cut, wrong, bad)
     finally:
         _busy.discard(key)
 
 
-def _again(obj, base, tools, box, cut, wrong):
+def _again(obj, base, tools, box, cut, wrong, bad):
+    """(bad: not only `loose`, which nobody needs to hear of when it cannot be helped)"""
+    step, base = base, base.Shape
     before, fuzzy = obj.Shape, getattr(obj, "FuzzyTolerance", None)
     did = abs(before.Volume - base.Volume) if wrong else 0.0
     if fuzzy is not None:
+        rough, tried = _loosest(before) > ROUGH, False
         for value in FUZZY:
+            if rough and not _helps(value, base, tools, box, cut, did):
+                continue  # (FreeCAD's own compute would make a corner of the steps before rough once more)
+            tried = True
             obj.FuzzyTolerance = value
             obj.recompute()
             if "Invalid" not in obj.State and _right(obj.Shape, base, tools, box, cut, did):
                 return "with a tolerance of %g mm" % value
-        obj.FuzzyTolerance = fuzzy
-        obj.recompute()
-    how, right = repaired(base, tools, cut, obj.Label, did)
+        if tried:
+            obj.FuzzyTolerance = fuzzy
+            obj.recompute()
+            if rough:
+                _undamaged(step)
+                base = step.Shape
+    how, right = repaired(base, tools, cut, obj.Label, did, quiet=not bad)
     if right is None:
         return ""
     from . import merge_faces, pattern
@@ -206,6 +241,31 @@ def _again(obj, base, tools, box, cut, wrong):
     return how
 
 
+def _undamaged(step):
+    """Computes `step` and those before it anew when they hold a corner that they did not make so rough: a later step's
+    merge did it, to the corner they share."""
+    rough = []
+    while step is not None and not step.Shape.isNull():
+        loosest = _loosest(step.Shape)
+        if loosest <= ROUGH or loosest <= 1.01 * _LEFT.get((step.Document.Name, step.Name), 0.0):
+            break
+        rough.append(step)
+        step = getattr(step, "BaseFeature", None)
+    for step in reversed(rough):
+        step.recompute()
+        step.purgeTouched()
+        _LEFT[(step.Document.Name, step.Name)] = _loosest(step.Shape)
+
+
+def _helps(value, base, tools, box, cut, did):
+    """Is the step right with this tolerance? Tried on a copy."""
+    try:
+        whole = base.copy()
+        return _right(whole.cut(tools, value) if cut else whole.fuse(tools, value), base, tools, box, cut, did)
+    except Exception:
+        return False
+
+
 def _right(result, base, tools, box, cut, did):
     """Is it whole, does it hold what it should, and more than the wrong step, whose change was `did`? (What a boolean
     leaves out makes it change less.)"""
@@ -223,7 +283,8 @@ def _changed_enough(result, base, tools, cut, did):
 
 
 def _loosest(shape):
-    return max((edge.Tolerance for edge in shape.Edges), default=0.0)
+    """How roughly its corners and edges are known, at worst (mm)."""
+    return shape.getTolerance(1)
 
 
 def _sound(result, base, tools, box, cut):
@@ -256,10 +317,24 @@ def _ways(tool):
     yield ONE_BY_ONE, [tool]
     for turn in TURNS:
         yield HALVES, _halves(tool, turn)
+    if any(isinstance(face.Surface, Part.Cone) for face in tool.Faces):
+        for turn in (None, *TURNS[:4]):
+            pieces = [tool] if turn is None else _halves(tool, turn)
+            yield FREE_FORM, [_free_form_cones(piece) for piece in pieces]
 
 
-def repaired(base, tools, cut, label="", did=0.0):
-    """(how, the shape) of `base` with the solids `tools` cut away or joined on, ("", None) when no way is right."""
+def _free_form_cones(tool):
+    """`tool` with its cones as free-form faces of the same shape (its cylinders stay what they are: a hole's wall)."""
+    faces = [face.toNurbs().Faces[0] if isinstance(face.Surface, Part.Cone) else face for face in tool.Faces]
+    whole = Part.Compound([face.copy() for face in faces])
+    whole.sewShape(1e-6)
+    solid = Part.Solid(whole.Shells[0])
+    return solid if solid.Volume > 0 else solid.reversed()
+
+
+def repaired(base, tools, cut, label="", did=0.0, quiet=False):
+    """(how, the shape) of `base` with the solids `tools` cut away or joined on, ("", None) when no way is right (and a
+    word about it, unless `quiet`)."""
     from . import warn
 
     result, end, hows = base, time.perf_counter() + SPEND_S, []
@@ -269,8 +344,9 @@ def repaired(base, tools, cut, label="", did=0.0):
             break
         hows.append(how)
     if result is not None and _changed_enough(result, base, tools, cut, did):
-        return HALVES if HALVES in hows else ONE_BY_ONE, result
-    warn("%s: OpenCASCADE got a part of it wrong, and no other way of making it is sure" % (label or "a cut"))
+        return next((how for how in (FREE_FORM, HALVES) if how in hows), ONE_BY_ONE), result
+    if not quiet:
+        warn("%s: OpenCASCADE got a part of it wrong, and no other way of making it is sure" % (label or "a cut"))
     return "", None
 
 

@@ -29,6 +29,7 @@ safe = curve_pick.safe("rib")
 SIDE_LABELS = [("Symmetric", "symmetric"), ("One Side", "one_side")]
 DEPTH_LABELS = [("To Next", "to_next"), ("Depth", "depth")]
 AT_LABELS = [("Bottom", "bottom"), ("Top", "top")]
+MIN_DRAG = 0.1  # mm: the thinnest (shallowest) an arrow gives
 
 
 def _face_before(feature, short):
@@ -607,6 +608,7 @@ class RibPanel(Panel):
                 size,
                 on_drag=self._thickness_dragged,
                 on_release=self._thickness_dragged,
+                lowest=MIN_DRAG / 2.0 if self.options["thickness_side"] == "symmetric" else MIN_DRAG,
             )
             self._attach_box("thickness")
             if self.options["depth_type"] == "depth":
@@ -617,6 +619,7 @@ class RibPanel(Panel):
                     size,
                     on_drag=self._depth_dragged,
                     on_release=self._depth_dragged,
+                    lowest=MIN_DRAG,
                 )
                 self._attach_box("depth")
         except Exception as exc:
@@ -640,9 +643,9 @@ class RibPanel(Panel):
 
     @safe
     def _thickness_dragged(self, distance):
-        distance = abs(design_units.dragged(distance, self.doc))
+        distance = design_units.dragged(distance, self.doc)
         value = distance * 2.0 if self.options["thickness_side"] == "symmetric" else distance
-        value = max(0.1, value)
+        value = max(MIN_DRAG, value)  # (the other side is Flip Side's, not the arrow's)
         self._drop_formula("thickness")
         self._quiet = True
         try:
@@ -653,7 +656,7 @@ class RibPanel(Panel):
 
     @safe
     def _depth_dragged(self, distance):
-        value = max(0.1, abs(design_units.dragged(distance, self.doc)))
+        value = max(MIN_DRAG, design_units.dragged(distance, self.doc))
         self._drop_formula("depth")
         self._quiet = True
         try:

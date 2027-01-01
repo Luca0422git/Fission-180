@@ -19,7 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import sketch_areas_core as core
-from . import warn
+from . import sketch_cursor, warn
 from .compat import QtCore
 from .neon_scene_core import Live
 
@@ -161,7 +161,7 @@ class AreaPicker:
         if session.closed or not session.shading.visible or session.editor is not None:
             return False
         gl = session.gl
-        if gl is None or gl.cursor().shape() != QtCore.Qt.ArrowCursor:
+        if gl is None or not sketch_cursor.at_rest(gl.cursor()):
             return False  # FreeCAD's drawing tools show their own cursor
         return not _waiting()
 

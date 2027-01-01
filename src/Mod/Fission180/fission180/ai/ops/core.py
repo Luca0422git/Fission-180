@@ -1930,24 +1930,22 @@ from . import animation_ops  # noqa: E402,F401  (ANIMATION: storyboards, explode
 
 
 def _rescue_shells(builder):
-    """FreeCAD Thickness steps an earlier change broke become Fission 180's shell, as in the
+    """FreeCAD Thickness, Fillet and Chamfer steps an earlier change broke become Fission 180's own, as in the
     window (fission180/shell_rescue.py); the steps' ids follow the new objects."""
     from fission180 import shell_rescue
 
-    labels = {}
+    keys = {}
     for key, obj in builder.objects.items():
         try:
-            labels[key] = obj.Label
+            keys.setdefault(obj.Name, []).append(key)
         except Exception:
             pass
-    for new in shell_rescue.repair(builder.doc):
-        for key, label in labels.items():
-            if label != new.Label:
-                continue
-            try:
-                builder.objects[key].Name
-            except Exception:  # (the old step was removed: the id now names the new one)
-                builder.objects[key] = new
+
+    def told(name, new):
+        for key in keys.pop(name, ()):
+            builder.objects[key] = new
+
+    shell_rescue.repair(builder.doc, told)
 
 
 _ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
