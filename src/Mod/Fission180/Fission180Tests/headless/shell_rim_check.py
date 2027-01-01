@@ -254,6 +254,24 @@ def check_hollow_under_rounds():
         )
 
 
+def check_only_the_floor():
+    """The top, its rounds and the sides beyond them taken away (what Tangent Chain takes from a click on the top): the
+    floor is left, as thick as asked, also where it is thicker than the rounds are large (refused until 2027-01-01)."""
+    import FreeCAD as App
+    import Part
+
+    part = _rounded_box()
+    bottom = _face(part, -1)
+    names = ["Face%d" % i for i in range(1, len(part.Faces) + 1) if "Face%d" % i != bottom]
+    for t in (1.0, 2.0, 5.0, 8.5):
+        result, why = _try(part, names, {"inside": t})
+        want = part.common(Part.makeBox(60, 60, t, App.Vector(-10, -10, 0))).Volume
+        _print(
+            result is not None and abs(result.Volume - want) < 1e-6 * want and result.isValid(),
+            "only the floor, %g mm: %s (want %.6f) %s" % (t, result and result.Volume, want, why),
+        )
+
+
 def main():
     for check in (
         check_open_box,
@@ -264,6 +282,7 @@ def main():
         check_half_pipe,
         check_outside_sharp,
         check_hollow_under_rounds,
+        check_only_the_floor,
     ):
         try:
             check()

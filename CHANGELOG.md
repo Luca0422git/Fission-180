@@ -112,6 +112,8 @@ size change and Undo. It found these:
 - **Shell** also works beside counterbored holes and slots that the part's side cuts off, in a grid of holes that run into each other, under bosses that
   stand out over a bevel, on feet that stand out at a side, and through an opening with rounded edges, also beside a notch or a hole. It says so when a wall would hang on nothing, or would close the opening you
   picked.
+- **Shell with Tangent Chain on a box with rounded top edges** takes the top, the rounds and the sides away, and leaves the floor as thick as asked. It was
+  refused before. The dialog says why so little is left, and how to take only the face you clicked.
 - **Shell beside many holes** is made hole by hole where OpenCASCADE gives up. That makes parts it refused, in seconds where it took a minute and a half. A wall
   behind a drilled hole's tip is no longer up to 0.4 mm too thick, and a wall that is too thick for the part is refused at once.
   The inside of a round part with a bite out of it is a true round now; it was up to 0.015 mm off.

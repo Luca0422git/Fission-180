@@ -2747,7 +2747,7 @@ def _opened_plain(solid, faces, kept, inside):
     1000022, seed 23). Or None."""
     from . import shell_cells
 
-    plain = _plain(solid, inside) if _small_rounds(solid, [], inside) else solid
+    plain = _plain(solid, inside) if _small_rounds(solid, faces, inside) else solid  # (one taken away has no wall)
     if plain is None:
         return None
     gone = faces if plain is solid else [
