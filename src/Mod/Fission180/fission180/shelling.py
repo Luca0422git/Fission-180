@@ -687,7 +687,8 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
 
                     shell = Part.Compound(list(kept))
                 if shell.distToShape(_vertex(far))[0] >= beyond - 1e-6 - face.Tolerance:
-                    return far
+                    if offset > 0 or not _behind_a_corner(solid, kept, depth, far):
+                        return far
             if offset < 0 and in_result(near, 1e-6, False) == hollow:
                 if hollow or in_solid(near, 1e-6, False):
                     return near
@@ -695,6 +696,18 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
                 if not in_solid(near, 1e-6, True) and not _past_opening(near, openings, depth):
                     return near
     return None
+
+
+def _behind_a_corner(solid, kept, wall, point):
+    """Does `point` lie behind an inside corner of the part, where its two walls go on until they meet? There the wall
+    is thicker than `wall`, and right (a boss that stands 0.07 mm out over the plate's side: a Shell was refused for it;
+    random part 466 of seed 23, 2027-01-01)."""
+    from . import flat_faces, shell_cells
+
+    if any(flat_faces.kind(face) not in shell_cells.KINDS for face in kept):
+        return False
+    faces = shell_cells._Faces(kept, wall, shell_cells._Rim(solid, kept, wall))
+    return min(faces.corner_depths(point), default=math.inf) <= wall
 
 
 def _reader(solid):
@@ -2727,18 +2740,19 @@ def _smooth_opening(solid, faces):
 
 
 def _opened_plain(solid, faces, kept, inside):
-    """As _opened_pieces, when the rim's rounds are no larger than the wall: the inside is that of the part without its
-    small rounds, which is open there from the start. So what stands up through the height of the closed inside's ceiling
-    keeps its shape (the tip of a drilled hole's wall: pulled up from that height it was a post; random part 1109, seed
-    21). Or None."""
+    """The inside of a part that is open from the start: without its rounds that are no larger than the wall, and with
+    the wall ending straight under the edge of a larger one (shell_cells._Rim). So what stands up through the height of
+    the closed inside's ceiling keeps its shape (the tip of a drilled hole's wall: pulled up from that height it was a
+    post; random part 1109, seed 21), and nothing is missing over what comes nearly as high (a notch below the round;
+    1000022, seed 23). Or None."""
     from . import shell_cells
 
-    if not _small_rounds(solid, [], inside):
-        return None
-    plain = _plain(solid, inside)
+    plain = _plain(solid, inside) if _small_rounds(solid, [], inside) else solid
     if plain is None:
         return None
-    gone = [other for face in faces for other in plain.Faces if _on_the_same_plane(face, other)]
+    gone = faces if plain is solid else [
+        other for face in faces for other in plain.Faces if _on_the_same_plane(face, other)
+    ]
     if len(gone) != len(faces):
         return None
     stay = [face for face in plain.Faces if not any(face.isSame(other) for other in gone)]
@@ -2770,12 +2784,12 @@ def _opened_pieces(solid, faces, kept, inside):
 
     from . import shell_cells
 
-    normals = _rim_exact(solid, faces)
-    if normals is None:
-        return None
     made = _opened_plain(solid, faces, kept, inside)
     if made is not None:
         return made
+    normals = _rim_exact(solid, faces)
+    if normals is None:
+        return None
     for closed in shell_cells.shelled(solid, list(solid.Faces), inside):
         rooms = [Part.Solid(shell.reversed()) for shell in closed.Shells if shell.Volume < 0]
         if len(rooms) != 1 or shell_cells.not_where_it_should_be(solid, list(solid.Faces), [], closed, inside) is not None:
@@ -3524,7 +3538,9 @@ def _renamer(old, new):
 def _repoint(old, new):
     """Steps that used `old` (a sketch on one of its faces, a later fillet...) use `new`,
     and the same faces of it."""
-    from . import sketch_external
+    from . import picks, sketch_external, sketch_lies, sketch_upright, timeline_ops, warn
+
+    sketch_lies.note(old.Document)
 
     rename = _renamer(old, new)
     projected = _finder(old, new)  # a sketch's projected edge on `new` (None: not there)
@@ -3532,6 +3548,7 @@ def _repoint(old, new):
     for dep in list(old.InList):
         if dep is new or dep.TypeId == "PartDesign::Body":
             continue
+        lay = dep.Placement.copy() if sketch_external.is_sketch(dep) and timeline_ops._on_a_face(dep) else None
         for prop in dep.PropertiesList:
             if prop == "ExternalGeometry" and sketch_external.is_sketch(dep):
                 # read-only in FreeCAD 1.1: projected again from `new` (they froze)
@@ -3547,8 +3564,16 @@ def _repoint(old, new):
                 value, changed = _swap(getattr(dep, prop), old, new, rename)
                 if changed:
                     setattr(dep, prop, value)
+                    picks.went_over(dep, prop)
             except Exception:
                 pass
+        # (the same face of the new step may have its axes the other way round: a pocket and a hole behind a Fillet went to
+        # the part's other side when its size grew and Fission 180's own step took its place: random parts, 2027-01-01)
+        try:
+            if lay is not None and sketch_upright.turned_in_plane(dep, lay):
+                sketch_upright.lay_back(dep, lay)
+        except Exception as exc:
+            warn("%s lies turned on its face: %s" % (dep.Label, exc))
 
 
 def show_tip(body):

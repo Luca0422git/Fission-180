@@ -35,6 +35,11 @@ WAYS += [(1, -2, 4), (-1, 2, 4), (1, -2, -4), (-1, 2, -4), (4, -1, 2), (-4, 1, 2
          (-1, -4, -2), (1, 4, -2), (0.3, -0.4, 5), (0.3, -0.4, -5), (5, -0.3, 0.4), (-5, -0.3, 0.4), (0.3, -5, 0.4), (0.3, 5, 0.4)]
 
 
+def _names():
+    """{title in the timeline: the step's own name}"""
+    return {item.display: item.name for item in ti.tl().items()}
+
+
 def _count(text):
     """How many a row of the dialog says are selected."""
     return int(re.search(r"\d+", text).group()) if re.search(r"\d+", text) else 0
@@ -50,6 +55,7 @@ class Lane:
     def __init__(self, folder):
         self.folder, self.name = folder, None
         self.titles, self.sketches, self.sign, self.typed = {}, {}, {}, {}
+        self.called = {}  # {a step's own name: its title in the timeline before the change}
         self.took, self.at, self.seen = [], 0, 0
 
     shape, red = Tools.shape, Tools.red
@@ -183,10 +189,22 @@ class Lane:
         new = [t for t in b.titles() if t not in before]
         if not new:
             raise Refused("nothing new in the timeline: %s" % b.said())
-        self.titles[step["id"]] = new[-1]
+        names = _names()
+        self.titles[step["id"]] = names[new[-1]]
         for title in new[:-1]:
             if title.startswith("Sketch"):
-                self.sketches[step["id"]] = title
+                self.sketches[step["id"]] = names[title]
+
+    def title(self, kept):
+        """What the timeline calls a step now, None when it is gone. (It counts the steps of a kind: with "Rectangular
+        Pattern 1" deleted the second one is called that, and the next Delete found nothing to do: 23/1000071.)"""
+        names = _names()
+        for title, name in names.items():
+            if name == kept:
+                return title
+        title = self.called.get(kept)  # (Fission's own Fillet or Shell took its place: another step, called the same)
+        known = set(self.titles.values()) | set(self.sketches.values())
+        return title if title in names and names[title] not in known else None
 
     # -- sketches ------------------------------------------------------------------------------------
     def local(self, P):
@@ -442,8 +460,14 @@ class Lane:
             # (X and Y are the design's own; on a face that looks along X they are Y and Z)
             axes = sorted((a, c))
             near = [P[i] for i in axes]
-            # (and from below or behind one of them counts the other way: the face's own)
-            ways = [1 if abs(shown[i] - near[i]) <= abs(shown[i] + near[i]) else -1 for i in (0, 1)]
+            # (and from below or behind one of them counts the other way: the face's own. A hole 0.16 mm off the middle does
+            # not say which; how the face looks at you does)
+            ahead = sign * (-1 if plane == "XZ" else 1)
+            both = [(1, 1)] if ahead > 0 else [(1, -1), (-1, 1)]
+            off = [sum(abs(shown[i] * ways[i] - near[i]) for i in (0, 1)) for ways in both]
+            ways = both[off.index(min(off))]
+            if len(both) > 1 and abs(off[0] - off[1]) < 0.05 and max(abs(place[i]) for i in axes) > 1e-6:
+                raise sums.CannotSay("which of X and Y counts the other way, this near the middle")
             close = max(abs(shown[i] * ways[i] - near[i]) for i in (0, 1)) < 1.0
             h.check("X and Y say where the click was", close and max(ways) == 1, (shown, near))
             for name, axis, way in zip("XY", axes, ways):
@@ -517,7 +541,7 @@ class Lane:
 
     def _pick_steps(self, step):
         for name in step["of"]:
-            b.step(self.titles[name])
+            b.step(self.title(self.titles[name]))
             h.settle()
 
     def _row(self, steps, step):
@@ -571,6 +595,7 @@ class Lane:
                     break
             raise Refused("%s: %d steps to undo, wanted %d" % (edit, App.ActiveDocument.UndoCount, want))
         b.close_tool()
+        self.called.update({name: title for title, name in _names().items()})
         if not self.took:
             self.took = [App.ActiveDocument.UndoCount]
         self._change(steps, edit)
@@ -587,12 +612,12 @@ class Lane:
             sketch = {f: n for f, n in edit["to"].items() if f.startswith("shape.")}
             dialog = {f: n for f, n in edit["to"].items() if not f.startswith("shape.")}
             if sketch:
-                e.edit(self.sketches[step["id"]])
+                e.edit(self.title(self.sketches[step["id"]]))
                 for field, number in sketch.items():
                     self.resize(step, field, number)
                 self.finish()
             if dialog:
-                e.edit(self.titles[step["id"]])
+                e.edit(self.title(self.titles[step["id"]]))
                 for field, number in dialog.items():
                     row, which = self.ROWS.get(field, (None, 1))
                     if field == "size":
@@ -604,17 +629,19 @@ class Lane:
                     self.type(row, "%g" % number, which)
                 self.ok()
         elif "off" in edit:
-            self.menu(self.titles[edit["off"]], "Suppress Features")
+            self.menu(self.title(self.titles[edit["off"]]), "Suppress Features")
         elif "on" in edit:
             for step in steps:
                 if step["id"] in recipes.needs(steps, edit["on"]):
-                    if "Unsuppress Features" in [t for t, _on in ti.menu_entries(self.titles[step["id"]])]:
-                        self.menu(self.titles[step["id"]], "Unsuppress Features")
+                    title = self.title(self.titles[step["id"]])
+                    if "Unsuppress Features" in [t for t, _on in ti.menu_entries(title)]:
+                        self.menu(title, "Unsuppress Features")
         elif "delete" in edit:
             names = [s["id"] for s in steps if s["id"] in recipes.needs(steps, edit["delete"])]
             for name in names[::-1]:
-                if self.titles[name] in b.titles():
-                    self.menu(self.titles[name], "Delete")
+                title = self.title(self.titles[name])  # (a pattern goes with what it repeats)
+                if title is not None:
+                    self.menu(title, "Delete")
         elif "reopen" in edit:
             e.save_close_open(self.name) if not App.ActiveDocument.FileName else self.again()
 

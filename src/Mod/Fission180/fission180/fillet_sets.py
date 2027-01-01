@@ -1965,9 +1965,10 @@ def replace(old, build, follow=False):
     was_tip = tip is old
     body.Tip = old  # the new step goes in right after it
     new = build(body)
-    from . import configurations
+    from . import configurations, sketch_lies
 
     configurations.step_replaced(old, new)  # (its columns in the configuration table)
+    sketch_lies.note(old.Document)
     if follow:
         from . import modify_bodies, shelling
 

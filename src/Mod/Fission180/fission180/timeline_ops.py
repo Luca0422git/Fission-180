@@ -382,26 +382,21 @@ def _turned_too(turn, before, after):
 def _hold_frames(doc):
     """Turn back every sketch that only turned (or slid) in the plane it was in before. True
     when one was."""
+    from . import sketch_upright
+
     changed = False
     for name, (lay, offset, (centre, area)) in list(_FRAMES.get(doc.Name, {}).items()):
         try:
             sketch = doc.getObject(name)
             if sketch is None or "Invalid" in sketch.State or not _on_a_face(sketch):
                 continue
-            now = sketch.Placement
-            if now.isSame(lay, 1e-7) or not sketch.AttachmentOffset.isSame(offset, 1e-9):
-                continue  # (as it was; or somebody moved it on its face)
-            normal = lay.Rotation.multVec(App.Vector(0, 0, 1))
-            if now.Rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 1.0 - 1e-9:
+            if not sketch.AttachmentOffset.isSame(offset, 1e-9):
+                continue  # (somebody moved it on its face)
+            if not sketch_upright.turned_in_plane(sketch, lay):
                 continue
-            if abs((now.Base - lay.Base).dot(normal)) > 1e-6:
-                continue  # (the face moved: the sketch goes with it)
-            if any("AttachmentOffset" in path for path, _text in sketch.ExpressionEngine):
+            if _turned_too(sketch.Placement.multiply(lay.inverse()), (centre, area), _face_place(sketch)):
                 continue
-            if _turned_too(now.multiply(lay.inverse()), (centre, area), _face_place(sketch)):
-                continue
-            face = now.multiply(offset.inverse())
-            sketch.AttachmentOffset = face.inverse().multiply(lay)
+            sketch_upright.lay_back(sketch, lay)
             changed = True
         except Exception:
             continue

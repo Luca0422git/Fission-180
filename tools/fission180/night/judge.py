@@ -72,10 +72,27 @@ def _missing(shape, steps, part, near):
             P = P[draw.choice(len(P), EACH, replace=False)]
         for p in P:
             off = Part.Vertex(*(float(c) for c in p)).distToShape(skin)[0]
-            if off > OFF and not _hollow_too(steps, part, p):
+            if off > OFF and not _ends_here(shape, part, p) and not _hollow_too(steps, part, p):
                 return ("missing", "%s: the calculated surface at %s is %.3f mm away from Fission's" % (
                     step["id"], tuple(round(float(c), 3) for c in p), off))
     return None
+
+
+def _ends_here(shape, part, p):
+    """Does Fission's solid go from inside to outside at this spot, where the calculated one does? (OpenCASCADE's word on
+    how far away a surface is can be wrong: 0.1 mm, to its edge, for a spot in the middle of a round wall.)"""
+    small = np.eye(3) * 1e-4
+    way = part(p + small) - part(p - small)
+    size = np.linalg.norm(way)
+    if size == 0:
+        return False
+    try:
+        inside, outside = (
+            any(s.isInside(App.Vector(*(p + way / size * to)), 1e-6, False) for s in solids_of(shape)) for to in (OFF, -OFF)
+        )
+    except Part.OCCError:
+        return False
+    return inside and not outside
 
 
 def _steep(part, P, N, value):
@@ -139,9 +156,11 @@ def compare(shape, steps):
         if off[k] > worst:
             worst, where = float(off[k]), (number, face.Surface.TypeId.split("::")[-1], tuple(round(c, 3) for c in P[k]))
         beside = min(BESIDE, max(0.001, 4.0 * off.max()))  # (a sliver is thin, and right)
-        spot = P
-        P = P + (draw.random(P.shape) - 0.5) * 4e-4  # (off the seam where two solids of a join touch: 0 as well)
-        wrong = (part(P + N * beside) >= 0) | (part(P - N * beside) <= 0)
+        spot, wrong = P, np.ones(len(P), bool)
+        for _ in range(8):  # (off the seam where two solids of a join touch: 0 as well; a wrong face is wrong every time, a
+            # spot 0.00005 mm from the edge of a right one is not)
+            P = spot + (draw.random(spot.shape) - 0.5) * 4e-4
+            wrong &= (part(P + N * beside) >= 0) | (part(P - N * beside) <= 0)
         if wrong.sum() >= max(3, 0.3 * len(spots)) and off.max() <= OFF and len(P) == len(spots):
             wrong = [k for k in np.flatnonzero(wrong) if not _thin(shape, number, spot[k], N[k], beside)]
             if len(wrong) >= max(3, 0.3 * len(spots)):

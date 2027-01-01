@@ -26,9 +26,10 @@ import Part
 from . import edge_kind, flat_faces, inside_solid, merge_faces, near_faces, seam_edges, shape_box
 
 KINDS = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
-MOST_FACES = 60
+MOST_FACES = 60  # of a part that is cut along all its moved faces at once
+MOST_GROUPED = 400  # ... and group by group (76 faces take 3 seconds)
 MOST_PIECES = 600
-LONGEST = 45.0  # seconds (a part of thirty faces takes about ten for each way)
+LONGEST = 120.0  # seconds (a part of thirty faces takes about ten for each way; a slow computer gets its turn too)
 HALVINGS = 3  # so often a piece is halved where a cut through it is missed
 NEAR = 1e-5  # mm: a point this near to the moved faces tells nothing
 FAR = 3.0  # wall thicknesses from an inside corner in which its two walls may still meet
@@ -37,6 +38,7 @@ SAME = 1e-7  # mm, or the sine of an angle
 WEIGHED = 5e-4  # of a volume: FreeCAD's own is up to 0.03 % off where two round walls cross (its pieces' are nearer)
 IN_GROUPS, WITH_CARE = "in groups", "with care"  # (among the ways of cutting: not all of it at once, shell_groups)
 NEARLY = 1e-3  # mm: how exactly a wall is measured
+SMOOTH = 1e-3  # the sine of the angle between two faces that run into each other
 MOST_MEASURED = 400  # faces of a part whose wall is measured all round
 
 
@@ -161,11 +163,58 @@ def _out_is_away(face):
     return out.dot(away) > 0
 
 
+class _Rim:
+    """The edges where the faces that stay run smoothly into an opening (a rounded edge above it). The wall ends below
+    such an edge, straight under it: what lies past it, under the opening, is not behind the round any more."""
+
+    def __init__(self, solid, kept, wall):
+        self.wall, self.edges, self.ways = wall, [], []  # (the ways are out of the part)
+        stay, seen = {}, set()
+        for face in kept:
+            for edge in face.Edges:
+                stay.setdefault(edge.hashCode(), []).append((edge, face))
+        for face in solid.Faces:
+            if flat_faces.kind(face) != "Plane" or any(face.isSame(other) for other in kept):
+                continue
+            way = _way_out(face)
+            for edge in face.Edges:
+                if edge_kind.is_degenerate(edge) or edge.hashCode() in seen:
+                    continue
+                at = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+                for same, other in stay.get(edge.hashCode(), ()):
+                    if same.isSame(edge) and way.cross(other.normalAt(*other.Surface.parameter(at))).Length < SMOOTH:
+                        self.edges.append((edge, other))
+                        self.ways.append(way)
+                        seen.add(edge.hashCode())
+                        break
+        self.together = Part.makeCompound([edge for edge, _face in self.edges]) if self.edges else None
+        self.known = {edge.hashCode() for edge, _face in self.edges}
+        self.faces = list({id(face): face for _edge, face in self.edges}.values())
+
+    def knives(self, faces=None):
+        """[(a wall straight down from such an edge, the box in which it matters)], those of `faces` only."""
+        mine = None if faces is None else {id(face) for face in faces}
+        out = []
+        for (edge, face), way in zip(self.edges, self.ways):
+            if mine is None or id(face) in mine:
+                knife = edge.copy()
+                knife.translate(way * (0.37 * self.wall))
+                knife = knife.extrude(way * (-1.97 * self.wall))
+                out += [(one, _around([face], FAR * self.wall + 0.37)) for one in knife.Faces]
+        return out
+
+    def holds(self, edge):
+        return edge.hashCode() in self.known and any(edge.isSame(other) for other, _face in self.edges)
+
+    def near(self, foot):
+        return self.together is not None and self.together.distToShape(Part.Vertex(foot))[0] < 1e-6
+
+
 class _Faces:
     """The faces that stay, asked how near a point is to them."""
 
-    def __init__(self, faces, wall):
-        self.faces, self.wall = faces, wall
+    def __init__(self, faces, wall, rim=None):
+        self.faces, self.wall, self.rim = faces, wall, rim if rim is not None and rim.edges else None
         self.together = Part.makeCompound(faces)
         self.by_edge, self.by_corner = {}, {}
         for face in faces:
@@ -187,6 +236,8 @@ class _Faces:
     def tells(self, point):
         """(is it wall, how plainly: mm, is the nearest place inside a face)"""
         near = self.together.distToShape(Part.Vertex(point))
+        if self.rim is not None and near[0] < 2.0 * self.wall and self.rim.near(near[1][0][0]):
+            near = self._past_the_rim(point)
         gap = near[0]
         if gap <= self.wall:
             return True, self.wall - gap, near[2][0][0] == "Face"
@@ -195,6 +246,17 @@ class _Faces:
             return True, self.wall - most, False
         plainly = gap - self.wall if most is None else min(gap, most) - self.wall
         return False, plainly, any(info[0] == "Face" for info in near[2])
+
+    def _past_the_rim(self, point):
+        """As distToShape, without the faces that `point` lies past the rim of."""
+        spot, best = Part.Vertex(point), (math.inf, [], [("Vertex",) * 6])
+        mine = {id(face) for face in self.rim.faces}
+        for face in self.faces:
+            if self._within(shape_box.roomy(face), point, best[0]):
+                found = face.distToShape(spot)
+                if found[0] < best[0] and not (id(face) in mine and self.rim.near(found[1][0][0])):
+                    best = found
+        return best
 
     def corner_depths(self, point):
         """For each inside corner of the part that `point` lies behind (between the two walls that meet in it, where they
@@ -212,6 +274,8 @@ class _Faces:
             if self._behind(point - foot, foot, edge, sides, infos[0][2]):
                 yield max(self.depth(face, point) for face, _side in sides)
         for corner, faces, ways in self.corners:
+            if self.rim is not None and self.rim.near(corner):
+                continue
             way = point - corner
             if way.Length <= far and all(way.dot(other) <= 1e-9 for other in ways):
                 depths = [self.depth(face, point) for face in faces]
@@ -250,6 +314,8 @@ class _Faces:
                 if edge_kind.is_degenerate(edge) or any(same.isSame(edge) for same, _face in found[:i]):
                     continue
                 others = [(same, other) for same, other in found[i + 1 :] if same.isSame(edge)]
+                if self.rim is not None and self.rim.holds(edge):
+                    continue  # (the wall ends right below it)
                 if (others and others[0][1].isSame(face)) or seam_edges.is_seam(edge, face):
                     continue  # (or it was thought to end at an open face: a cone went on far past its end, a wall 0.4 mm
                     # too thick beside a drilled hole's tip; random part 769 of seed 22)
@@ -404,6 +470,8 @@ def _parted(piece, patch, near, halvings=None):
     box = shape_box.roomy(piece)
     if not box.intersect(near) or not box.intersect(shape_box.roomy(patch)):
         return [piece]
+    if not isinstance(patch, Part.Face):  # (several moved faces in one: shell_tubes)
+        halvings = None
     for turn in (0.0,) if halvings is None else (0.0, 57.0, 133.0, 211.0):
         two = [p for q in piece.generalFuse([_turned(patch, turn)])[1][0] for p in q.Solids]
         if halvings is None or _is_right(piece, two, patch):
@@ -419,9 +487,9 @@ def _parted(piece, patch, near, halvings=None):
 
 
 def _turned(patch, degrees):
-    surface = patch.Surface
-    if not degrees or type(surface).__name__ == "Plane":
+    if not degrees or type(patch.Surface).__name__ == "Plane":
         return patch
+    surface = patch.Surface
     patch = patch.copy()
     middle = surface.Apex if type(surface).__name__ == "Cone" else surface.Center
     patch.rotate(middle, getattr(surface, "Axis", App.Vector(0, 0, 1)), degrees)
@@ -546,15 +614,18 @@ def _planes_first(patches):
     return sorted(patches, key=lambda patch: flat_faces.kind(patch[0]) != "Plane")
 
 
-def _ways(solid, groups, wall):
+def _ways(solid, groups, wall, rim):
     """The part cut up along the moved faces, in one way after the other. What a way gives may be wrong: pieces that are
     not cut, or not valid, for faces that touch; the same faces in another order cut it. No new way is
     begun after LONGEST seconds."""
     begun = time.perf_counter()
     yield IN_GROUPS
-    yield _cut_at_once(solid, _patches(groups, wall, REACH * wall + 0.37))
+    if len(solid.Faces) > MOST_FACES:
+        yield WITH_CARE
+        return
+    yield _cut_at_once(solid, _patches(groups, wall, REACH * wall + 0.37) + rim.knives())
     yield WITH_CARE
-    patches = _patches(groups, wall, solid.BoundBox.DiagonalLength)
+    patches = _patches(groups, wall, solid.BoundBox.DiagonalLength) + rim.knives()
     for order in (list, lambda these: these[::-1], _planes_first, None):
         if time.perf_counter() - begun > LONGEST:
             return
@@ -567,13 +638,13 @@ def pieces(solid, kept, wall):
     hollow is known: shell_groups.) Raises AllWall when nothing is hollow."""
     from . import shell_groups
 
-    if len(solid.Faces) > MOST_FACES or any(flat_faces.kind(f) not in KINDS for f in kept):
+    if len(solid.Faces) > MOST_GROUPED or any(flat_faces.kind(f) not in KINDS for f in kept):
         return
-    faces = None
-    for cut in _ways(solid, _by_surface(kept), wall):
+    faces, rim = None, _Rim(solid, kept, wall)
+    for cut in _ways(solid, _by_surface(kept), wall, rim):
         if cut is None:
             continue
-        faces = faces or _Faces(kept, wall)
+        faces = faces or _Faces(kept, wall, rim)
         if cut in (IN_GROUPS, WITH_CARE):
             found = shell_groups.hollow(solid, faces, cut is WITH_CARE)
             if found:

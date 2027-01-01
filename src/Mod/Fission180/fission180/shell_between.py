@@ -10,7 +10,11 @@ is moved in without trouble. So the inside is built here:
 - at a number of levels between the ends, each side moved in by the wall is cut by the level's
   plane (exact points: the surface's own point and normal, solved for the level), and the curves
   of neighbouring sides are trimmed where they meet;
-- a loft through the levels' outlines is the inside. It is exact at every level.
+- a loft through the levels' outlines is the inside. It is exact at every level, and all round where enough points of a
+  curve are taken: 17 on a wall that goes nearly all round a part left it 0.015 mm off (random part 133 of seed 23,
+  2027-01-01), so the further a side turns the more there are;
+- where every side is flat or a cylinder and stands straight up on the ends, one outline of lines and arcs is pushed along
+  the body instead: that is exact, and its faces are flat ones and cylinders again.
 
 Only inside walls, and only where the sides lean in or out evenly enough for the curves to meet
 (else None: the caller refuses as before; it also measures the wall that comes back). No Qt."""
@@ -20,7 +24,9 @@ import math
 import FreeCAD as App
 
 LEVELS = 13
-SAMPLES = 17  # points on each side's curve at a level
+SAMPLES = 17  # points on each side's curve at a level, at least
+TURN = math.radians(6.0)  # and one for each of these that the side turns
+MOST_SAMPLES = 61
 MEET = 1e-6  # mm: neighbouring curves that end this close meet there
 STEPS = 40  # of the solvers
 PAST = 0.25  # of a side's width: how far past its edge its surface is followed to a corner
@@ -41,6 +47,19 @@ class _Side:
             raise ValueError("the side does not run along")
         self.rises = high > low
         self.span = abs(high - low)
+        self.upright = self._stands_up(type(self.surface).__name__)
+        self.samples = min(MOST_SAMPLES, max(SAMPLES, int(self._turn(v) / TURN) + 2))
+
+    def _stands_up(self, kind):
+        """A flat side or a cylinder that runs straight along the body: its curve is the same line or arc everywhere."""
+        if kind == "Plane":
+            return abs(self.surface.Axis.dot(self.axis)) < 1e-9
+        return kind == "Cylinder" and self.surface.Axis.cross(self.axis).Length < 1e-9
+
+    def _turn(self, v):
+        """How far round the side goes, in all."""
+        ways = [self.surface.normal(self.u0 + (self.u1 - self.u0) * k / 24.0, v) for k in range(25)]
+        return sum(one.getAngle(two) for one, two in zip(ways, ways[1:]))
 
     def _height(self, point):
         return (point - self.foot).dot(self.axis)
@@ -176,8 +195,8 @@ def _corner(one, u_one, other, u_other, height, wall, axis):
     return ua, ub, (a + b) * 0.5
 
 
-def _outline(sides, ways, height, wall, axis):
-    """The closed wire of the inside at this level."""
+def _outline(sides, ways, height, wall, axis, exact=False):
+    """The closed wire of the inside at this level; exact: of lines and arcs (every side stands upright)."""
     import Part
 
     count = len(sides)
@@ -192,12 +211,18 @@ def _outline(sides, ways, height, wall, axis):
     for i, side in enumerate(sides):
         if (stops[i] - starts[i]) * (1 if ways[i] else -1) <= 1e-9:
             raise ValueError("nothing is left of a side")
+        last = points[(i + 1) % count]
+        if exact:
+            middle = side.at((starts[i] + stops[i]) / 2.0, height, wall)
+            flat = type(side.surface).__name__ == "Plane"
+            edges.append(Part.makeLine(points[i], last) if flat else Part.Arc(points[i], middle, last).toShape())
+            continue
         inner = [
-            side.at(starts[i] + (stops[i] - starts[i]) * k / (SAMPLES - 1.0), height, wall)
-            for k in range(1, SAMPLES - 1)
+            side.at(starts[i] + (stops[i] - starts[i]) * k / (side.samples - 1.0), height, wall)
+            for k in range(1, side.samples - 1)
         ]
         curve = Part.BSplineCurve()
-        curve.interpolate([points[i]] + inner + [points[(i + 1) % count]])
+        curve.interpolate([points[i]] + inner + [last])
         edges.append(curve.toShape())
     wire = Part.Wire(edges)
     if not wire.isClosed():
@@ -227,12 +252,15 @@ def inside(solid, wall, openings=()):
         high = length - (0.0 if any(f.isSame(other) for f in openings) else wall)
         if high - low < 1e-3:
             return None
-        wires = []
-        for k in range(LEVELS):
-            # (closer together at the ends, where the corners change most)
-            share = (1.0 - math.cos(math.pi * k / (LEVELS - 1.0))) / 2.0
-            wires.append(_outline(sides, ways, low + (high - low) * share, wall, axis))
-        made = Part.makeLoft(wires, True, False)
+        if all(side.upright for side in sides):
+            made = Part.Face(_outline(sides, ways, low, wall, axis, True)).extrude(axis * (high - low))
+        else:
+            wires = []
+            for k in range(LEVELS):
+                # (closer together at the ends, where the corners change most)
+                share = (1.0 - math.cos(math.pi * k / (LEVELS - 1.0))) / 2.0
+                wires.append(_outline(sides, ways, low + (high - low) * share, wall, axis))
+            made = Part.makeLoft(wires, True, False)
         core = made.Solids[0] if made.Solids else None
         if core is None or not core.isValid():
             return None

@@ -3,8 +3,11 @@
 
 fixed.jsonl has one a line: {"why": what it was, "steps": ..., "edits": ...}. Run by fc.sh, and by the tests
 (Fission180Tests/unit/test_random_parts_freecad.py). FIXED_ONLY: a word of the ones to play. FIXED_SHARE: "1/3" plays every third one, from the
-first on (they take minutes, one after the other)."""
+first on (they take minutes, one after the other). FIXED_CLOCK: 2 plays them with a clock that is 2
+seconds further on every time the repair of a cut looks at it: one came out right here and wrong on a busier computer, where its time was up
+(2027-01-01)."""
 
+import itertools
 import json
 import os
 import sys
@@ -14,9 +17,25 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+class _Clock:
+    """In the place of the time module: `step` seconds further on at every look."""
+
+    def __init__(self, step):
+        self.looks, self.step = itertools.count(), step
+
+    def perf_counter(self):
+        return next(self.looks) * self.step
+
+
 def main():
     sys.path.insert(0, HERE)
     import one
+
+    step = float(os.environ.get("FIXED_CLOCK", "0"))
+    if step:
+        from fission180 import cut_guard
+
+        cut_guard.time = _Clock(step)
 
     share, shares = map(int, os.environ.get("FIXED_SHARE", "1/1").split("/"))
     played = 0

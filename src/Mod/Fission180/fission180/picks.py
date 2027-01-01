@@ -53,7 +53,7 @@ import re
 import FreeCAD as App
 
 from . import change_log, curves, doc_epoch, failed_steps, in_pieces, lineage, log, params_recompute, pattern_copies
-from . import coil_touch, projected_curves, revolve_guard, sketch_kept, sketch_sides, some_picks, turned_faces
+from . import coil_touch, projected_curves, revolve_guard, sketch_kept, sketch_lies, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -1021,6 +1021,13 @@ def _call_as_now(obj, prop, memory=PICKS):
         log("%s: its picks are remembered by their old names: %s" % (obj.Label, exc))
 
 
+def went_over(obj, prop):
+    """The picks of `prop` were moved to a step that took the place of another one (shelling._repoint): what is remembered
+    of them goes there as well. Else FreeCAD's next word on their names loses them for good."""
+    if watched(obj, also_off=True) and PICKS in obj.PropertiesList and not _lost(_picks(obj, prop)):
+        _call_as_now(obj, prop)
+
+
 def _note_again(obj, memory, now=False):
     """The places of the picks `memory` holds, as they are now."""
     import json
@@ -1730,7 +1737,7 @@ class Keeper:
         if self._hushed:
             self._speak(obj.Document.Name)
         try:
-            if curves.is_sketch(obj) and sketch_sides.settle(obj):
+            if curves.is_sketch(obj) and (sketch_lies.settle(obj) or sketch_sides.settle(obj)):
                 return  # (computed again from there: this was called for that already)
             _surface_goes_on(obj)
             revolve_guard.put_right(obj)
@@ -1853,6 +1860,7 @@ class Keeper:
             for kept in (self._before, self._were_lost):
                 for key in [key for key in kept if key[0] == doc.Name]:
                     del kept[key]
+            sketch_lies.computed(doc)
             pattern_copies.settled(doc.Name)
             lineage.recomputed(doc.Name)
             computed = {key[1] for key in self._computed if key[0] == doc.Name}
@@ -1916,6 +1924,7 @@ class Keeper:
             lineage.forget(doc.Name)
             projected_curves.forget(doc.Name)
             sketch_sides.forget(doc.Name)
+            sketch_lies.forget(doc.Name)
             for known in (_CHOSEN, some_picks.LOOKED):
                 known.difference_update([key for key in known if key[0] == doc.Name])
             for key in [key for key in _EARLIER if key[0] == doc.Name]:

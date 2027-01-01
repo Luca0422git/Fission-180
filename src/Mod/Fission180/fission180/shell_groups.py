@@ -13,11 +13,13 @@ one's. So here the faces go in groups, and each group takes its own walls off wh
 - those that are this group's wall are taken away, in one cut, so that nothing of the cutting stays behind."""
 
 from . import shell_cells as cells
+from . import shell_tubes
 
 import Part
 
 SMOOTH = 1e-3  # the sine of the angle between two faces that run into each other
 ASKED = 7  # points of a piece that are asked
+SLIVER = 1e-3  # mm3: a piece thinner than any of its places can be told (two walls that nearly touch), no larger than this
 
 
 class _Group(cells._Faces):
@@ -25,7 +27,7 @@ class _Group(cells._Faces):
 
     def __init__(self, whole, faces):
         mine = {id(face) for face in faces}
-        self.faces, self.wall, self.away = faces, whole.wall, whole.away
+        self.faces, self.wall, self.away, self.rim = faces, whole.wall, whole.away, whole.rim
         self.together = Part.makeCompound(faces)
         self.edges = [one for one in whole.edges if all(id(face) in mine for face, _side in one[1])]
         self.corners = [one for one in whole.corners if any(id(face) in mine for face in one[1])]
@@ -78,11 +80,19 @@ def _is_its_wall(piece, group, whole):
         if len(said) >= ASKED:
             break
     if not said:
-        return True if piece.Volume < 1e-6 else None
+        return True if piece.Volume < SLIVER else None
     if not any(said):
         return False
     # (past the edge of a face the rest of the piece is its neighbour's wall)
     return True if all(whole.tells(point)[0] for point in others) else None
+
+
+def _knives(group, by_surface, wall, reach):
+    """What to cut along: [(face, or several that run into each other as one shell; the box in which it matters)]."""
+    tubes, others = shell_tubes.joined(by_surface, group.edges, wall, reach)
+    near = [(shell, cells._around(faces, cells.FAR * wall + 0.37)) for shell, faces in tubes]
+    rims = group.rim.knives(group.faces) if group.rim is not None else []
+    return near + cells._patches(others, wall, reach) + rims
 
 
 def _cut_up(solid, patches):
@@ -127,10 +137,10 @@ def hollow(solid, whole, careful=False):
             if not cells.shape_box.roomy(one).intersect(near):
                 rest = [one]
             if rest is None and not careful:
-                cut = cells._cut_at_once(one, cells._patches(by_surface, wall, cells.REACH * wall + 0.37))
+                cut = cells._cut_at_once(one, _knives(group, by_surface, wall, cells.REACH * wall + 0.37))
                 rest = _without_its_wall(one, group, whole, cut)
             if rest is None:
-                cut = _cut_up(one, cells._patches(by_surface, wall, solid.BoundBox.DiagonalLength))
+                cut = _cut_up(one, _knives(group, by_surface, wall, solid.BoundBox.DiagonalLength))
                 rest = _without_its_wall(one, group, whole, cut)
             if rest is None:
                 return None

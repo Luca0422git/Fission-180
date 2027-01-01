@@ -714,6 +714,19 @@ def hole_fits(step):
     return bool(step.get("through")) or deep < step["depth"] - 0.2
 
 
+def on_its_face(steps, step):
+    """A single hole starts on the face that was clicked: the middle of it may not lie just beside, where a round of the
+    rim took the face away. (The points of a sketch may.)"""
+    base = by_id(steps, step["on"]["step"])
+    low, high, _s, _w = span(steps, base)
+    w, sign = (high, 1) if step["on"]["end"] == "top" else (low, -1)
+    part = Part(steps, step["id"])
+    U, V = (np.array(a, float) for a in zip(*step["at"]))
+    under = part(sums.world(base["plane"], U, V, np.full(len(U), w - sign * 0.002)))
+    over = part(sums.world(base["plane"], U, V, np.full(len(U), w + sign * 0.002)))
+    return bool((under > 1e-4).all() and (over < -1e-4).all())
+
+
 def _depth(steps, step):
     of = by_id(steps, step["of"])
     if step["what"] == "mouth":
@@ -892,6 +905,8 @@ def makeable(steps):
             if step["do"] == "hole" and not hole_fits(step):
                 return False
             if step.get("on") and start_spot(steps, step)[3] is None:
+                return False
+            if step["do"] == "hole" and len(step["at"]) == 1 and not on_its_face(steps, step):
                 return False
         full, _cell = coarse(steps)
         return bool(full.sum() > 300) and in_one_piece(full) and all(

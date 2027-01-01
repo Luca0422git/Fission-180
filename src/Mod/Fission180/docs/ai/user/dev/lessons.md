@@ -1859,3 +1859,15 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   XZ square was red once with Monado: the squares' size goes by where the headset is, Monado's moves, and at some sizes the
   solid's top face lay behind the fixed spot, which takes the click (as it should). Found by forcing the size
   (`PlanePicker._vr_side`) and clicking at each; the step now picks the spot whose way passes farthest from the solid.
+- **A step that takes another one's place turns the sketches behind it** (2027-01-01). Fission's own Fillet or Shell has the same faces as FreeCAD's, but a face's plane may
+  come with other axes, and the sketch on it turns by a half or a quarter, also one on the face of a step further on. Nothing was red: the hole was on the
+  other side of the part. Whoever swaps a step calls `sketch_lies.note`, as `fillet_sets.replace` and `shelling._repoint` do.
+- **The random parts' own faults look like Fission's.** Half of what a night first called wrong was the tester: a made-up hole beside its face, a judge that asked OpenCASCADE's distance
+  (wrong at times) without a second opinion, a click script that looked for "Rectangular Pattern 2" after the first one was deleted (the timeline counts anew) and
+  went on without a word. Play the recorded recipe with the tools and by hand first; where the two differ, read what the script did.
+- **A limit outlives its reason.** "At most 60 faces" was right for cutting a part along all its moved faces at once; group by group, 103 faces take 10 seconds.
+- **What decides how a part comes out counts its work, never the seconds** (2027-01-01). The repair of a cut had 15 seconds. It took 13 on a busy computer here, and on GitHub's the
+  time was up and the wrong part stayed. A clock is only the last resort, far away. To find such a place: give the program a clock that moves on by itself at every look
+  (`FIXED_CLOCK` in `night/fixed.py`), not a quicker one, which fails or passes by how busy the machine is.
+- **One slow question hides in a quick routine.** "Is this point inside?" takes 0.3 ms as a rule and 25 ms on a part of thirty faces with cones and crossing tubes
+  (`inside_solid.py` asks the nearest face there). Measure a repair that seems slow question by question before it is given more time.

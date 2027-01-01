@@ -83,7 +83,9 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     then compare", "one mistake/bug should NOT stop the workflow", "cap the testing at 3 nights after we release a big update or an update to how things are
     generated"): every part is made in Fission (some with real clicks) and calculated with plain maths. At night on the home server, started by
     `workflow_dispatch` only (this session wakes itself for it); never a part of a release's tests. What it found and is right now stays in `fixed.jsonl`, played by
-    `test_random_parts_freecad.py`. Found so far: Shell (`shell_cells.py`), cuts and joins that left something in place or took too much (`cut_guard.py`), patterns over each other,
+    `test_random_parts_freecad.py`. Found so far: Shell (`shell_cells.py`, cut group by group by `shell_groups.py`, up to 400 faces; round walls that run into flat ones
+    as one tube, `shell_tubes.py`; rims of openings, `shell_cells._Rim`), sketches behind a step that Fission's own one takes the place of (`sketch_lies.py`: a hole and a pocket went to
+    the part's other side when a Fillet's size grew), a boss on a pattern's merged copies (`refind._left_of_copies`), Hole at a sketch point on a corner, cuts and joins that left something in place or took too much (`cut_guard.py`), patterns over each other,
     merges that spoiled the step before, profiles of several areas that lost one of them when sizes changed (`sketch_area_id.py`: a step stays on the outline of the areas
     it was made from), a Shell's open face cut in two and whole again (`some_picks.every_piece`). Known and left: rounds and bevels that do not fit.
   - **Measure, the tools and sketch Offset** (Luca, 2027-01-01: "The measure tool is lacking a cursor icon? also clicking on measure doesnt override the tool thats currently

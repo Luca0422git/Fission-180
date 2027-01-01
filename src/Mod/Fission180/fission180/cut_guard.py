@@ -19,7 +19,11 @@ A face that the step made and that FreeCAD calls broken (the tip of a hole 0.03 
 same way: what stands on it would fail sooner or later. So is a step that is right but for a corner or an edge which
 OpenCASCADE knows only roughly (loose: to 7 and to 27 mm, in parts of 60 mm): the next cuts there came out wrong. Merging the
 flat pieces of such a step makes that corner rough in the steps before it as well (they share it), and nothing can be made
-right on those: they are computed once more first (_undamaged). No Qt."""
+right on those: they are computed once more first (_undamaged).
+
+All of it is limited by how much is looked at and tried, not by the clock: with 15 seconds for a step a tunnel through
+crossing holes came out right here and wrong on a busier computer (2027-01-01). The clock is only the last resort of the
+repair. No Qt."""
 
 import time
 
@@ -41,8 +45,10 @@ FUZZY = (0.0, 1e-6, 1e-5, 1e-4)
 TURNS = (20.0, 65.0, 110.0, 155.0, 5.0, 35.0, 80.0, 125.0, 170.0)  # degrees: where a tool is split lengthwise
 LOOSE = 0.03  # mm: an edge that OpenCASCADE knows no better than this, where the part had none such, is a wrong cut's
 ROUGH = 0.1  # mm: a step that makes one no better known than this is made again
-SPEND_S = 15.0  # seconds, for a whole step: then it stays as it was
-LOOK_S = 0.05  # seconds: so long the new faces are looked at (a third of a millisecond each), for each of two questions
+WORK = 8000  # so much is tried for a whole step, then it stays as it was: a way costs the part's faces and ...
+A_WAY = 30  # ... this (about 15 seconds in all; a part of thirty faces that came out right took 540)
+SPEND_S = 120.0  # seconds, the last resort: nothing else is begun after that
+MOST_LOOKED = 150  # new faces of a step that are looked at (a third of a millisecond each), for each of two questions
 MIDDLES = ((0.5, 0.5), (0.3, 0.6), (0.7, 0.2), (0.15, 0.15), (0.85, 0.85), (0.2, 0.8), (0.8, 0.3))  # of a face, tried in turn
 ONE_BY_ONE, HALVES = "with the tools one by one", "with its tool in halves"
 FREE_FORM = "with its tool's cones as free-form faces"  # (OpenCASCADE misses where two cones of parallel axes meet)
@@ -114,7 +120,6 @@ def misplaced(result, base, tools, cut):
     two, or on neither)?"""
     if len(tools) > MOST_TOOLS:
         return False
-    end = time.perf_counter() + LOOK_S
     was, took = ([(inside_solid.Inside(solid), shape_box.roomy(solid)) for solid in solids] for solids in (base.Solids, tools))
 
     def within(solids, point, on):
@@ -125,7 +130,7 @@ def misplaced(result, base, tools, cut):
         spot = Part.Vertex(point)
         return any(face.distToShape(spot)[0] < DEEP for solid in solids for face in solid.Faces)
 
-    for face in _new_faces(result, base)[0]:
+    for face in _new_faces(result, base)[0][:MOST_LOOKED]:
         point = _on(face)
         if point is not None:
             inside = [solids for solids, asked in ((tools, took), (base.Solids, was)) if (asked is took or not cut) and within(asked, point, False)]
@@ -134,20 +139,15 @@ def misplaced(result, base, tools, cut):
             if not within(was, point, True) and (cut or not within(took, point, True)):
                 if not on_a_face(base.Solids if cut else base.Solids + tools, point):
                     return True
-        if time.perf_counter() > end:
-            break
     return False
 
 
 def broken(result, base):
     """Is a face that the step made or changed not valid, where those of `base` it was made from are?"""
-    end = time.perf_counter() + LOOK_S
     new, before = _new_faces(result, base)
-    for face in new:
+    for face in new[:MOST_LOOKED]:
         if not face.isValid():
             return all(old.isValid() for old in before.values())
-        if time.perf_counter() > end:
-            break
     return False
 
 
@@ -344,9 +344,9 @@ def repaired(base, tools, cut, label="", did=0.0, quiet=False):
     word about it, unless `quiet`)."""
     from . import warn
 
-    result, end, hows = base, time.perf_counter() + SPEND_S, []
+    result, work, hows = base, _Work(), []
     for tool in tools:
-        how, result = _agreed(result, tool, cut, end)
+        how, result = _agreed(result, tool, cut, work)
         if result is None:
             break
         hows.append(how)
@@ -357,13 +357,25 @@ def repaired(base, tools, cut, label="", did=0.0, quiet=False):
     return "", None
 
 
-def _agreed(base, tool, cut, end):
+class _Work:
+    """What is left of WORK."""
+
+    def __init__(self):
+        self.left, self.end = WORK, time.perf_counter() + SPEND_S
+
+    def another(self, part):
+        """May one more way be tried on `part`?"""
+        self.left -= A_WAY + part.countElement("Face")
+        return self.left >= 0 and time.perf_counter() < self.end
+
+
+def _agreed(base, tool, cut, work):
     """(how, the shape) of `base` with this one solid cut away or joined on: the first of two ways that come to the same."""
     box, found = base.BoundBox, []
     if not cut:
         box.add(tool.BoundBox)
     for how, pieces in _ways(tool):
-        if time.perf_counter() > end:
+        if not work.another(base):
             break
         try:
             result = base

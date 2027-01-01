@@ -109,24 +109,28 @@ size change and Undo. It found these:
 
 - **Shell** builds many parts it refused before (inside corners, open rims, walls that run into each other), and no longer leaves a piece of the hollow
   filled, a needle through the floor, or nothing but a sliver. A hollow that stopped half way, at the foot of a post, is noticed; a rounded rim can stay. A part made lower until a tunnel cuts its top in two is opened all over, not on one half.
-- **Shell** also works beside counterbored holes and slots that the part's side cuts off, under bosses that stand out over a bevel, on feet that stand
-  out at a side, and through an opening with rounded edges. It says so when a wall would hang on nothing, or would close the opening you
+- **Shell** also works beside counterbored holes and slots that the part's side cuts off, in a grid of holes that run into each other, under bosses that
+  stand out over a bevel, on feet that stand out at a side, and through an opening with rounded edges, also beside a notch or a hole. It says so when a wall would hang on nothing, or would close the opening you
   picked.
 - **Shell beside many holes** is made hole by hole where OpenCASCADE gives up. That makes parts it refused, in seconds where it took a minute and a half. A wall
   behind a drilled hole's tip is no longer up to 0.4 mm too thick, and a wall that is too thick for the part is refused at once.
+  The inside of a round part with a bite out of it is a true round now; it was up to 0.015 mm off.
 - **A hole beside a cone** (a countersink, a drill's tip) could be cut wrong, or not at all. It is looked at now, and made another way.
 - **A round or bevel that an earlier step's change breaks** is made again by itself where there is a way to make it. It stood in error until now.
 - **A hole or pocket that left material in place:** a long hole across other holes could stay partly or wholly filled, and a joined piece could be left
   out, without a word. A window through a hollow part could also take more than its own shape. After every cut and join Fission looks at the
-  result now, and makes it another way when something is wrong.
+  result now, and makes it another way when something is wrong. That gives the same part on a slow computer as on a quick one.
 - **Patterns whose copies lie over each other:** at times a copy was left out, or only half cut, without a word, or the whole part was lost. One left
   a piece of a drill's tip hanging in a tunnel. That is looked at now, and put right.
 - **A round could spoil the Shell before it:** merging faces moved curves that the earlier step still used, so that step was wrong when it was needed again.
 - **Modeled threads:** the second thread of the same size in a row was cut with a cutter that the first one had bent a little.
 - **Holes and pockets on the back of a part drawn on the Front plane** go into the material, and stay on their side when an earlier step changes.
 - **Holes no longer jump to the mirrored side** of the part when the Shell before them is deleted or switched off.
+- **Holes and pockets no longer go to the other side of the part** when a Fillet before them is made larger than FreeCAD's own step can make it.
+- **A boss on top of a pattern's copies stays** when the pattern before it is switched off; it was lost when its copies lay over each other.
 - **A sketch on a face stays where it is** when an earlier step only turns the face's own axes (a Shell switched off under it moved it sideways).
 - **Hole dialog:** a size typed while the preview was still being made was put back to the old one.
+- **Hole > From Sketch takes a sketch point that lies on the part's corner.** A click there did nothing.
 - **Hole takes the face when your click lands on its edge.** On a small pin nearly every click did, and the dialog only asked for a face.
 - **Steps made by an AI app:** a Fillet or Chamfer can be changed to every size the dialogs make; it said "too big" at some of them. Two bevels of which one adds what the other takes off are no longer refused as "nothing changed", and turning a hole round
   means the same on every plane: the way an extrude of the sketch goes.

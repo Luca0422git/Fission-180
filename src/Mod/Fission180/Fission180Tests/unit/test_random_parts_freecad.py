@@ -44,6 +44,23 @@ class RandomParts(unittest.TestCase):
             played += int(done.group(1))
         self.assertEqual(played, parts)
 
+    def test_a_slow_computer_makes_the_same_part(self):
+        """The repair of a cut is limited by how much it tries, not by seconds: this one took longer than the 15 that it had
+        once, on a busy computer, and came out wrong."""
+        code = "import sys; sys.dont_write_bytecode = True; sys.path[:0] = [%r, %r]; import fixed; fixed.main()" % (NIGHT, MODULE)
+        run = subprocess.run(
+            _command() + ["-c", code],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            timeout=1800,
+            env=dict(os.environ, FIXED_ONLY="A tunnel through crossing holes", FIXED_CLOCK="2"),
+        )
+        output = run.stdout.replace("\r", "\n")
+        self.assertRegex(output, r"(?m)^fixed done [1-9]", output[-3000:])
+        self.assertEqual(re.findall(r"^fixed BAD (.*)", output, re.M), [])
+
 
 if __name__ == "__main__":
     unittest.main()
