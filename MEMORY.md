@@ -61,8 +61,10 @@ his own (never in this repository, nor its names, sizes or pictures): everything
     Its first final build (52941494719) was red in one scenario, `open_in_pieces`: Home's `singleShot(0)` came after the opening on the quick machine and inside
     it here ("In the next turn" in `lessons.md`). The rest of that build was green.
     The final tests (52961146530) needed one job twice: `ahead_check` compared two `dumpContent()`, a zip with the clock in it (cured after the release; `lessons.md`).
-  - **0.1.0-beta.8, the next release** (a full build: core patch 91, the logo). Luca, 2026-12-31: "I feel like maybe this deserves a new version number? Beta 8?" (it was
-    7.2.1, then 7.3 while it was made). **Without the languages**: another session works on them on `next/languages`; Luca, 2026-12-31: "none of the language work
+  - [x] **0.1.0-beta.8 is out** (2027-01-01 19:25 UTC, build 53170592718, tests 53098351155, release run 53187215957, tag and `Release` on 76f25f5102, seven files, checksums right),
+    a full release (core patch 91, the logo). Luca, 2026-12-31: "I feel like maybe this deserves a new version number? Beta 8?" (it was 7.2.1, then 7.3 while it was made).
+    Released without a try on a real Quest or a real Windows PC. The repository's description, its topics and its link picture can only be set by Luca (a session may not
+    change a repository's settings). **Without the languages**: another session works on them on `next/languages`; Luca, 2026-12-31: "none of the language work
     should be published. Not yet at least". What is in it follows here, to "Known, for later".
   - Luca on the Quest, 2026-12-31: "the timeline is unnecessarily big. Like there's a ton of padding around it", and of the ≡ menu "I feel like I'm looking at a
     scroll every time I open the menu". The ≡ menu is 42 x 25 cm instead of 26 x 59 (`vr_menus_core.Menu`: designs side by side, one row for each kind of thing, the draw
