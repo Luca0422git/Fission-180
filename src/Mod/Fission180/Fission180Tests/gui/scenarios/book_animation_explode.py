@@ -275,6 +275,34 @@ clamp_exploded.done = lambda: a.panel() is not None
 clamp_exploded.done_what = "the New Storyboard dialog is open"
 
 
+def _drawn():
+    """Where the 3D view draws each component of the design now."""
+    from fission180 import animation, animation_view
+
+    places = {c.Name: animation_view.shown_placement(App.ActiveDocument, c.Name) for c in animation.movables(App.ActiveDocument)}
+    return {name: tuple(round(c, 6) for c in place.toMatrix().A) for name, place in places.items()}
+
+
+def put_in_place_again():
+    """A design that is still settling after it was opened (its joints) sets its components' Placement again, to what
+    it was: FreeCAD then draws them in the design's place. An exploded view came up closed that way (2026-12-31)."""
+    from fission180 import animation
+
+    s["away"] = _drawn()
+    for component in animation.movables(App.ActiveDocument):
+        component.Placement = component.Placement
+    h.check("FreeCAD draws the components at home for a moment", _drawn() != s["away"], s["away"])
+
+
+put_in_place_again.done = lambda: _drawn() == s["away"]
+put_in_place_again.done_what = "the view to draw the parts apart again"
+put_in_place_again.timeout_s = 12
+
+
+def taken_apart_again():
+    h.check("the exploded view is drawn again by itself", _drawn() == s["away"], (_drawn(), s["away"]))
+
+
 def new_board_ok():
     h.check("Clean is the type", a.field("type").currentText() == "Clean")
     a.ok()
@@ -557,6 +585,8 @@ h.run(
         all_levels_on_clamp,
         clamp_open,
         clamp_exploded,
+        put_in_place_again,
+        taken_apart_again,
         new_board_ok,
         second_board,
         all_levels_all,

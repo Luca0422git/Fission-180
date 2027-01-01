@@ -294,12 +294,24 @@ def case_crashes():
         if side == "inside":
             other = [text for text in said if not value_limits.is_limit_error(text)]
             _print(not other, "%s: each is refused, a thinner wall advised %s" % (name, other[:1]))
-    said = ask(crossing, [], _opts(1))
+    real, shelling._piece_by_piece = shelling._piece_by_piece, lambda *a: None
+    try:
+        said = ask(crossing, [], _opts(1))
+    finally:
+        shelling._piece_by_piece = real
+        shelling._REFUSED.clear()  # (remembered)
     _print("Rounded" in said, "crossing cylinders, sharp: Rounded is named as what works: %s" % said)
+    # (made piece by piece, shell_cells: OpenCASCADE gives up on the first and gives the second's plate alone back)
+    inside = Part.makeCylinder(11, 48, V(0, 0, -24)).fuse(Part.makeCylinder(7, 29, V(0, 0, 0), V(1, 0, 0)))
+    said = ask(crossing, [], _opts(1))
+    _print(said == "%.1f" % (crossing.Volume - inside.Volume), "crossing cylinders, sharp: the wall is right: %s" % said)
     over = _overhang()
-    for side in ("inside", "outside"):
-        said = ask(over, [], _opts(1, side))
-        _print(not said[0].isdigit(), "a boss over the edge, %s: refused, not half made: %s" % (side, said))
+    inside = Part.makeBox(48, 38, 8, V(1, 1, 1)).fuse(Part.makeCylinder(8, 13, V(25, 6, 11)))
+    inside = inside.fuse(Part.makeCylinder(8, 2, V(25, 6, 9)).cut(Part.makeBox(50, 11, 9, V(0, -10, 5))))
+    said = ask(over, [], _opts(1))
+    _print(said == "%.1f" % (over.Volume - inside.Volume), "a boss over the edge, inside: the wall is right: %s" % said)
+    said = ask(over, [], _opts(1, "outside"))
+    _print(not said[0].isdigit(), "a boss over the edge, outside: refused, not half made: %s" % said)
 
 
 def case_step():
@@ -435,7 +447,49 @@ def case_search():
     _print(not calls, "no refused wall built again as Rounded during a search (%d)" % len(calls))
 
 
-CASES = (case_flats, case_tapered, case_points, case_shapes, case_crashes, case_step, case_surfaces, case_search)
+def _free(wall, rows=24000):
+    """How much of a square plate of 120, `wall` inside its sides and as far from its 6 x 6 holes of radius 4, is left: line
+    by line."""
+    left, reach, middles = 0.0, 4.0 + wall, [10.0 + 20.0 * i for i in range(6)]
+    step = (120.0 - 2.0 * wall) / rows
+    for i in range(rows):
+        y = wall + (i + 0.5) * step
+        away = min(abs(y - m) for m in middles)
+        half = math.sqrt(reach**2 - away**2) if away < reach else 0.0
+        at = wall
+        for middle in middles if half else ():
+            left += max(0.0, middle - half - at) * step
+            at = max(at, middle + half)
+        left += max(0.0, 120.0 - wall - at) * step
+    return left
+
+
+def case_busy_plate():
+    """A plate 12 thick with 36 holes and 25 pins, open below: up to where the walls of four holes meet (10.14). Nothing from 3
+    mm on was made until 2027-01-01, and the dialog's limit said so."""
+    from fission180 import shelling
+
+    holes = [Part.makeCylinder(4, 30, V(10 + i * 20, 10 + k * 20, 0)) for i in range(6) for k in range(6)]
+    pins = [Part.makeCylinder(3, 10, V(20 + i * 20, 20 + k * 20, 12)) for i in range(5) for k in range(5)]
+    plate = Part.makeBox(120, 120, 12).cut(holes).removeSplitter().fuse(pins).removeSplitter().Solids[0]
+    below = _facing(plate, -1)
+    for wall in (2.5, 5.0, 9.9):
+        hollow = _free(wall) * (12.0 - wall) + (25 * math.pi * (3.0 - wall) ** 2 * 10.0 if wall < 3 else 0.0)
+        try:
+            made = shelling.build(plate, below, _opts(wall))
+            got = plate.Volume - made.Volume
+            good = made.isValid() and len(made.Solids) == 1 and abs(got - hollow) < 1e-4 * hollow + 0.01
+            _print(good, "busy plate, %g mm: %.3f mm3 hollow, %.3f by hand" % (wall, got, hollow))
+        except shelling.ShellError as exc:
+            _print(False, "busy plate, %g mm: %s" % (wall, exc))
+    try:
+        made = shelling.build(plate, below, _opts(11.0))
+        _print(False, "busy plate: 11 mm made, %.1f mm3" % made.Volume)
+    except shelling.ShellError as exc:
+        _print("too thick" in str(exc), "busy plate: 11 mm: %s" % exc)
+
+
+CASES = (case_flats, case_tapered, case_points, case_shapes, case_crashes, case_step, case_surfaces, case_search, case_busy_plate)
 
 
 def main(only=None):

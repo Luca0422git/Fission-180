@@ -1,4 +1,4 @@
-<!-- Fission 180: the fixed "Windows protected your PC" explanation. README.md (between its smartscreen markers) and every release's notes (the release-notes generator) use this text word for word, so it must stay self-contained: no relative links, only full https:// addresses. A unit test (test_docs_links.py) checks that README.md still carries this exact text. Everything below this line is the text. -->
+<!-- Fission 180: the fixed "Windows protected your PC" explanation. Every release's notes (the release-notes generator) use this text word for word, so it must stay self-contained: no relative links, only full https:// addresses. README.md names the two clicks and links here (a unit test, test_docs_links.py, checks that). Everything below this line is the text. -->
 ### "Windows protected your PC" (Fission 180 is not signed)
 
 When you start the Fission 180 installer for the first time, Windows may show a blue window called

@@ -237,6 +237,27 @@ def overlapping_lines(sketch):
     return False
 
 
+def _look_at_cut(obj):
+    from . import cut_guard, log, warn
+
+    try:
+        how = cut_guard.settle(obj)
+        if how:
+            log("%s: OpenCASCADE got a part of it wrong or knew it only roughly; made once more, %s" % (obj.Label, how))
+    except Exception as exc:
+        warn("%s was not looked at: %s" % (getattr(obj, "Label", "a step"), exc))
+
+
+def _look_at_pattern(obj):
+    from . import log, pattern_guard, warn
+
+    try:
+        if pattern_guard.settle(obj):
+            log("%s: FreeCAD left a part of a copy out; made once more by Fission 180" % obj.Label)
+    except Exception as exc:
+        warn("the copies of %s were not looked at: %s" % (getattr(obj, "Label", "a pattern"), exc))
+
+
 class Filler:
     """Document observer: completes every sketch's areas right after FreeCAD computed it,
     before the steps that use them are computed; a sketch whose lines lie over each other
@@ -280,6 +301,13 @@ class Filler:
                     from . import log
 
                     log("%s: its flat pieces are not merged, that gave a solid with a fault in it" % obj.Label)
+                _look_at_cut(obj)
+                return
+            if obj.TypeId in ("PartDesign::Hole", "PartDesign::Groove", "PartDesign::Revolution"):
+                _look_at_cut(obj)
+                return
+            if obj.TypeId in ("PartDesign::LinearPattern", "PartDesign::PolarPattern", "PartDesign::Mirrored"):
+                _look_at_pattern(obj)
                 return
             if obj.isDerivedFrom("Sketcher::SketchObject"):
                 _JUST.discard((obj.Document.Name, obj.Name))
@@ -308,6 +336,9 @@ class Filler:
             warn("the areas of %s: %s" % (getattr(obj, "Label", "?"), exc))
 
     def slotDeletedDocument(self, doc):
+        from . import cut_guard
+
+        cut_guard.forget(doc.Name)
         for key in [k for k in _FOUND if k[0] == doc.Name]:
             del _FOUND[key]
         _JUST.difference_update([k for k in _JUST if k[0] == doc.Name])

@@ -173,8 +173,16 @@ def undo_inside_pick():
 
 def undo_inside_type():
     p = sd.shell_panel()
-    text = p.message.text() if p else ""
-    h.check("1 mm is too much for a 2 mm wall taken from both sides: said", "1 mm" in text, text)
+    # 1 mm from both sides fills every 2 mm wall but the one that is open: a pocket in it, 1 deep, 28 x 8
+    h.check("1 mm: a pocket in the open wall", sd.close(h.solid_volume(), 4512 - 28 * 8), h.solid_volume())
+    if p:
+        sd.type_into(p.inside.widget, "2")
+
+
+def undo_inside_too_thick():
+    p = sd.shell_panel()
+    # (a pocket 0.01 mm deep is left at 1.99 mm)
+    h.check("2 mm is too much for a 2 mm wall: held at 1.99", p is not None and "1.99 mm" in p.limits.note, p and p.limits.note)
     if p:
         sd.type_into(p.inside.widget, "0.5")
 
@@ -363,7 +371,7 @@ h.run(
         first_shell,
         undo_inside_start,
         undo_inside_pick,
-        undo_inside_type,
+        undo_inside_type, undo_inside_too_thick,
         undo_inside_press,
         undo_inside_after,
         second_shell,

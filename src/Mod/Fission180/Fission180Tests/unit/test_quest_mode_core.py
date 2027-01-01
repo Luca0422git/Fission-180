@@ -380,6 +380,22 @@ class Widget:
         return self.cls == name
 
 
+class WindowSizeTest(unittest.TestCase):
+    """The unseen window: its flat pages fill vr_home's normal screen to the pixel, on any headset."""
+
+    def test_a_page_of_the_normal_screens_size(self):
+        from fission180 import vr_home_core
+
+        for screen in ((1920, 1080), (2064, 2208), (4128, 2208)):
+            self.assertEqual(core.window_size(*screen), (core.WINDOW_W, core.WINDOW_H))
+        page_h = core.WINDOW_H - 40  # (the ribbon's tab bar over it)
+        self.assertAlmostEqual(core.WINDOW_W / vr_home_core.HOME_PX_PER_M, vr_home_core.HOME_MAX_W, places=2)
+        self.assertAlmostEqual(page_h / vr_home_core.HOME_PX_PER_M, vr_home_core.HOME_MAX_H, places=2)
+
+    def test_never_larger_than_the_screen(self):
+        self.assertEqual(core.window_size(1280, 800), (1280, 800))
+
+
 class ViewFrameTest(unittest.TestCase):
     """view_frame: the frame a 3D view's drawing widget sits in inside the main window (efficiency/
     qt-ui.md E8-06), never anything beyond the widget's window."""

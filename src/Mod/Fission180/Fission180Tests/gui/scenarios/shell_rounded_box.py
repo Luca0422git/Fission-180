@@ -6,8 +6,8 @@ Fission 180 now cuts the same walls out of the part (shelling._rim). Only real i
 
 Box 40 x 30 x 10 (sketch, E, 10, OK). F, click the top face (its 4 edges), 2, OK.
 Shell, click the flat top face: Tangent Chain (on, as in Fusion) also takes the rounds and
-the four sides beyond them, which cannot be shelled: the refusal says so and how to take
-only the top (it used to say "try a thinner wall"). Tangent Chain off: the 1 mm preview,
+the four sides beyond them. Only the floor is left then, 1 mm thick (refused until 2027-01-01),
+and the dialog says why and how to take only the top. Tangent Chain off: the 1 mm preview,
 then 1.5 typed; 5 typed builds with sharp inside corners (Fusion's result; it was refused
 past the rounds' 2 mm); 12 stops at the largest that fits, 9.99 (the part is 10 high;
 Luca's rule); 1.5 again, OK: the preview is what is made, by Fission 180's own shell
@@ -94,8 +94,10 @@ def chained():
         p is not None and p.tangent.isChecked() and len(p.names()) == 9,
         p and p.names(),
     )
+    v = h.solid_volume()
+    h.check("what is left is the floor, 1 mm thick (refused until 2027-01-01)", b.close(v, 40 * 30 * 1.0), v)
     h.check(
-        "the refusal says Tangent Chain took them and how to take only the top",
+        "the dialog says Tangent Chain took them and how to take only the top",
         "Tangent Chain also takes away the 8 faces" in text and "turn Tangent Chain off" in text,
         text,
     )

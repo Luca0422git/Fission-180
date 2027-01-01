@@ -2,7 +2,8 @@
 """What the panels layer shows of Fission's own windows in VR (plan Task 4; spec 6.2, 8b).
 
 - The X panel: Fission's browser (the tree at the top left of the main window) and timeline
-  (the history bar at its bottom) as the L of Luca's sketch 1 (docs/fission180/vr-ui-drafts/
+  (the history bar at its bottom; in the ANIMATION workspace the ANIMATION TIMELINE, which is there
+  in its place: Play, the playhead, the bars, the storyboards) as the L of Luca's sketch 1 (docs/fission180/vr-ui-drafts/
   1-x-browser-timeline.png): the timeline along the top, the browser hanging under its left
   end, on the right of the LEFT controller, while ctx.open_panel is "x". It lies in the Y
   palette's plane and never turns to face the head. The widgets stay where they are on the
@@ -20,10 +21,12 @@
   newest. Other VR layers' panels count too (a layer's anchor_panels(): the AI panel, vr_ai).
   Names are typed on VR's text keyboard (vr_keyboard: it comes for the name field): Save As and
   questions asking for a text get the note "Type the name on the keyboard".
-- The Home page (vr_home): while the Home tab is in front, a screen straight ahead in the room
-  (Luca, 2026-12-14: "There's no home screen"). A menu that opens over it (a tile's right-click
-  menu) sits on it where it opened.
+- The Home page and every other flat page (vr_home: a drawing, a schematic, a board): while its tab is
+  in front, a big screen in the room that the grips move and make bigger or smaller. A menu that opens
+  over it (a tile's right-click menu) sits on it where it opened, and goes and grows with it.
 """
+
+import sys
 
 import FreeCADGui as Gui
 
@@ -111,7 +114,21 @@ def _browser_widget():
         return None
 
 
+def _animation_timeline():
+    """The ANIMATION workspace's timeline module while that timeline shows, else None (never
+    loaded for this: it is asked every frame)."""
+    try:
+        module = sys.modules.get(__package__ + ".animation_timeline_ui")
+        return module if module is not None and module.visible() else None
+    except Exception:
+        return None
+
+
 def _timeline_widget():
+    """The timeline in front: the ANIMATION workspace's, or the design's."""
+    animation = _animation_timeline()
+    if animation is not None:
+        return animation.widget()
     try:
         from . import timeline_ui
 
@@ -159,6 +176,8 @@ def timeline_region(timeline):
     beside the steps and above and below them (a bar stretched by the window round it, as on the Quest, showed a
     thin row in the middle of a big empty block: Luca, 2026-12-31)."""
     full = timeline.rect()
+    if hasattr(timeline, "shown_rect"):  # (the ANIMATION TIMELINE knows)
+        return timeline.shown_rect()
     inner = getattr(timeline, "_inner", None)
     scroll = getattr(timeline, "_scroll", None)
     if inner is None or scroll is None:
@@ -188,6 +207,7 @@ class XPanel:
         self.note = None
         self.corner = None  # the L's top-left corner, in the left controller's space
         self.resting = False  # the browser and timeline told to rest (REST_WHILE_X_CLOSED)
+        self.laid_out = None  # the ANIMATION TIMELINE's module while it is laid out for this panel
 
     def panels(self):
         return [p for p in (self.timeline, self.browser) if p is not None and not p.destroyed]
@@ -202,7 +222,11 @@ class XPanel:
             return
         self.rest(False)  # (first: they read the design before VR mirrors them)
         left = ctx.room.left
+        animation = _animation_timeline()
+        self._lay_out(animation)
         tree, line = _browser_widget(), _timeline_widget()
+        if self.timeline is not None and self.timeline.widget is not line:
+            self.corner = None  # (the other timeline, of another height: the L is placed afresh)
         self.browser = self._keep(self.browser, tree, "X browser", left,
                                   dict(region=browser_region, px_per_m=core.BROWSER_PX_PER_M))
         self.timeline = self._keep(self.timeline, line, "X timeline", left,
@@ -216,7 +240,8 @@ class XPanel:
             self.note = None
         tl_px = self.timeline.region_size() if self.timeline is not None else (1, 1)
         br_px = self.browser.region_size() if self.browser is not None else (1, 1)
-        timeline_m, browser_m = core.x_sizes(tl_px, br_px)
+        timeline_m, browser_m = core.x_sizes(
+            tl_px, br_px, core.ANIMATION_PX_PER_M if animation is not None else None)
         if self.timeline is None:
             timeline_m = (0.0, 0.0)
         if self.browser is None:
@@ -237,6 +262,16 @@ class XPanel:
             self.note.set_pose(m.pose_mul(self.corner, ((0.11, -0.025, 0.0), core.NO_TURN)))
             self.note.visible = True
 
+    def _lay_out(self, animation):
+        """The ANIMATION TIMELINE (its module; None: not in front) laid out for this panel, and for
+        the window again once the workspace was left or VR ended. (Not each time the X panel
+        closes: another height of it is another size of the 3D view.)"""
+        if animation is not None or self.laid_out is not None:
+            for module, on in ((self.laid_out, False), (animation, True)):
+                if module is not None and (on or module is not animation):
+                    module.for_headset(on)
+            self.laid_out = animation
+
     @staticmethod
     def _keep(panel, widget, name, parent, options):
         if panel is not None and (panel.destroyed or not panel.usable() or panel.widget is not widget
@@ -253,6 +288,11 @@ class XPanel:
         self.browser = self.timeline = self.note = None
         self.corner = None
 
+    def end(self):
+        """VR ended: the ANIMATION TIMELINE as the window has it, and nothing stays resting."""
+        self._lay_out(None)
+        self.rest(False)
+
     def rest(self, on):
         """QUEST HOOK: the browser and timeline rest (on) while the X panel is closed, or read
         the design again (off: it opened, or VR ended). Only on a change; never on a PC."""
@@ -263,11 +303,19 @@ class XPanel:
         _rest_panels(on)
 
 
+RESTING = {"on": False}  # (animation_timeline_ui asks it when its timeline is made: _rest_panels)
+
+
 def _rest_panels(on):
-    """browser_ui.rest and timeline_ui.rest, each on its own (one that fails is told once)."""
+    """browser_ui.rest and timeline_ui.rest, each on its own (one that fails is told once), and
+    the ANIMATION TIMELINE's when its module is loaded (it is not loaded for this: a headset's
+    start is slow enough; a timeline made later asks RESTING)."""
     import importlib
 
-    for name in ("browser_ui", "timeline_ui"):
+    RESTING["on"] = bool(on)
+    for name in ("browser_ui", "timeline_ui", "animation_timeline_ui"):
+        if name == "animation_timeline_ui" and __package__ + "." + name not in sys.modules:
+            continue
         try:
             importlib.import_module("." + name, __package__).rest(on)
         except Exception as exc:
@@ -440,6 +488,7 @@ class Shown:
         self.panel = panel
         self.note = note
         self.anchor = anchor  # the panel a pop-up opened over (it stays on it), or None
+        self.anchor_scale = anchor.scale if anchor is not None else 1.0  # (the big screen's, as it was then)
         self.local = local  # its pose relative to that panel's
 
     def stacked(self):
@@ -499,7 +548,12 @@ class Popups:
             item.panel.set_pose(pose)
         for item in self.shown.values():
             if not item.stacked() and item.anchor is not None and not item.anchor.destroyed:
-                item.panel.set_pose(m.pose_mul(item.anchor.pose, item.local))
+                grown = item.anchor.scale / item.anchor_scale  # (the grips made the screen bigger meanwhile)
+                (x, y, lift), turn = item.local
+                item.panel.set_scale(grown)
+                item.panel.set_fine(item.anchor.fine)
+                item.panel.eye_m = item.anchor.eye_m
+                item.panel.set_pose(m.pose_mul(item.anchor.pose, ((x * grown, y * grown, lift), turn)))
             if item.note is not None:
                 _place_note(item.note, item.panel)
 
@@ -581,6 +635,6 @@ class Windows:
             except Exception as exc:
                 vp._warn_once("closing", exc)
         try:
-            self.x.rest(False)  # (VR ended: nothing stays resting)
+            self.x.end()
         except Exception as exc:
             vp._warn_once("closing", exc)

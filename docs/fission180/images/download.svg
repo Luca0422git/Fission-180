@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="64" viewBox="0 0 330 64" role="img" aria-label="Download Fission 180 for Windows, Linux and Meta Quest">
+  <!-- SPDX-License-Identifier: LGPL-2.1-or-later. Fission 180's own drawing: the download button of README.md. -->
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f86e0"/>
+      <stop offset="1" stop-color="#1b63b8"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="328" height="62" rx="12" fill="url(#blue)"/>
+  <path d="M38 15v21M28.5 27.500l9.500 9.500 9.500-9.500M26 47h24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#fff" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+    <text x="70" y="30" font-size="20" font-weight="600" textLength="196" lengthAdjust="spacingAndGlyphs">Download Fission 180</text>
+    <text x="70" y="50" font-size="13.500" textLength="232" lengthAdjust="spacingAndGlyphs">Free, for Windows, Linux and Meta Quest</text>
+  </g>
+</svg>

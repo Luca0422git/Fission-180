@@ -12,10 +12,11 @@ VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR
 workspace's VR button, and runs whatever workspace is shown (leaving View does not end it). It
 shows the design in front: another design brought to the front (the ≡ menu's document tabs, New,
 Open, or the desktop) is shown instead, at true size in front of you; with no design in front
-(Home, the design closed) the world is empty until one is. While the Home tab is in front (also
-with designs open behind it, as on the desktop) VR shows the Home page as a screen in front of
-you instead (vr_home, Luca 2026-12-14: "There's no home screen"); VR can start on Home too. It
-ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, or
+(Home, the design closed) the world is empty until one is. While a flat page is the tab in front
+(Home, a drawing, a schematic, a board; also with designs open behind it, as on the desktop) VR
+shows it as a big screen in front of you instead, which the grips then move and resize in the
+world's place (ctx.screen: vr_home, Luca 2026-12-14: "There's no home screen"; 2026-12-31: "allow
+the user to move and resize the screen"); VR can start on Home too. It ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, or
 the headset leaving the app.
 The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR
 lets go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before
@@ -47,7 +48,7 @@ How it works, once per frame of the headset (a Qt timer, _tick):
 The grips (a controller's grip, or a tracked hand's pinch) move the whole world: one hand
 carries it, both hands pulled apart or together zoom it (near true size it snaps to exactly 1:1,
 with a short buzz). The world starts at true size in front of you; ctx.reset_world() puts it
-back. Display only: nothing in the design changes from the grips, no undo step.
+back. While a flat page is in front they move its screen instead, and reset_world() that. Display only: nothing in the design changes from the grips, no undo step.
 
 Smoothing (the VR setting, Strong by default) is WEIGHT (Luca, 2026-12-13: "the workspace should
 lag behind the movement of the controller. Same thing with the pointer"): the drawn controllers
@@ -82,8 +83,7 @@ EXTRA_LAYERS = []
 # QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): VR is the only screen on the
 # Quest, so start() works with no design in front too (an empty world until one is). Quest mode
 # also makes sure vr_keyboard is in LAYER_MODULES (it is, on a PC too, since the VR round 4 merge)
-# and guards toggle, Context.close_vr and _tell there. The Quest's shell (quest_shell) turns the
-# Home screen off (vr_home_core.HOME_SCREEN: its start card and Recent page are the Quest's Home).
+# and guards toggle, Context.close_vr and _tell there.
 EMPTY_START = False
 
 # While the headset shows no frames (no picture wanted: the session is not running yet, or the
@@ -95,6 +95,8 @@ FOLLOW_EVERY_S = vr_home_core.FOLLOW_EVERY_S  # how often VR looks which design 
 # the Quest may refuse its cameras or lose them): every this many frames, half a second at 72 Hz.
 PASSTHROUGH_CHECK_FRAMES = 36
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
+
+PAGE_WORDS = {"home": "the Home page", "page": "the drawing, circuit or other flat page in front"}  # (the log's)
 
 STATE = {
     "timer": None,
@@ -109,7 +111,7 @@ STATE = {
     "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
     # frame runs frames in it); while one is, stop() waits for the frame's end
     "followed": 0.0,  # when VR last looked which design is in front
-    "home": False,  # the Home tab was in front then
+    "page": None,  # which flat page was in front then (page_in_front)
     "before_home": None,  # the design shown when Home came, with its world (vr_home_core.BeforeHome)
     "frames": 0,  # frames shown in this session
     "renders": 0,
@@ -442,7 +444,9 @@ class Context:
                  laser (vr_settings_core.smoothing_weights); the controllers are never smoothed
     haptic(hand, seconds, amplitude)   a buzz (0 left, 1 right); True when it went out
     close_vr()   ends VR once this frame is shown
-    reset_world()   true size, in front of you again
+    screen       the big screen while a flat page is in front (vr_home.Screen: Home, a drawing, a schematic),
+                 else None: the grips hold it instead of the design's world (vr_room)
+    reset_world()   true size, in front of you again (with a screen in front: the screen, at its normal size)
     set_background(rgb)   a green-screen colour, (r, g, b) 0..255 (or a preset's key, "#rrggbb";
                  three floats all 0..1 are read as 0..1): remembered, keying on, shown at once.
                  None (or "off"): keying off, the plain dark void (the colour is kept)
@@ -458,6 +462,7 @@ class Context:
         self.room = room
         self.world = room.world
         self.laser = Laser()
+        self.screen = None  # (vr_home.Screen)
         self.open_panel = OpenPanel()
         self.shift = False  # the left trigger held as Shift (vr_app_core.shift_held)
         self.settings = vr_settings
@@ -508,6 +513,18 @@ class Context:
         self.closing = True
 
     def reset_world(self):
+        """The ≡ menu's Reset to true size: the big screen while one is in front (vr_home: its normal size,
+        straight ahead of you again), else the design's world."""
+        if self.screen is not None:
+            try:
+                self.screen.reset(self.frame.head if self.frame is not None else None)
+            except Exception as exc:
+                self.once("reset", "VR: the screen in front of you again: %s" % exc)
+            return
+        self.place_world()
+
+    def place_world(self):
+        """The design at true size in front of you."""
         try:
             head = self.frame.head if self.frame is not None else None
             if head is None:
@@ -958,24 +975,23 @@ def _tell(text):
         pass
 
 
-def home_in_front():
-    """The Home tab is the tab in front (FreeCAD's active document is still the design behind
-    it: Home is no view of FreeCAD's) and VR shows it as a screen (vr_home_core.HOME_SCREEN: not
-    on the Quest, whose shell has its start card instead)."""
-    if not vr_home_core.HOME_SCREEN:
-        return False
+def page_in_front():
+    """Which flat page is the tab in front (vr_home shows it as a screen: Home, a drawing, a schematic...): a key
+    that is another for another page, or None (a design's 3D view, or nothing). FreeCAD's active document is
+    still the design behind Home: Home is no view of FreeCAD's."""
     try:
-        from . import home_ui
+        from . import vr_home
 
-        return bool(home_ui.is_active())
+        found = vr_home.page_in_front()
+        return (found[0], id(found[1])) if found is not None else None
     except Exception:
-        return False
+        return None
 
 
 def active_view():
-    """The 3D view of the design in front (None when there is none: Home is in front, or no
+    """The 3D view of the design in front (None when there is none: a flat page is in front, or no
     design is open)."""
-    if home_in_front():
+    if page_in_front() is not None:
         return None
     try:
         gdoc = Gui.ActiveDocument
@@ -1003,14 +1019,14 @@ def _scene_key(view):
         return None
 
 
-def show_view(ctx, view, home=False):
+def show_view(ctx, view, page=None):
     """VR shows another 3D view (None: no design in front, nothing in the world): its scene
-    under the world node, true size in front of you again, ctx.view the new one. home: Home came
-    to the front (view None): the design shown is kept with where its world is
-    (vr_home_core.BeforeHome); when the same design comes back after Home, its world is put back
+    under the world node, true size in front of you again, ctx.view the new one. page: a flat page came
+    to the front (page_in_front; view None): the design shown is kept with where its world is
+    (vr_home_core.BeforeHome); when the same design comes back after it, its world is put back
     as it was instead (the review of round 4: visiting Home lost the zoom and the grips' place)."""
     before = STATE.get("before_home")
-    if before is not None and view is None and home and ctx.view is not None:
+    if before is not None and view is None and page is not None and ctx.view is not None:
         before.leave(STATE.get("doc"), _scene_key(ctx.view), ctx.room.keep())
     ctx.room.set_scene(view)
     ctx.view = view if ctx.room.scene is not None else None
@@ -1021,36 +1037,36 @@ def show_view(ctx, view, home=False):
         kept = before.back(STATE["doc"], _scene_key(ctx.view)) if before is not None else None
         again = kept is not None and _put_back(ctx, kept)
         if not again:
-            ctx.reset_world()
-    shown = STATE["doc"] or ("the Home page" if home_in_front() else "nothing (no design in front)")
-    log("VR: now showing %s%s" % (shown, " (where it was before Home)" if again else ""))
+            ctx.place_world()
+    shown = STATE["doc"] or PAGE_WORDS.get(page[0] if page is not None else None, "nothing (no design in front)")
+    log("VR: now showing %s%s" % (shown, " (where it was before)" if again else ""))
 
 
 def _put_back(ctx, kept):
-    """The design's world as it was before Home (vr_room.Room.put_back); False when that failed
+    """The design's world as it was before the flat page (vr_room.Room.put_back); False when that failed
     (then it is put in front of you afresh)."""
     try:
         ctx.room.put_back(kept)
         return True
     except Exception as exc:
-        ctx.once("put back", "VR: the design where it was before Home: %s" % exc)
+        ctx.once("put back", "VR: the design where it was before the page: %s" % exc)
         return False
 
 
 def _follow_view(ctx, force=False):
-    """Every FOLLOW_EVERY_S, and at once when the Home tab came to the front or went: the design
-    in front changed (the ≡ menu's document tabs, New, Open, Home; or on the desktop)? Then VR
-    shows that one (Home: none)."""
+    """Every FOLLOW_EVERY_S, and at once when a flat page (Home, a drawing, a schematic) came to the front or
+    went: the design in front changed (the ≡ menu's document tabs, New, Open, Home; or on the desktop)? Then
+    VR shows that one (a flat page: none)."""
     now = time.monotonic()
-    home, before = home_in_front(), STATE.get("home", False)
-    if not force and not vr_home_core.follow_due(now, STATE.get("followed"), FOLLOW_EVERY_S, home, before):
+    page, before = page_in_front(), STATE.get("page")
+    if not force and not vr_home_core.follow_due(now, STATE.get("followed"), FOLLOW_EVERY_S, page, before):
         return
     STATE["followed"] = now
-    STATE["home"] = home
+    STATE["page"] = page
     view = active_view()
     gone = ctx.view is not None and _scene_key(ctx.view) is None  # (its window was deleted)
     if gone or _scene_key(view) != _scene_key(ctx.view):
-        show_view(ctx, view, home=home)
+        show_view(ctx, view, page=page)
 
 
 def _let_go(name):
@@ -1099,8 +1115,8 @@ def _doc_of(view):
 
 
 def start(view=None):
-    """Shows view (a FreeCAD 3D view; None: the design in front; with the Home tab in front:
-    the Home page, vr_home) in the headset. True when VR started."""
+    """Shows view (a FreeCAD 3D view; None: the design in front; with Home or another flat page in front:
+    that page, vr_home) in the headset. True when VR started."""
     try:
         if running():
             return True
@@ -1113,7 +1129,8 @@ def start(view=None):
             return False
         if view is None:
             view = active_view()
-        if view is None and not EMPTY_START and not home_in_front():  # (QUEST HOOK: see EMPTY_START)
+        page = page_in_front()
+        if view is None and not EMPTY_START and page is None:  # (QUEST HOOK: see EMPTY_START)
             _tell("Open a design first: VR shows the design in front.")
             return False
         try:
@@ -1149,7 +1166,7 @@ def start(view=None):
         room.floor = ctx.info.get("floor", "headset")
         ctx.apply_settings()
         STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
-                     followed=time.monotonic(), home=home_in_front(), last_status=time.monotonic(),
+                     followed=time.monotonic(), page=page, last_status=time.monotonic(),
                      rate=vr_app_core.FrameRate(), before_home=vr_home_core.BeforeHome())
         _load_layers(ctx)
         try:

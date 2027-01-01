@@ -379,6 +379,13 @@ test there only checks that the border is asked for.
   view that raised "Internal C++ object (QTreeView) already deleted" at once, with the view on the
   screen: the child's Python side died with the dialog's temporary Python object. Hold the dialog
   in a variable for as long as the child is used.
+- **PySide: `nextInFocusChain()` makes what it answers a child of the widget asked.** (2026-12-31) The Tab
+  order runs through the window itself, so FreeCAD's main window became, for Python, the child of the last box of a
+  dialog. The dialog closed, and the main window's Python object and all found through it and kept (the tabs'
+  area: the navigation bar, Home) counted as deleted, with the window on the screen. Only
+  `focus_chain.along` asks for the chain, and puts it right after. How it was found: `shiboken6.isValid` of the
+  object after every call (`sys.setprofile`) during the one step, then `shiboken6.dump` (it lists parent and
+  children) in a small program with `QT_QPA_PLATFORM=offscreen`.
 - **Qt keeps its file dialog's columns, history and view mode in `~/.config/QtProject.conf`**
   (QSettings "QtProject", group FileDialog): outside the throw-away FreeCAD profile, so a test of
   Qt's file dialog sees what an earlier run (or a person) left there. A fix to the columns "passed"
@@ -1405,6 +1412,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   compared the finished shape that stood in for the part, and that matched.
 - **Two solids that touch along a line can be a body that nothing can be joined to** ("Null shape", also with a tolerance). Try it with a
   block far away (`partdown/touching.py`); a thousandth of a millimetre of overlap cures it.
+- **Areas that touch are one outline** (2027-01-01): a step noted each of its sketch areas by itself. One that vanished under a changed size never came back, and a
+  shape that grew over an edge kept one piece of itself. `sketch_area_id._plan` now notes what was picked and the outline the areas make together. Only
+  parts made by hand showed it: the tools take the whole sketch. And a Shell that refuses may stand on a wrong step before it: look at the volumes of
+  the steps before looking at the Shell.
 - **A sketch area that FreeCAD marks `?InternalFace2` on opening** is found again by `sketch_area_id.heal`: before anything is computed,
   or the step fails and stays red.
 - **A progress window costs a drawing of the whole 3D view each time it is looked at.** Long work holds the view and the panels still
@@ -1628,6 +1639,28 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `stood.enter`. The test that finds this builds the design twice: made with all bodies from the start, and one added after the move.
 - **An edit that makes the step anew (another kind, another body) needs `extrude._keep_timeline_place(new, old)`**: without it the step jumps to the end
   of the timeline and its columns in the configuration table are lost. Extrude, Revolve, Loft and Sweep had it, a Box and a pattern did not.
+- **OpenCASCADE's merges change the part they are given.** `UnifySameDomain` and `removeSplitter` move curves that the result shares with earlier steps, and with
+  shapes kept for later (a thread's cutter). They get a copy: `merge_faces.own_copy`. Not `copy(True)` by itself: it gives every face a surface of its own, and
+  `UnifySameDomain` joins the pieces of a free-form wall only when they lie on the very same one. Not `copy(False)`: it shares the curves.
+- **`BoundBox` of a part that was drawn on the screen can be a little too small** where it is round (it then comes from the triangles). What is cut or filled up to a part's box takes
+  `shape_box.roomy`. Coaxial and parallel cones are what OpenCASCADE's cuts get wrong most: a cone as a free-form face is cut right.
+- **"The same volume" does not mean "nothing changed"** (two bevels, one adds what the other takes off): compare the centre of mass too (`ai/executor.Solid.moment`). And when the
+  meaning of an AI tool's argument changes, the planner that makes the same calls from a given part must follow (`recognize_core.front_plan`).
+- **A Shell whose walls meet under the opening is a sealed hollow:** valid, its walls nowhere too thin, and wrong. `shelling._nothing_opened` looks whether the faces taken away
+  are still there. When Shell learns to make more parts, the tests that need a wall nobody can make break: they use an oval foot now.
+- **`distToShape` can miss a spot inside a flat face:** ask the edge's orientation which side of it the face is on. A vertex in the middle of a smooth edge is no corner.
+- **A pick that had every piece of a face takes every piece** when an edit cuts the face anew (`some_picks.py`), not the one that looks most like the old one.
+- **The 3D view's pointer sits on `Gui::View3DInventorViewer`,** and FreeCAD puts its own arrow back after every pan or orbit: a pointer of Fission's own is set again
+  (`sketch_cursor.ArrowPointer`). "No tool runs" is `sketch_cursor.at_rest`, not "the arrow is FreeCAD's".
+- **A window that has just opened may not have the keyboard yet:** a test that types into it settles first. Enter went to the window behind, and the Save window stayed.
+- **How to see that a boolean went wrong when its result counts as valid** (`cut_guard.py`): an edge that belongs to one face only; the middle of a new face that lies inside a
+  tool, or outside the base. What helped: one tool after the other, or a round tool in two halves along its length. FreeCAD's automatic tolerance grows with
+  the size of the tool (10 x its diagonal x 1e-7): a long tool can take too much with nothing else wrong.
+- **A Placement set again, even to what it was, makes FreeCAD draw the object there.** What draws a component elsewhere (an exploded view) must look
+  again after every change of the design, not only when a Placement has another value (`animation_view.put_back`).
+- **run_tests.sh with a released program tests that program's own copy of Fission 180,** not the checkout's. For the checkout: the plain FreeCAD of `get_freecad.sh`.
+- **The Quest app's Python has no `yaml` and no FreeCADGui module at the start of a helper program,** and what it runs needs the x bit under qemu: try it with
+  `tools/fission180/android`'s emulated run, not only on the PC.
 - **OpenCASCADE's `UnifySameDomain` can go round in circles for good** when pieces of one cone each count the turn from another place (a drafted boss cut
   by a drafted free-form wall, 2026-12-30). `merge_faces.refined` asks it only as a second way, and no more where `removeSplitter` left an edge far off
   its wall: such parts keep their faces in pieces. `merge_faces.cones_apart` says whether a part has such pieces: `draft_cells` does not ask then, and
@@ -1822,3 +1855,27 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   open designs saved by the released version and compare: `git archive` of its module, run in plain FreeCAD, saves them in a minute.
 - **A test design that is "drawn anew" needs new curve numbers:** add the new curves first, then delete the old ones. `sketch.Geometry = [...]` and
   `deleteAllGeometry()` begin at 1 again, and a face in the same place FreeCAD finds by itself: move it a little as well.
+- **A click test aims at the whole way of the laser, not at the spot alone** (2026-12-31). The Quest journey's click on the
+  XZ square was red once with Monado: the squares' size goes by where the headset is, Monado's moves, and at some sizes the
+  solid's top face lay behind the fixed spot, which takes the click (as it should). Found by forcing the size
+  (`PlanePicker._vr_side`) and clicking at each; the step now picks the spot whose way passes farthest from the solid.
+- **A step that takes another one's place turns the sketches behind it** (2027-01-01). Fission's own Fillet or Shell has the same faces as FreeCAD's, but a face's plane may
+  come with other axes, and the sketch on it turns by a half or a quarter, also one on the face of a step further on. Nothing was red: the hole was on the
+  other side of the part. Whoever swaps a step calls `sketch_lies.note`, as `fillet_sets.replace` and `shelling._repoint` do.
+- **The random parts' own faults look like Fission's.** Half of what a night first called wrong was the tester: a made-up hole beside its face, a judge that asked OpenCASCADE's distance
+  (wrong at times) without a second opinion, a click script that looked for "Rectangular Pattern 2" after the first one was deleted (the timeline counts anew) and
+  went on without a word. Play the recorded recipe with the tools and by hand first; where the two differ, read what the script did.
+- **A limit outlives its reason.** "At most 60 faces" was right for cutting a part along all its moved faces at once; group by group, 103 faces take 10 seconds.
+- **What decides how a part comes out counts its work, never the seconds** (2027-01-01). The repair of a cut had 15 seconds. It took 13 on a busy computer here, and on GitHub's the
+  time was up and the wrong part stayed. A clock is only the last resort, far away. To find such a place: give the program a clock that moves on by itself at every look
+  (`FIXED_CLOCK` in `night/fixed.py`), not a quicker one, which fails or passes by how busy the machine is.
+- **One slow question hides in a quick routine.** "Is this point inside?" takes 0.3 ms as a rule and 25 ms on a part of thirty faces with cones and crossing tubes
+  (`inside_solid.py` asks the nearest face there). Measure a repair that seems slow question by question before it is given more time.
+- **`xr_check.sh`'s checks 6 to 8 skip themselves in a fresh sandbox, and "passed" at the end does not count them.** They need: gl4es for Linux (`quest_spike/build_linux.sh`, or
+  a link to one built earlier at `.fission180-cache/quest-spike/build/linux/gl4es`), Qt's Linux kit (only `qtbase` and `icu` of the host archives that `android/deps/qt-pyside/build.sh`
+  pins, unpacked as `.fission180-cache/android/qt/6.8.3/gcc_64`) and Qt's source (`qtbase-everywhere-src-6.8.3.tar.xz`, pinned in `deps/qt-android-plugin/build.sh`, in
+  `.fission180-cache/android/src/qt-android-plugin`). A minute of downloads; no Android build is needed. Check 8 (every character shown is in Android's fonts) matters whenever
+  more of the program goes to the headset.
+- **A tool that got better fails the tests that wrote down what it could not do.** Shell makes walls it refused before, and `shell_rounded_box` and `limits_review` still waited for
+  the refusals (2027-01-01). Before such a push play every scenario that opens the tool (`grep -l` for its ribbon name), not only those named after it; then prove that the
+  new result is right by separate maths before the number in the test is changed.

@@ -15,6 +15,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import smmore_steps as st
 
 V = App.Vector
@@ -273,6 +274,13 @@ h.run(
         bent_up,
         type_45,
         at_45,
+        *size_stops.steps(
+            "Bend Angle",
+            lambda: panel().handles.get("angle"),
+            lambda: panel().value("angle"),
+            1.0,
+            type_45,
+        ),
         start_and_flip,
         flipped,
         ok,

@@ -1024,8 +1024,37 @@ def _sketch_on(view, gl, pos, refused, radius):
             continue
         best.setdefault(0 if component.startswith("Vertex") else 1, info)
     if not best:
-        return None
+        found = _drawn_on(refused)
+        return None if found is None else _element_of(found)
     return _element_of(best[min(best)])
+
+
+def _drawn_on(refused):
+    """The pick of what was drawn in a sketch that shows, in the very place of the corner of a part that the open command
+    refused, or None. The pointer meets the part's corner from a few pixels further away than the sketch's point: a click
+    there picked nothing, and Hole left a hole out without a word (random part 1000021 of seed 23, 2027-01-01)."""
+    if not str(refused.get("Component", "")).startswith("Vertex"):
+        return None
+    from . import hole, hole_common, stood
+
+    try:
+        feature = _pick_object(refused)
+        corner = hole_common.global_shape(feature, refused["Component"], copy=False)
+        for sketch in feature.Document.findObjects(core.SKETCH_TYPE) if corner is not None else ():
+            if hole.is_helper(sketch) or not sketch.ViewObject.isVisible():
+                continue
+            here, parent = corner, sketch.getParentGeoFeatureGroup()
+            place = stood.place_of(parent) if parent is not None else None
+            if place is not None and not place.isIdentity():
+                here = corner.copy()
+                here.transformShape(place.inverse().toMatrix())
+            sub = hole.drawn_at(sketch, here)
+            info = dict(refused, Object=sketch.Name, Component=sub, ParentObject=None, SubName=sub)
+            if sub is not None and _dialog_allows(info):
+                return info
+    except Exception as exc:
+        warn("a sketch's point under the part's corner: %s" % exc)
+    return None
 
 
 def _in_dialog():
@@ -2872,11 +2901,12 @@ class _ViewFilter(QtCore.QObject):
 
     def _unless_taken(self, view, gl, pos, info, before, shift, ctrl, spot=None):
         """After FreeCAD's own click in a command: when it changed nothing (its pick met a
-        corner the command refuses, while the edge the mouse is over is taken), select
-        what the command takes there. spot: what the release was seen with (pointer.spot())."""
+        corner the command refuses, while the edge the mouse is over is taken, or the point
+        of a sketch in the corner's very place), select what the command takes there. spot:
+        what the release was seen with (pointer.spot())."""
         if before is None or _selection_keys() != before or not _state["on"]:
             return
-        if not str(info.get("Component", "")).startswith(("Edge", "Face")):
+        if not str(info.get("Component", "")).startswith(("Vertex", "Edge", "Face")):
             return
         with pointer.looking_as(spot):
             self._take_instead(view, gl, pos, info, shift, ctrl, True, other=_element_of(info))

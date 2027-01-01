@@ -12,6 +12,7 @@ timed. The parts are made up here.
   info     which edges can be rounded is worked out once for a part, however often a value is typed.
   inside   which points a solid holds is told as Shape.isInside tells it, the solid read once for all of them; a boolean's
            check reads each solid once, passes a right result and refuses a wrong one.
+  beside   ... and where that reader is slow, by the nearest face or edge: the same answers.
   domain   which places a face covers is told as Face.isPartOfDomain tells it, the face read once for all of them.
   within   an Offset Face inside a sketch that covers a part of one of its faces does not join what all of them give, and
            its material is that of before, also where the sketch reaches the end of a face or two of them.
@@ -219,7 +220,8 @@ def _info():
 
 def _inside_often(solid):
     """Many points in parts of few faces, each a tenth of a second long by the check's own clock."""
-    beats, real = itertools.count(), inside_solid._clock
+    beats, real, slow = itertools.count(), inside_solid._clock, inside_solid.SLOW_S
+    inside_solid.SLOW_S = 1e9  # (the nearest face: _inside_beside)
     inside_solid._clock = lambda: next(beats) * 0.1
     spots = [V(4 * i, 4 * i, 1) for i in range(6)]
     want = [solid.isInside(p, 1e-6, True) for p in spots]
@@ -241,12 +243,39 @@ def _inside_often(solid):
             inside_solid.Inside._made = real_made
         _say(got == want and len(made) == 1, "inside: without pythonocc isInside is asked, and it is not looked for again")
     finally:
-        inside_solid._clock = real
+        inside_solid._clock, inside_solid.SLOW_S = real, slow
         inside_solid._SPENT[0] = 0.0
         inside_solid._OCC.clear()
 
 
+def _inside_beside():
+    """Where the reader is slow the nearest face is asked first, or the two at the nearest edge: the same answers."""
+    hole = Part.makeCylinder(3.0, 30.0, V(8, 8, -5)).fuse([Part.makeCone(6.0, 0.5, 6.0, V(8, 8, 4)), Part.makeCylinder(3.5, 60.0, V(-10, 9, 5), V(1, 0.1, 0))])
+    part = Part.makeBox(30, 20, 10).fuse(Part.makeCylinder(6.0, 8.0, V(22, 10, 8))).cut(hole).removeSplitter()
+    slow, inside_solid.SLOW_S = inside_solid.SLOW_S, -1.0
+    try:
+        for what, solid in (("crossing holes and a cone", part), ("a plate", _plate(3)), ("a torus", Part.makeTorus(9, 3))):
+            solid = solid.Solids[0]
+            box, held = solid.BoundBox, inside_solid.Inside(solid)
+            points = [
+                V(box.XMin + box.XLength * (i + 0.13) / 9.0, box.YMin + box.YLength * (k + 0.27) / 9.0, box.ZMin + box.ZLength * (j + 0.41) / 9.0)
+                for i in range(9) for k in range(9) for j in range(9)
+            ]  # fmt: skip
+            for point in points[: inside_solid.TRIED]:
+                held.holds(point, 1e-6, True)
+            told = sum(held._beside(point) is not None for point in points)
+            wrong = [p for p in points if held.holds(p, 1e-6, True) != solid.isInside(p, 1e-6, True)]
+            wrong += [p for p in points if held.holds(p, 0.05, False) != solid.isInside(p, 0.05, False)]
+            _say(told > 0.9 * len(points), "beside: %d of %d points of %s told by what is nearest" % (told, len(points), what))
+            _say(not wrong, "beside: %s, %d wrong" % (what, len(wrong)))
+    finally:
+        inside_solid.SLOW_S = slow
+
+
 def _inside():
+    _inside_beside()
+    inside_solid._OCC.clear()
+    inside_solid._SPENT[0] = 0.0
     few = inside_solid.Inside(_plate(2).Solids[0])
     few.holds(V(1, 1, 1), 1e-6, True)
     _say(few._asked is False and "found" not in inside_solid._OCC, "inside: nothing read in for a part of few faces")

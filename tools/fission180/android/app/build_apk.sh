@@ -59,6 +59,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../deps/common.sh"
 # shellcheck source=cacert.sh
 source "${HERE}/cacert.sh"
+# shellcheck source=pyyaml.sh
+source "${HERE}/pyyaml.sh"
 # shellcheck source=signing_key.sh
 source "${HERE}/signing_key.sh"
 export LC_ALL=C.UTF-8
@@ -135,6 +137,7 @@ licence_args() {
     )
     if [ "${flavor}" = "fission" ]; then
         L+=(
+            "PyYAML|PyYAML ${PYYAML_VERSION} (the cutting tools' files): MIT|${PYYAML}/LICENSE"
             "OpenCASCADE|Open CASCADE Technology 7.8.1: LGPL-2.1 with the OCCT exception|${F180_PREFIX}/share/doc/opencascade/LICENSE_LGPL_21.txt|${F180_PREFIX}/share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt"
             "FreeType|FreeType 2.14.1: FTL (or GPL-2.0)|${src}/freetype/freetype-2.14.1/LICENSE.TXT|${src}/freetype/freetype-2.14.1/docs/FTL.TXT"
             "Boost|Boost 1.86: BSL-1.0|${src}/boost/boost-1.86.0/LICENSE_1_0.txt"
@@ -263,6 +266,10 @@ if [ "${FLAVOR}" = "fission" ]; then
     # FreeCAD's module folder: where FreeCAD's build puts it (lib/, on sys.path; as on the PC).
     XR_ARGS+=(--extra-module "lib/Fission180XR.so=${XR_SO}")
 fi
+# PyYAML, for FreeCAD's CAM (Manufacture), pinned.
+if [ "${FLAVOR}" = "fission" ]; then
+    PYYAML="$(f180_pyyaml "${DL}/pyyaml" "${HOST_PY}")" || die "could not fetch PyYAML (pyyaml.sh)"
+fi
 mapfile -t LICENCE_ARGS < <(licence_args "${FLAVOR}")
 
 # CA certificates for Python's ssl (none on the Quest otherwise): certifi's bundle, pinned.
@@ -313,7 +320,7 @@ STAGE_ARGS=(--flavor "${FLAVOR}" --stage "${WORK}/stage" --package "${WORK}/pack
             --python-libdir "${PY_LIBDIR}" "${PY_ARGS[@]}" --site "${SITE}" --cacert "${CACERT}"
             --package-name "${PACKAGE_NAME}" --label "${LABEL}" --version-name "${VERSION_NAME}"
             "${EXTRA_LIBDIRS[@]}" "${XR_ARGS[@]}" "${LICENCE_ARGS[@]}" --android-public "${ANDROID_PUBLIC[@]}")
-[ "${FLAVOR}" = "fission" ] && STAGE_ARGS+=(--freecad-install "${FC_INSTALL}")
+[ "${FLAVOR}" = "fission" ] && STAGE_ARGS+=(--freecad-install "${FC_INSTALL}" --yaml "${PYYAML}")
 mkdir -p "${WORK}/stage"
 if ! "${HOST_PY}" -I "${HERE}/stage.py" "${STAGE_ARGS[@]}"; then
     if [ "${F180_ALLOW_MISSING:-0}" = "1" ]; then
@@ -403,7 +410,7 @@ f180_log "build_apk: the native entry (CMake log ${WORK}/cmake.log)"
     -DF180_VERSION_CODE="${VERSION_CODE}" "${CMAKE_EXTRA[@]}" > "${WORK}/cmake.log" 2>&1 \
     || { tail -30 "${WORK}/cmake.log"; die "CMake configure failed"; }
 NATIVE_TARGETS=(Fission180)
-[ "${FLAVOR}" = "fission" ] && NATIVE_TARGETS+=(fission180_app)
+[ "${FLAVOR}" = "fission" ] && NATIVE_TARGETS+=(fission180_app fission180_cmd)
 heavy ninja -C "${WORK}/build" -j"${F180_JOBS}" "${NATIVE_TARGETS[@]}" > "${WORK}/ninja.log" 2>&1 \
     || { tail -30 "${WORK}/ninja.log"; die "compiling the native entry failed"; }
 SETTINGS="${WORK}/build/android-Fission180-deployment-settings.json"
@@ -490,7 +497,8 @@ mkdir -p "${WORK}/build/android-build/libs/${F180_ABI}"
 cp "${WORK}/build/libFission180_${F180_ABI}.so" "${WORK}/build/android-build/libs/${F180_ABI}/"
 if [ "${FLAVOR}" = "fission" ]; then
     # (into the package folder androiddeployqt copies; not Qt "extra libs": nothing loads them before main())
-    cp "${WORK}/build/libfission180_app.so" "${WORK}/build/libfission180_mods.so" "${WORK}/package/libs/${F180_ABI}/"
+    cp "${WORK}/build/libfission180_app.so" "${WORK}/build/libfission180_mods.so" "${WORK}/build/libfission180_cmd.so" \
+        "${WORK}/package/libs/${F180_ABI}/"
 fi
 ok=0
 for attempt in 1 2 3 4; do

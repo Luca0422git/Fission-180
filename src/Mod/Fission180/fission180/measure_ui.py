@@ -18,7 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import busy, commands, handles3d, hole_common, log, marker_core, measure, pointer, preview, taskui
-from . import neon_qss_panels, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
+from . import neon_qss_panels, sketch_cursor, sketch_mode, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
 
@@ -262,6 +262,13 @@ class MeasurePanel:
             self.watch = hole_common.DocumentWatch(self)
         except Exception:
             self.watch = None
+        self.pointer = None
+        try:
+            widget = sketch_mode.view_widget()
+            if widget is not None:
+                self.pointer = sketch_cursor.ArrowPointer("Fission180_Measure", widget)
+        except Exception as exc:
+            warn("Measure: pointer: %s" % exc)
         self._sync()
         self._refresh()
         self._show_com_dots()
@@ -679,7 +686,9 @@ class MeasurePanel:
                 return
             if self.dots is not None and self.dots.dot_at(self._hover_pos) is not None:
                 return  # the mouse is on a dot: keep them
-            info = self.view.getObjectInfo(self._hover_pos)
+            from . import joints_ui
+
+            info = joints_ui.object_info(self.view, self._hover_pos)  # (as the click takes it, also in an inside corner)
             if not info or not info.get("Object"):
                 return
             obj = self.doc.getObject(info["Object"])
@@ -851,6 +860,9 @@ class MeasurePanel:
 
     def cleanup(self):
         self._closed = True
+        if self.pointer is not None:
+            self.pointer.stop()
+            self.pointer = None
         if self._esc is not None:
             self._esc.remove()
             self._esc = None
@@ -898,6 +910,13 @@ class MeasurePanel:
             self.overlay.remove()
         except Exception:
             pass
+
+
+def end_in_sketch():
+    """Another tool of the sketch starts: Measure ends, as every command does."""
+    last = MeasurePanel.last
+    if last is not None and not last._closed and last.sketch is not None:
+        last.close()
 
 
 def start_in_sketch(sketch):

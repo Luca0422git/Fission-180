@@ -35,6 +35,7 @@ MODE_TEXT = {
     "sheet you picked the edge on (Flip: the other side).",
 }
 OPERATIONS = [("New Body", "new_body"), ("New Component", "new_component"), ("Join", "join")]
+MIN_DRAG = 0.1  # mm: the smallest height or distance an arrow gives
 
 
 def _pairs(key):
@@ -937,6 +938,7 @@ class FlangePanel(Panel):
                         5.0,
                         on_drag=self._height_dragged,
                         on_release=self._height_dragged,
+                        lowest=MIN_DRAG,
                     )
                     self._attach_box("height")
                 self._make_angle_handle()
@@ -949,6 +951,7 @@ class FlangePanel(Panel):
                     5.0,
                     on_drag=self._distance_dragged,
                     on_release=self._distance_dragged,
+                    lowest=MIN_DRAG,
                 )
                 self._attach_box("distance")
         except Exception as exc:
@@ -1058,7 +1061,7 @@ class FlangePanel(Panel):
         self._dragged("distance", distance)
 
     def _dragged(self, key, distance):
-        value = max(0.1, abs(design_units.dragged(distance, self.doc)))
+        value = max(MIN_DRAG, design_units.dragged(distance, self.doc))  # (Flip: the other side)
         if self.formulas.get(key):
             self.formulas[key] = ""  # dragging gives a plain value: the formula goes
         self._quiet = True

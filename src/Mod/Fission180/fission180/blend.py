@@ -874,10 +874,10 @@ def recompute_keeping(doc, keep, rounds=4):
 
 
 def insert(body, base, refs, kind, options, name=None):
-    """make() for a blend that may land before later steps (timeline marker rolled back):
+    """make_best() for a blend that may land before later steps (timeline marker rolled back):
     builds, recomputes and keeps the later blends on their edges. Returns the feature."""
     keep = References(body, base)
-    feature = make(body, base, refs, kind, options, name)
+    feature = make_best(body, base, refs, kind, options, name)
     recompute_keeping(body.Document, keep)
     return feature
 

@@ -23,6 +23,12 @@ note of its profiles) is written with the number it has now. A design made befor
 `Fission180AreaIds`) is given the notes before the first change after it was opened, from
 the areas as they were saved.
 
+Areas that touch are also noted by the outline they make together, and what was picked stays noted
+when the areas change (_plan): a rectangle over the edge of a pocket is three areas, and with a wider pocket
+two. The step took those two, and when the third came back it stayed out: a strip of the boss was missing
+(a random part, 2027-01-01). Now the areas picked are taken again as soon as they are all there, and else every
+area inside the outline they made.
+
 No Qt: it works headless (golden models, the AI tools) and inside any recompute (Change
 Parameters' trial rebuild included).
 """
@@ -260,9 +266,9 @@ class _Near:
         return self.wide + self.cells.get(self._cell(x), []) if self.cells else self.wide
 
 
-def signature(face, sketch_curves):
-    """The signature of one area (a face in sketch coordinates)."""
-    bounds = []
+def _marks(face, sketch_curves):
+    """[(a point on the edge, [(curve id, the side of it the face is on)])] for every edge of an area."""
+    marks = []
     probes = _probes(face)
     near = _Near(sketch_curves) if len(probes) > MANY_EDGES else None
     for probe in probes:
@@ -270,11 +276,20 @@ def signature(face, sketch_curves):
             continue
         on, inner = probe
         tol = max(TOL, 1e-7 * max(1.0, abs(on.x), abs(on.y)))
-        for curve in near.at(on.x) if near and tol < 1e-3 else sketch_curves:
-            if curve.holds(on, tol):
-                bounds.append((curve.id, curve.side(on, inner)))
+        sides = [
+            (curve.id, curve.side(on, inner))
+            for curve in (near.at(on.x) if near and tol < 1e-3 else sketch_curves)
+            if curve.holds(on, tol)
+        ]
+        marks.append(((round(on.x, 5), round(on.y, 5)), sides))
+    return marks
+
+
+def signature(face, sketch_curves, marks=None):
+    """The signature of one area (a face in sketch coordinates)."""
+    marks = _marks(face, sketch_curves) if marks is None else marks
     point = _inner_point(face)
-    found = core.normalised(bounds, (point.x, point.y), face.Area)
+    found = core.normalised([pair for _on, sides in marks for pair in sides], (point.x, point.y), face.Area)
     found["newest"] = _newest(sketch_curves)
     return found
 
@@ -292,15 +307,23 @@ def _cut_since(sketch, signature_, faces):
     drawn since cut it: the sketch without the new curves still has the area (the same
     bounds), wherever its curves were moved in the same edit, and each area lying in it is a
     piece. [] when no curve was drawn since or the area is not found that way."""
-    from . import sketch_regions
-
     newest = signature_.get("newest")
-    wanted = core.bounds_key(signature_)
-    if not newest or not wanted:
+    if not newest or not core.bounds_key(signature_):
         return []
     now = curves(sketch)
     old = [c for c in now if int(c.id[1:]) <= newest["gx".index(c.id[0])]]
-    if len(old) == len(now) or len(now) > MAX_CUT_CURVES:
+    if len(old) == len(now):
+        return []
+    return _inside(sketch, now, old, signature_, faces)
+
+
+def _inside(sketch, now, old, signature_, faces):
+    """The areas (names, in the sketch's order) inside the one that the curves `old` make by themselves with the
+    bounds of `signature_`; [] when they make none."""
+    from . import sketch_regions
+
+    wanted = core.bounds_key(signature_)
+    if not wanted or len(now) > MAX_CUT_CURVES:
         return []
     if not {c for c, _s in wanted} <= {c.id for c in old}:
         return []  # (a curve around it is gone)
@@ -317,6 +340,14 @@ def _cut_since(sketch, signature_, faces):
         if point is not None and whole.isInside(point, 1e-7, True):
             inside[name] = face
     return _without_islands(inside, now, {c for c, _s in wanted})
+
+
+def _in_outline(sketch, outline, faces):
+    """The areas inside an outline noted earlier (bounds, point), by the curves around it alone: wherever they are
+    now, and whatever else of the sketch runs through it now."""
+    around = {c for c, _s in core.bounds_key(outline)}
+    now = curves(sketch)
+    return _inside(sketch, now, [c for c in now if c.id in around], outline, faces)
 
 
 def _without_islands(pieces, sketch_curves, around):
@@ -346,20 +377,22 @@ def _without_islands(pieces, sketch_curves, around):
 
 
 MAX_CUT_CURVES = 1000  # (time)
-_BEFORE = {}  # (document, sketch) -> (what it was made from, the areas of the older curves)
+_BEFORE = {}  # (document, sketch) -> (what it was made from, {ids of some of its curves: the areas those make})
 
 
 def _regions_of(sketch, old):
-    """The areas the curves `old` make by themselves (the last answer is kept: every area of
+    """The areas the curves `old` make by themselves (the answers are kept: every area of
     every step asks for the same)."""
     from . import sketch_regions
 
     key = (sketch.Document.Name, sketch.Name)
-    mark = (_fingerprint(sketch), tuple(c.id for c in old))
+    mark, ids = _fingerprint(sketch), tuple(c.id for c in old)
     kept = _BEFORE.get(key)
-    if kept is None or mark[0] is None or kept[0] != mark:
-        kept = _BEFORE[key] = (mark, sketch_regions.regions([c.shape() for c in old]))
-    return kept[1]
+    if kept is None or mark is None or kept[0] != mark:
+        kept = _BEFORE[key] = (mark, {})
+    if ids not in kept[1]:
+        kept[1][ids] = sketch_regions.regions([c.shape() for c in old])
+    return kept[1][ids]
 
 
 def _find(sketch, signature_, current, faces, by_point=True):
@@ -371,12 +404,17 @@ def _find(sketch, signature_, current, faces, by_point=True):
             cut = _cut_since(sketch, signature_, faces)
         except Exception:
             cut = []
+        if not cut:
+            try:
+                cut = _in_outline(sketch, signature_, faces)
+            except Exception:
+                cut = []
         if cut:
             return cut
     return core.match_all(signature_, current, _gaps(signature_, faces), by_point)
 
 
-_CACHE = {}  # (document, sketch) -> (fingerprint, {name: signature}, {name: face})
+_CACHE = {}  # (document, sketch) -> (fingerprint, {name: signature}, {name: face}, {name: _marks})
 
 
 def _fingerprint(sketch):
@@ -402,7 +440,7 @@ def signatures(sketch):
     cached = _CACHE.get(key)
     if cached is not None and mark is not None and cached[0] == mark:
         return cached[1], cached[2]
-    found, faces = {}, {}
+    found, faces, marks = {}, {}, {}
     try:
         shape = sketch.InternalShape
         listed = [] if shape.isNull() else list(shape.Faces)
@@ -413,13 +451,54 @@ def signatures(sketch):
         for i, face in enumerate(listed, start=1):
             try:
                 name = "%s%d" % (PREFIX, i)
-                found[name] = signature(face, own)
+                marks[name] = _marks(face, own)
+                found[name] = signature(face, own, marks[name])
                 faces[name] = face
             except Exception:
                 continue
     if mark is not None:
-        _CACHE[key] = (mark, found, faces)
+        _CACHE[key] = (mark, found, faces, marks)
     return found, faces
+
+
+def _groups(sketch, names):
+    """The areas `names` by what touches: [{"bounds": what bounds them together, "point": in the largest, "areas":
+    [[bounds, point] of each]}]. An edge that two of them share is inside. [] when one of them is not there."""
+    known, _faces = signatures(sketch)
+    if not names or any(name not in known for name in names):
+        return []
+    cached = _CACHE.get((sketch.Document.Name, sketch.Name))
+    own = curves(sketch) if cached is None else None
+    marks = {n: cached[3][n] if cached is not None else _marks(_faces[n], own) for n in names}
+    at, group = {}, {name: name for name in names}
+
+    def head(name):
+        while group[name] != name:
+            name = group[name]
+        return name
+
+    for name in names:
+        for on, _sides in marks[name]:
+            if on in at:
+                group[head(name)] = head(at[on])
+            at.setdefault(on, name)
+    found = {}
+    for name in names:
+        found.setdefault(head(name), []).append(name)
+    out = []
+    for members in found.values():
+        shared = {}
+        for name in members:
+            for on, _sides in marks[name]:
+                shared[on] = shared.get(on, 0) + 1
+        pairs = [pair for name in members for on, sides in marks[name] if shared[on] == 1 for pair in sides]
+        largest = max(members, key=lambda n: known[n].get("area") or 0.0)
+        out.append({
+            "bounds": [list(pair) for pair in sorted(set(pairs))],
+            "point": known[largest]["point"],
+            "areas": [[known[n]["bounds"], known[n]["point"]] for n in members],
+        })
+    return out
 
 
 def _gaps(signature_, faces):
@@ -518,6 +597,7 @@ def area_links(obj):
 
 
 _MEMORY = {}  # (document, object) -> notes of a design opened without them (adopt)
+_OUTLINED = {}  # (document, object) -> (its notes as saved, the same with the outlines of areas that touch) (adopt)
 
 
 def load(obj):
@@ -526,7 +606,8 @@ def load(obj):
     try:
         text = getattr(obj, PROP, "")
         if text:
-            return json.loads(text)
+            noted = _OUTLINED.get((obj.Document.Name, obj.Name))
+            return json.loads(noted[1] if noted and noted[0] == text else text)
         return json.loads(json.dumps(_MEMORY.get((obj.Document.Name, obj.Name)) or {}))
     except Exception:
         return {}
@@ -574,7 +655,113 @@ def notes_for(obj, old=None):
             entries.append([sketch.Name, name, known.get(name)])
         if entries:
             data[prop] = entries
+            for sketch in {target for _i, _j, target, _n, _m in _area_subs(pairs)}:
+                _note_outline(sketch, entries, before)
     return data
+
+
+def _of(sketch, entries):
+    """The places of a sketch's areas in a link's notes."""
+    return [k for k, entry in enumerate(entries) if entry and entry[0] == sketch.Name]
+
+
+def _bounds(entries, places):
+    return sorted(sorted(map(list, core.bounds_key(entries[k][2] or {}))) for k in places)
+
+
+def _extra(entries, places):
+    """What is noted of a sketch's areas in a link besides each by itself (with the first of them): "together", the
+    outlines they make (_groups), and "picked", those of the areas that were picked, when these are others now."""
+    first = entries[places[0]] if places else []
+    return first[3] if len(first) > 3 and isinstance(first[3], dict) else {}
+
+
+def _note_outline(sketch, entries, before, picked=None):
+    """Add to the first note of the sketch's areas what _extra says. `before`: the link's notes until now. As long as
+    they name the same areas, what was picked stays; else these were picked just now. picked: says it itself."""
+    places, old = _of(sketch, entries), _of(sketch, before)
+    if not places:
+        return
+    del entries[places[0]][3:]
+    if any(not entries[k][2] for k in places):
+        return
+    if picked is None and old and _bounds(entries, places) == _bounds(before, old):
+        picked = _extra(before, old).get("picked")
+    groups = _groups(sketch, [entries[k][1] for k in places])
+    extra = {}
+    if len(places) > 1 and any(len(group["areas"]) > 1 for group in groups):
+        extra["together"] = groups
+    if picked and _all_bounds(picked) != _bounds(entries, places):
+        extra["picked"] = picked
+    if extra:
+        entries[places[0]].append(extra)
+
+
+def _all_bounds(groups):
+    return sorted(sorted(map(list, bounds)) for group in groups for bounds, _point in group["areas"])
+
+
+def _alone(entries, places):
+    """The areas noted, each as an outline of its own."""
+    return [
+        {"bounds": e[2]["bounds"], "point": e[2]["point"], "areas": [[e[2]["bounds"], e[2]["point"]]]}
+        for e in (entries[k] for k in places)
+        if e[2] and e[2].get("bounds")
+    ]
+
+
+def _plan(sketch, entries, places, current, faces):
+    """(the names of the areas a link is to take now, what was picked) when what it noted says so as a whole, else
+    (None, what was picked): the very areas that were picked, when all of them are there; else every area inside the
+    outlines these made together; else, unless the areas it took last are still there, every one inside their
+    outlines. None: each area is looked for by itself, as follow() does."""
+    extra = _extra(entries, places)
+    noted = extra.get("together") or _alone(entries, places)
+    picked = extra.get("picked") or noted
+    there = {}
+    for name in current:
+        there.setdefault(core.bounds_key(current[name]), []).append(name)
+
+    def exact(groups):
+        names = []
+        for group in groups:
+            for bounds, point in group["areas"]:
+                twins = [n for n in there.get(frozenset(map(tuple, bounds)), ()) if n not in names]
+                if not twins:
+                    return None
+                if len(twins) > 1:
+                    gaps = _gaps({"point": point}, {n: faces[n] for n in twins})
+                    twins.sort(key=lambda n: gaps[n])
+                names.append(twins[0])
+        return names
+
+    def inside(groups):
+        sides = {tuple(side) for group in groups for bounds, _point in group["areas"] for side in bounds}
+        other = {"l": "r", "r": "l"}
+        names = []
+        for group in groups:
+            found = _in_outline(sketch, group, faces)
+            if not found:
+                return None
+            for name in found:  # (what lies on the far side of a curve that what was picked ended at stays out: a hole)
+                far = any((c, other[s]) in sides and (c, s) not in sides for c, s in core.bounds_key(current[name]))
+                if not far and name not in names:
+                    names.append(name)
+        return names
+
+    if sum(len(group["areas"]) for group in noted) != len(places):
+        return None, None  # (an area without a note among them)
+    if "picked" in extra:
+        names = exact(picked) or inside(picked)
+        if names:
+            return names, picked
+    if exact(noted):
+        return None, picked
+    if len(places) > 1:
+        names = inside(noted)
+        if names:
+            return names, picked
+    return None, picked
 
 
 def _link_names(obj):
@@ -732,9 +919,28 @@ def follow(sketch):
                 continue  # the link changed without a note (never seen): left alone
             moved, lost, rewrite = {}, [], False
             split = {}  # (pair, sub) -> [the pieces an area was split into]
+            old = json.loads(json.dumps(entries))
+            places = [k for k, (_i, _j, target, _n, _m) in enumerate(flat) if target is sketch]
+            names = picked = None
+            if places and places == _of(sketch, entries):
+                try:
+                    names, picked = _plan(sketch, entries, places, current, faces)
+                except Exception as exc:
+                    from . import warn
+
+                    warn("sketch areas of %s: the outline of %s: %s" % (sketch.Label, obj.Label, exc))
+            if names:
+                is_now = [flat[k][3] for k in places]
+                if names != is_now or any(flat[k][4] for k in places):
+                    for k in places:
+                        split[flat[k][:2]] = names if k == places[0] else []
+                        if entries[k][1] not in names or len(names) != len(places):
+                            moved[entries[k][1]] = list(names)
+                    rewrite = True
+                dirty = dirty or rewrite or [entries[k][1] for k in places] != names
             for k, (i, j, target, name, missing) in enumerate(flat):
                 entry = entries[k]
-                if target is not sketch or entry[0] != sketch.Name:
+                if names or target is not sketch or entry[0] != sketch.Name:
                     continue
                 signature_ = entry[2]
                 if signature_ is None:
@@ -772,8 +978,11 @@ def follow(sketch):
                     pairs[i][1] = spliced
             if rewrite:
                 _write_link(obj, prop, pairs)
-                data[prop] = notes_for(obj, {prop: entries}).get(prop, entries)
+                data[prop] = entries = notes_for(obj, {prop: entries}).get(prop, entries)
                 dirty = True
+            if picked and not lost and _of(sketch, entries):
+                _note_outline(sketch, entries, old, picked)
+                dirty = dirty or entries != old
             if moved:
                 for target in [obj] + list(obj.InList):
                     try:
@@ -1083,6 +1292,21 @@ def back_to_whole(obj, sketch, current):
     return True
 
 
+def _outlined(obj):
+    """Notes of an older version say nothing of the outline that areas which touch make together (_note_outline): it is
+    kept in memory, as long as the notes are the ones read and the areas are where they say."""
+    text = getattr(obj, PROP, "")
+    notes = json.loads(text) if text else {}
+    for entries in notes.values():
+        names = [entry[0] for entry in entries]
+        if len(names) == len(set(names)) or any(len(entry) > 3 for entry in entries):
+            return  # (one area of a sketch, or an outline is there)
+    now = notes_for(obj, notes)
+    same = {p: [e[:2] + [(e[2] or {}).get("bounds")] for e in found] for p, found in notes.items()}
+    if same == {p: [e[:2] + [(e[2] or {}).get("bounds")] for e in found] for p, found in now.items()} and now != notes:
+        _OUTLINED[(obj.Document.Name, obj.Name)] = (text, json.dumps(now))
+
+
 def adopt(doc):
     """A design opened: the objects that link to sketch areas and have no notes yet get
     them (the areas are as they were saved, so the numbers are still right). Kept in
@@ -1104,7 +1328,10 @@ def adopt(doc):
                 if obj.Name in seen:
                     continue
                 seen.add(obj.Name)
-                if PROP in obj.PropertiesList or not area_links(obj):
+                if not area_links(obj):
+                    continue
+                if PROP in obj.PropertiesList:
+                    _outlined(obj)
                     continue
                 data = notes_for(obj)
                 if data:
@@ -1199,6 +1426,8 @@ def forget(doc_name):
     _LOOKS.pop(doc_name, None)
     for key in [k for k in _MEMORY if k[0] == doc_name]:
         _MEMORY.pop(key, None)
+    for key in [k for k in _OUTLINED if k[0] == doc_name]:
+        _OUTLINED.pop(key, None)
     for key in [k for k in _CACHE if k[0] == doc_name]:
         _CACHE.pop(key, None)
     for key in [k for k in _BEFORE if k[0] == doc_name]:

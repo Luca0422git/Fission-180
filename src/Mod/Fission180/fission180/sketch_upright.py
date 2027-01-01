@@ -26,6 +26,23 @@ def offset(rotation):
     return App.Placement(App.Vector(), App.Rotation(App.Vector(0, 0, 1), turn(rotation)))
 
 
+def turned_in_plane(sketch, lay):
+    """Does the sketch lie in the plane it had with `lay`, but turned or slid in it?"""
+    now, normal = sketch.Placement, lay.Rotation.multVec(App.Vector(0, 0, 1))
+    return (
+        not now.isSame(lay, 1e-7)
+        and now.Rotation.multVec(App.Vector(0, 0, 1)).dot(normal) > 1.0 - 1e-9
+        and abs((now.Base - lay.Base).dot(normal)) < 1e-6  # (else the face moved: the sketch goes with it)
+        and not any("AttachmentOffset" in path for path, _text in sketch.ExpressionEngine)
+    )
+
+
+def lay_back(sketch, lay):
+    """As it lay before, on the same face."""
+    face = sketch.Placement.multiply(sketch.AttachmentOffset.inverse())
+    sketch.AttachmentOffset = face.inverse().multiply(lay)
+
+
 def only_turned(placement):
     """True for an offset that moves nothing and turns about the normal at most."""
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))

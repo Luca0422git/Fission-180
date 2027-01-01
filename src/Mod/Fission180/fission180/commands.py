@@ -608,7 +608,7 @@ def make_way_for(name):
     command (Fusion finishes the sketch for Extrude too). Returns True when the command can
     start; else tells why not."""
     from .compat import QtWidgets
-    from . import search_core
+    from . import beside_tool, search_core
 
     if name in search_core.NEVER_ASK:
         # FreeCAD crashes when it only asks this one whether it can run (search_core)
@@ -673,19 +673,27 @@ def make_way_for(name):
         # finished the sketch (the book parity report: "Redo doesn't reopen it")
         tell(NOTHING_TO[name])
         return False
-    if _in_sketch() and _is_sketch_command(name) and name not in KEEPS_SKETCH_TOOL:
-        # a sketch tool replaces the running one, Fission 180's own (Line, Fillet...) too:
+    if _in_sketch() and name not in KEEPS_SKETCH_TOOL and not beside_tool.stays(name):
+        # any command replaces the running tool, Fission 180's own (Line, Fillet...) too:
         # FreeCAD's Rectangle started from the ribbon left Fission 180's Line chain or Fillet
-        # running under it, both taking the clicks (tool switch probe, 26 of 206 switches)
+        # running under it, both taking the clicks (tool switch probe, 26 of 206 switches);
+        # Measure is ended by all of them, and ends all of them (beside_tool)
         try:
-            from . import sketch_mode
+            from . import measure_ui, sketch_mode
 
             session = sketch_mode.current()
             if session is not None and not _own_tool_running(session, name):
-                session.give_way()
+                if _is_sketch_command(name):
+                    session.give_way()
+                else:  # (Extrude with a spline being drawn: the spline is made, as by Finish Sketch)
+                    session.make_way()
+            if name not in measure_ui.COMMANDS:  # (I again: a new measurement)
+                measure_ui.end_in_sketch()
         except Exception as exc:
             warn("starting %s: %s" % (name, exc))
     if _active(cmd):
+        if name in beside_tool.ENDS_PANEL and not _in_sketch() and not finish_open_dialog():
+            return False
         if _would_ask(name):
             # FreeCAD's own panel command (a coordinate system, a datum) "can start", then
             # stops at FreeCAD's "A dialog is already open in the task panel" question

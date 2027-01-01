@@ -30,62 +30,11 @@ from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import tool_switch_steps as t
 
-state = {}
+state, session, run, setup = t.state, t.session, t.run, t.setup
+freecad_tool_running = t.freecad_tool_running
 V = App.Vector
-
-
-def session():
-    from fission180 import sketch_mode
-
-    return sketch_mode.current()
-
-
-def freecad_tool_running():
-    """FreeCAD's drawing tool: its cursor on the 3D view (sketch_mode.tool_running)."""
-    s = session()
-    if s is None or s.gl is None:
-        return False
-    return s.gl.cursor().shape() != QtCore.Qt.ArrowCursor and not s.line.active and not (
-        s.tool is not None and s.tool.active
-    )
-
-
-def run(label, tab_id):
-    from fission180 import ribbon_config as cfg, ribbon_ui
-
-    available = set(Gui.listCommands())
-    for tab in cfg.TABS:
-        if tab["id"] != tab_id:
-            continue
-        for grp in tab["groups"]:
-            for entry in cfg.iter_items(grp["items"]):
-                if entry["label"] == label:
-                    resolved = ribbon_ui.resolve(entry["command"], available)
-                    if resolved:
-                        ribbon_ui.run(resolved, label)  # what its button or menu entry does
-                        return True
-    h.check("the command %s exists" % label, False)
-    return False
-
-
-def setup():
-    from fission180 import commands, extrude, sketch_ui
-
-    Gui.activateWorkbench("Fission180Workbench")
-    App.newDocument("ToolSwitch")
-    body = commands.ensure_body()
-    planes = sketch_ui.origin_planes(body)
-    block = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
-    h.draw_rectangle(block, 0, 0, 40, 30)
-    extrude.make(body, block, {"distance": 10.0})
-    sk = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
-    h.draw_rectangle(sk, 50, 0, 80, 20)
-    App.ActiveDocument.recompute()
-    state["sketch"] = sk
-    Gui.ActiveDocument.setEdit(sk.Name)
-    h.fit(iso=False)
-    h.gl_widget().setFocus()  # (the person's last click was in the 3D view: it has the keys)
 
 
 def a_line():

@@ -248,6 +248,43 @@ def remove_gate(gate):
         pass
 
 
+def note_pointer():
+    """What notes where the pointer is over the 3D view (drag_snap), or None."""
+    from . import drag_snap, taskui
+
+    try:
+        widget = taskui.view_widget()
+        return drag_snap._Mouse(widget) if widget is not None else None
+    except Exception as exc:
+        warn("the pointer's place: %s" % exc)
+        return None
+
+
+def forget_pointer(noted):
+    try:
+        if noted is not None:
+            noted.widget.removeEventFilter(noted)
+    except Exception:
+        pass
+
+
+def face_at_pointer(noted):
+    """(object, "FaceN", point) of the face right under the pointer (note_pointer), whatever edge is near it; None
+    when there is none."""
+    from . import drag_snap, pointer, profile_pick
+
+    try:
+        if noted is None or noted.pos is None:
+            return None
+        view = Gui.ActiveDocument.ActiveView
+        with pointer.looking_as(noted.spot):
+            hits = profile_pick.under(view, drag_snap.pixel_of(noted.widget, noted.pos))
+        return next((hit for hit in hits if hit[1].startswith("Face")), None)
+    except Exception as exc:
+        warn("the face under the pointer: %s" % exc)
+        return None
+
+
 class DocumentWatch:
     """Undo/redo or closing the document while the dialog is open (see module text)."""
 

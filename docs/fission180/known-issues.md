@@ -1,4 +1,4 @@
-# Known issues in Fission 180 0.1.0-beta.6
+# Known issues in Fission 180
 
 This is a beta: it works, but it is not finished. These are the things you are most likely to
 run into, each with what you can do about it. The list is kept short on purpose and is updated
@@ -177,6 +177,10 @@ time you start it, but treat that as a safety net, not a plan.
   Windows Mixed Reality headsets are not tested yet (they may work: please tell us). On Linux it
   needs an X11 desktop; under Wayland it does not start. Its own known limits (passthrough,
   sketch icons drawn small in the headset, ...) are in [vr-view.md](vr-view.md).
+- **Not on the Quest, phones and tablets:** Simulation, Generative Design, Render, printing a drawing and DWG files.
+  A design that uses them opens there and keeps them. *Workaround:* do that part on the PC.
+- **Manufacture on the Quest is new.** Its toolpaths, simulation and G-code were checked in a simulated headset and with Android's libraries in an
+  emulator, not timed on a real Quest. *Workaround:* if a toolpath of a big part takes too long there, make it on the PC; the design is the same.
 - **Had the VR test version (Experimental: VR)?** It does not find 0.1.0-beta.4.5.0 by itself.
   *Workaround:* Preferences > General > Updates > **Updates from: Fission 180**, OK, then
   **Update now** ([quick-update.md](quick-update.md), "The VR line ended").
@@ -194,7 +198,7 @@ time you start it, but treat that as a safety net, not a plan.
   Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation, Event Simulation,
   Shape Optimization ([shape-optimization.md](shape-optimization.md)), Electronics Cooling
   ([electronics-cooling.md](electronics-cooling.md)) and Injection Molding (an estimate) studies; Generative Design
-  ([generative-design.md](generative-design.md)); Render ([render.md](render.md): its renderer comes with the next full build);
+  ([generative-design.md](generative-design.md)); Render ([render.md](render.md));
   Animation; Manufacture's milling; and Electronics ([electronics.md](electronics.md)). It does **not** have
   turning, multi-axis or additive CAM, or cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
@@ -316,4 +320,4 @@ time you start it, but treat that as a safety net, not a plan.
 
 Help > Report a Problem puts everything useful (version, Windows or Linux version, graphics card,
 recent Fission 180 messages) in one place, with your name and folders removed, and lets you look at
-it before anything goes anywhere. More in the [README](../../README.md#reporting-problems-and-ideas).
+it before anything goes anywhere. More in the [README](../../README.md#tell-us-what-broke).

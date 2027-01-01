@@ -341,7 +341,8 @@ def brought():
 
 def crashes():
     """OpenCASCADE crashes on the sharp wall of a rod with a slot, and never comes back from a cone's (both took FreeCAD
-    with them): refusals, here and in a search's try."""
+    with them): this program goes on. Both walls meet under the opening, so what is hollow below would have no way out:
+    refused, here and in a search's try, and made a little thinner."""
     from fission180 import shelling, tries_outside
 
     slotted, cone = _rod(slot=4.0), _cone()
@@ -358,6 +359,10 @@ def crashes():
             options = shelling.with_defaults({"inside": wall})
             found = _wait(tries_outside.ask("fission180.shelling", "fits", [part], [[[_top(part)]], options]))
             _print(found.fits is False and bool(found.why), "a search's try of the %s: refused, with a reason" % name)
+        for name, part, wall in (("rod", slotted, 2.9), ("cone", cone, 1.9)):
+            made = _wall(part, [_top(part)], "inside", wall)
+            ok = not isinstance(made, str) and made.isValid() and len(made.Shells) == 1
+            _print(ok, "%g mm in the %s: made, and open at the top (%s)" % (wall, name, made))
     finally:
         tries_outside.RISK_S[0] = kept
     tries_outside.close()

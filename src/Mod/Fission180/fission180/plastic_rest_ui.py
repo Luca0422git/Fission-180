@@ -19,6 +19,8 @@ from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 
+MIN_DRAG = 0.1  # mm: the thinnest wall the arrow gives
+
 safe = curve_pick.safe("rest")
 
 
@@ -479,6 +481,7 @@ class RestPanel(Panel):
                 size,
                 on_drag=self._dragged,
                 on_release=self._dragged,
+                lowest=MIN_DRAG,
             )
             self.value_boxes.attach(
                 self.arrow,
@@ -501,7 +504,7 @@ class RestPanel(Panel):
 
     @safe
     def _dragged(self, distance):
-        value = max(0.1, abs(design_units.dragged(distance, self.doc)))
+        value = max(MIN_DRAG, design_units.dragged(distance, self.doc))
         self._quiet = True
         try:
             self.thickness.set_value(value)

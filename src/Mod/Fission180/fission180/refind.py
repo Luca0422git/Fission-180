@@ -44,8 +44,8 @@ alike elements) are read as "the only one like it, or clearly the nearest".
 """
 
 import itertools
-import re
 import math
+import re
 
 from . import log, shape_read
 
@@ -1124,6 +1124,17 @@ def pieces(pool, rec, name):
     return ["%s%d" % (kind, i) for i in _pieces_of(pool, kind, index, found)]
 
 
+def every_piece(pool, rec):
+    """The names of all there is of the edge or face that `rec` was a piece of: [] when that is not sure."""
+    if getattr(pool, "owner", None) is None:
+        return []
+    kind = rec["k"]
+    found = pool.made_by(kind, rec)
+    if not found or len(_pieces_of(pool, kind, found[0], found)) != len(found):
+        return []
+    return ["%s%d" % (kind, i) for i in found]
+
+
 def _whole_again(pool, kind, rec, scale):
     """The name of the edge or flat face that the piece `rec` is a part of again (the slot that
     cut it was made shorter), or None: the only one left of those origins, bigger than the piece was and
@@ -1176,6 +1187,60 @@ def _by_origin(pool, kind, rec, taken, scale):
         return _gap(c, rec["c"]) / scale
 
     return Found("%s%d" % (kind, min(found, key=away)), MADE, len(found))
+
+
+def on_its_plane(found, prop, pool, rec):
+    """`found` (find_again's), or when that is nothing and the face only says where a sketch lies (`prop`): any piece
+    of the face, as they all lie in one plane. (The slot that cut a block's top in two ends below it once the block is
+    higher: "2 like it were lost and 1 is new", and the pocket on it stayed where the top had been; random parts,
+    2026-12-31.) Not for another kind of face, nor when what the same curves made lies in more than one plane."""
+    if found.why in SURE or prop != "AttachmentSupport":
+        return found
+    if not rec or rec.get("k") != "Face" or rec.get("t") != PLANE or rec.get("cp"):
+        return found
+    if not origins_of(rec) or getattr(pool, "owner", None) is None:
+        return found
+    if found.name is not None:  # (the nearest one like it: is that for sure?)
+        left = _left_of_copies(pool, rec)
+        return Found(found.name, MADE, len(left)) if int(found.name[4:]) in left else found
+    pieces = pool.made_by("Face", rec) or _left_of_copies(pool, rec)
+    if not pieces or len(_pieces_of(pool, "Face", pieces[0], pieces)) != len(pieces):
+        return found
+    old, new = rec.get("b"), pool.box()
+
+    def away(i):
+        c = pool.place_rec("Face", i).get("c", rec["c"])
+        return _gap(_where(c, new), _where(rec["c"], old)) if old and new else _gap(c, rec["c"])
+
+    return Found("Face%d" % min(pieces, key=away), MADE, len(pieces))
+
+
+_COPY = re.compile(r"/copy\d+")
+
+
+def _left_of_copies(pool, rec):
+    """The faces in the very same plane that are left of one that a pattern's copies were merged into. (FreeCAD calls
+    such a face after some of them only: a pattern of 2 x 3 bosses made 3 x 3 named the three new ones, and with the
+    pattern off the boss on top of the first one was gone; random parts, 2027-01-01.)"""
+    from . import lineage
+
+    was = [lineage.either(made) for made in origins_of(rec)]
+    if len(was) != 1 or len(was[0]) < 2 or not rec.get("d"):
+        return []
+    first = {_COPY.sub("", one) for one in was[0]}
+    if len(first) != 1:
+        return []
+    found = []
+    for i in range(1, pool.count("Face") + 1):
+        shape = pool.shape_rec("Face", i)
+        if shape.get("t") != PLANE or not shape.get("d") or _dot(shape["d"], rec["d"]) < 1.0 - 1e-9:
+            continue
+        here = pool.place_rec("Face", i).get("c")
+        if here is None or abs(_dot(rec["d"], [a - b for a, b in zip(here, rec["c"])])) > 1e-5:
+            continue
+        if first & {_COPY.sub("", one) for made in pool.origins("Face", i) or () for one in lineage.either(made)}:
+            found.append(i)
+    return found
 
 
 def find_again(pool, rec, taken=()):

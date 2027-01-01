@@ -8,10 +8,12 @@ picture or a wrong name, so these checks run on every push instead.
 They read the repository and are skipped in an installed copy of the module.
 """
 
+import importlib.util
 import os
 import re
 import struct
 import unittest
+import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
@@ -152,6 +154,22 @@ class BrandingFilesTest(unittest.TestCase):
         )
         # and the module's CMake installs the file next to the package
         self.assertRegex(_read("src", "Mod", "Fission180", "CMakeLists.txt"), r"Init\.py\s+InitGui\.py\s+VERSION")
+
+    def test_the_marks_are_what_the_generator_draws_and_qt_can_draw(self):
+        """app_mark.py is the one drawing; Qt's own SVG reader leaves filters, clip paths and masks out."""
+        spec = importlib.util.spec_from_file_location("app_mark", os.path.join(REPO, "tools", "fission180", "app_mark.py"))
+        mark = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mark)
+        module = ("src", "Mod", "Fission180", "fission180", "icons")
+        for path, drawn in (
+            (("src", "Gui", "Icons", "fission180app.svg"), mark.full()),
+            (module + ("fission180.svg",), mark.full()),
+            (module + ("fission180-small.svg",), mark.small()),
+        ):
+            self.assertEqual(_read(*path), drawn, "run tools/fission180/make_app_icons.py again: %s" % path[-1])
+            for unknown in ("<filter", "clip", "<mask", "<use", "<style"):
+                self.assertNotIn(unknown, drawn, path[-1])
+            self.assertEqual(ET.fromstring(drawn).get("viewBox"), "0 0 512 512")
 
     def test_pictures_exist_and_are_qt_resources(self):
         qrc = _read("src", "Gui", "Icons", "resource.qrc")

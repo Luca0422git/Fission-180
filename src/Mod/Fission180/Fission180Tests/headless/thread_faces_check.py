@@ -38,7 +38,7 @@ import FreeCAD as App
 import Part
 
 from Fission180Tests.headless import work_clock
-from fission180 import thread, thread_core, thread_tables
+from fission180 import merge_faces, thread, thread_core, thread_tables
 
 V = App.Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -392,8 +392,22 @@ def case_drag():
            "the drag builds the thread's tool once (%d times) in %.2f s" % (len(built), took))
 
 
+def case_kept_cutter():
+    """The groove's cutter is kept for the next thread of its kind: joining a thread's faces leaves it as it was (it
+    moved the cutter's curves, so the next thread was cut with another one)."""
+    d = thread_tables.find("iso", "M10x1.5")
+    base, cyl = _part(d, False, d.diameter / 2.0)
+    cut = thread.build(base, [cyl], d, [(0.0, 15.0)], False, refine=False)
+    kept = [shape for shape in thread._PARTS[0][1][:2] if shape is not None]
+    before = [shape.exportBrepToString() for shape in kept]
+    thread._join(cut)
+    pieces = [_kinds(shape).get("BSplineSurface", 0) for shape in (cut, merge_faces.unify_made([cut]))]
+    _print(pieces[1] < pieces[0] / 2, "the general merge joins a thread's pieces too: %d faces, then %d" % tuple(pieces))
+    _print(kept and before == [shape.exportBrepToString() for shape in kept], "the cutter kept for the next thread is as it was")
+
+
 def main():
-    for case in (case_shapes, case_feature, case_saved_before, case_time, case_drag):
+    for case in (case_kept_cutter, case_shapes, case_feature, case_saved_before, case_time, case_drag):
         try:
             case()
         except Exception as exc:

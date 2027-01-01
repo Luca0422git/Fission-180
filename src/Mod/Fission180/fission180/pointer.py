@@ -41,6 +41,7 @@ _STATE = {
     "flat": None,  # VR: function(view, point, pixels, lo_m, hi_m) -> mm (set_flat_side)
     "axes": None,  # VR: function(view, point) -> (right, up) as the headset sees them (set_axes)
     "grid": None,  # VR: the spacing (mm) of the open sketch's adaptive grid as VR draws it (vr_grid)
+    "last": None,  # as "recent", kept while the laser is on a panel (last_spot)
     "shift": False,  # VR: the left trigger held as Shift (vr_view, vr_app_core.shift_held)
 }
 
@@ -118,6 +119,20 @@ def note_recent(view, event_seen):
     """vr_pointer: the VR pointer's last event in `view` (seen() of it), or None when the
     laser left the view or VR ended."""
     _STATE["recent"] = (view, event_seen) if event_seen is not None else None
+    if event_seen is not None:
+        _STATE["last"] = _STATE["recent"]
+
+
+def last_spot():
+    """spot() of the VR pointer's last event in a 3D view, also once the laser went on to a panel (the number
+    pad: vr_keypad); None: none since VR began, or VR is off."""
+    last = _STATE["last"]
+    return last[1][1] if last is not None else None
+
+
+def forget_last():
+    """VR ends, or the view it was in is gone (vr_pointer)."""
+    _STATE["last"] = None
 
 
 def recent(view):

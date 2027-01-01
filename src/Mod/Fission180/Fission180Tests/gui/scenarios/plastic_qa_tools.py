@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 import Part
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plastic_steps as ps
 
 V = App.Vector
@@ -714,6 +715,12 @@ h.run(
         rest_drafted,
         drag_rest_arrow,
         rest_arrow_dragged,
+        *size_stops.steps(
+            "Rest Thickness",
+            lambda: ps.rest_panel().arrow,
+            lambda: ps.rest_panel().thickness.value(),
+            0.1,
+        ),
         esc,
         rest_esc_dropped,
         rest_again,

@@ -383,8 +383,15 @@ class GearPanel(PlacedPanel):
         frame = gear.primitives.global_frame(self.ref)
         n = frame.Rotation.multVec(App.Vector(0, 0, gear.thickness_sign(self.ref, o)))
         center = frame.multVec(gear._offset(self.ref, o).Base)
-        scale = 0.5 if o.get("symmetric") else 1.0
-        return [("thickness", center, n, float(o["thickness"]), scale, self._thickness_dragged)]
+        thickness = float(o["thickness"])
+        scale = 1.0
+        if o.get("symmetric"):  # half each way; below 0 is the same gear
+            thickness, scale = abs(thickness), 0.5
+        return [("thickness", center, n, thickness, scale, self._thickness_dragged)]
+
+    def _lowest(self, name):
+        """Symmetric goes the same way out on both sides: less than 0 means nothing there."""
+        return 0.01 if name == "thickness" and self.options.get("symmetric") else None
 
     def _thickness_dragged(self, value):
         value = design_units.dragged(value, self.doc)

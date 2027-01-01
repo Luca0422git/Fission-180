@@ -317,6 +317,7 @@ def _checks():
         compared["gouges"],
     )
     _metric_posts(cam, core, flipped)
+    _no_view_in_front(cam, core, setup, body, floor)
     _tool_change_stop(cam, core, setup, body, floor)
     App.closeDocument(doc.Name)
     _preceding_after_quick_change(cam, core)
@@ -498,6 +499,30 @@ def _metric_posts(cam, core, setup):
         core.units_refusal = refuse
     post = cam.post_process(setup, "marlin", "mm")
     _print(not post["check"].get("problems"), "Marlin in millimetres still posts", post["check"])
+
+
+def _no_view_in_front(cam, core, setup, body, floor):
+    """2D Adaptive made in Fission 180's own process (as the AI tools do) while no 3D view is in front, Home say: FreeCAD's
+    adaptive clearing wanted to draw into it and failed (2026-12-31)."""
+    import FreeCAD
+    import Path.Op.Adaptive as adaptive
+
+    class Window:
+        GuiUp = 1
+
+        def __getattr__(self, name):
+            return getattr(FreeCAD, name)
+
+    real, adaptive.FreeCAD = adaptive.FreeCAD, Window()  # (here without a window: it then asks for FreeCADGui's view)
+    try:
+        op = cam.add_operation(setup, "adaptive2d", [(body, f) for f in floor], {"tool": core.make_tool("flat", 6, number=2)})
+        errors = cam.generate([op])
+        cut = ((cam.result(op) or {}).get("stats") or {}).get("cut_length") or 0.0
+        _print(not errors and cut > 100.0, "2D Adaptive with no 3D view in front", errors or cut)
+        _print(isinstance(adaptive.FreeCAD, Window), "FreeCAD's own adaptive clearing is as it was afterwards")
+        cam.delete_operation(op)
+    finally:
+        adaptive.FreeCAD = real
 
 
 def _tool_change_stop(cam, core, setup, body, floor):

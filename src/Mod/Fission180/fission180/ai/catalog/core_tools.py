@@ -1505,8 +1505,8 @@ define(
             "full_tap": boolean("thread the whole depth"),
             "tap_depth": positive("thread depth (mm)"),
             "flip": boolean(
-                "drill along the sketch's normal (left out: into the part, whichever side "
-                "the sketch is on)"
+                "drill the way an extrude of the sketch goes (left out: into the part, whichever "
+                "side the sketch is on)"
             ),
             "bodies": _BODIES,
         },

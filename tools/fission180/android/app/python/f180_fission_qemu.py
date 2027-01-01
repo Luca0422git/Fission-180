@@ -74,7 +74,7 @@ def _android():
 
 
 MODULES = ["Part", "Materials", "PartDesign", "Sketcher", "Mesh", "MeshPart", "Import", "Spreadsheet",
-           "Measure", "TechDraw", "AssemblyApp"]
+           "Measure", "TechDraw", "AssemblyApp", "Path", "area"]
 for _m in MODULES:
     @check("import " + _m)
     def _imp(m=_m):

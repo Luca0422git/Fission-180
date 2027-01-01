@@ -28,6 +28,7 @@ from Fission180Tests.gui import arrow_input as a
 from Fission180Tests.gui import blend_steps as bs
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plane_input as pl
 
 V = App.Vector
@@ -291,6 +292,14 @@ def symmetric_shown():
             boxes and boxes[0].text())
 
 
+def symmetric_below_zero():
+    p = panel()
+    h.check("symmetric -20 is the same 20", near(h.solid_volume(), AREA * 20), h.solid_volume())
+    h.check("its arrow stands in front of the profile (10), where it can be dragged",
+            p.dragger and near(p.dragger.distance(), 10.0), p.dragger and p.dragger.distance())
+    type_20()
+
+
 # -- Two Sides: side two starts at 0 -------------------------------------------------------------
 def two_sides():
     h.check("Direction: Two Sides", bs.choose(panel().direction, "Two Sides"))
@@ -463,6 +472,14 @@ h.run(
         whole_length,
         type_20,
         symmetric_shown,
+        *size_stops.steps(
+            "Symmetric",
+            lambda: panel().dragger,
+            lambda: panel().distance.value(),
+            0.0,
+            lambda: ui.type_into(panel().distance.widget, "-20"),
+        ),
+        symmetric_below_zero,
         two_sides,
         two_sides_shown,
         two_sides_ok_refused,

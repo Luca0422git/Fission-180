@@ -28,6 +28,7 @@ import FreeCAD as App
 from PySide import QtCore
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plastic2_steps as ps
 from Fission180Tests.gui import versions_input as vi
 
@@ -582,6 +583,13 @@ h.run(
         height,
         taller,
         dragged,
+        *size_stops.steps(
+            "Lip Height",
+            lambda: ps.lip_panel().arrows.get("lip_height"),
+            lambda: ps.lip_panel().fields["lip_height"].value(),
+            0.05,
+            lambda: ps.type_field(ps.lip_panel(), "lip_height", "1.5"),
+        ),
         swap,
         swapped,
         groove_type,

@@ -16,10 +16,16 @@ Here:
 - Once curves are picked the offset shows at the last distance used (or a round tenth of the
   curves' size) on the right of the first curve (outside a closed chain). The pointer does
   not size it (Luca, 2026-11-10, of the sketch fillet: "it follows your mouse. Why? theres
-  zero control that way"): a blue arrow on the offset drags the distance (dragged through
-  the curves, the offset goes to the other side); a number typed (the box by the arrow, or
-  Distance in the panel) sets it; a click (or a drag) off the curves puts the offset through
-  that point. Flip puts it on the other side.
+  zero control that way"): a blue arrow on the offset drags the distance; a number typed (the
+  box by the arrow, or Distance in the panel) sets it; a click (or a drag) off the curves puts
+  the offset through that point.
+- The distance has a sign (reported 2026-12-31: "it has no negative ... after i drag it all the
+  way to zero and go past it, it just start counting back up. that is NOT how a cad program
+  should be working"). More than 0 is the side the arrow starts on (the right of an open
+  chain, outside a closed one), less than 0 the other side (inside). It is one number: the
+  arrow, the preview, both boxes and what OK makes all read it, and there is no side kept
+  beside it that could say something else. Flip changes its sign. At 0 there is no offset and
+  OK is not possible. Symmetric has no sides: only the size counts, and its arrow stops at 0.
 - OK, Enter or OK in the right-click menu makes it, one undo step "Offset"; Cancel or Esc
   makes nothing. O again, or another sketch tool, ends it without making anything.
 - An inner offset wider than the curves allow stops at the largest that fits (Luca's rule
@@ -30,7 +36,7 @@ Here:
 Never lets an exception out of an event handler (warn() and carry on).
 """
 
-import re
+import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -79,21 +85,25 @@ STAYS = (
 )
 
 
+# said where the distance is 0 (typed, or the arrow dragged back onto the curves)
+ZERO = (
+    "the distance is 0, so there is no offset. Type more than 0 for one side, less than 0 for "
+    "the other"
+)
+
+
 class SideField(Field):
-    """The Distance box. As in Fusion a minus sign puts the offset on the other side of the
-    curves (a beginner who wants it inside types -2, and was told "more than 0")."""
+    """The Distance box: the one that takes 0 and less than 0 (the other side of the curves).
+    It shows the distance the offset is made with, as the panel's Distance does."""
 
-    def __init__(self, tool, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.tool = tool
+    def shown(self):
+        if self.value is not None:
+            return draw._length_text(self.value)
+        return super().shown()
 
-    def parse(self, text):
-        minus = re.match(r"\s*-\s*([^-+\s][^-+]*)$", text or "")
-        if minus is None:
-            return super().parse(text)
-        value = super().parse(minus.group(1))
-        self.tool.other_side()
-        return value
+    def _limits(self, value):
+        if not math.isfinite(value):
+            raise ValueError("That is not a distance.")
 
 
 class SketchOffset(draw.DrawTool):
@@ -106,11 +116,9 @@ class SketchOffset(draw.DrawTool):
     def __init__(self, session):
         super().__init__(session)
         self.curves = []  # picked curves (geometry indices; projected ones from -3), in order
-        self.side = 1  # +1: the right of each chain (outside of a closed one), -1: the left
         self.hover = []  # what a click at the pointer would pick or drop
         self.hover_drops = False
         self.panel = None
-        self.panel_minus = False  # the panel's Distance holds a minus being typed
         self.made = {}
         self.note = ""  # a limit reached, said under the boxes and by the pointer
         self.chain = chain_selection()
@@ -118,11 +126,14 @@ class SketchOffset(draw.DrawTool):
         self._model = None  # ({geo: core curve}, chains) of the picks
         self._kinds = None  # {geo: (kind, ends)} of the whole sketch, for chain selection
         self._largest = {}
+        self._kept = None  # (model, what was asked, held, note): the last answer of _held
         self._press_hit = None
         self._hover_hit = None
         self._dragging = False
         self._pending = None
-        self.size = None  # the distance dragged on the arrow (a typed one is the box's)
+        # the distance dragged on the arrow (a typed one is the box's), with its sign: more
+        # than 0 is the right of each chain (outside a closed one), less than 0 the left
+        self.size = None
         self.arrows = None
         self._grab = None
         self._view_map = None
@@ -167,7 +178,7 @@ class SketchOffset(draw.DrawTool):
         return 1
 
     def fields(self):
-        return [SideField(self, "distance", LENGTH)] if self.curves else []
+        return [SideField("distance", LENGTH)] if self.curves else []
 
     def prompt(self):
         if not self.curves:
@@ -175,10 +186,10 @@ class SketchOffset(draw.DrawTool):
                 return "click a curve to offset (the curves joined to it come too)."
             return "click the curves to offset."
         if self.note:
-            return "%s (Enter makes it)." % self.note
+            return ("%s (Enter makes it)." if self.possible() else "%s.") % self.note
         return (
-            "drag the arrow or type the distance (a click off the curves puts the offset "
-            "there); OK or Enter makes it."
+            "drag the arrow or type the distance, less than 0 for the other side (a click off "
+            "the curves puts the offset there); OK or Enter makes it."
         )
 
     # -- the picks ------------------------------------------------------------------------------
@@ -300,13 +311,34 @@ class SketchOffset(draw.DrawTool):
         return STAYS if any(build.has_smooth(chain, curves) for chain in found) else ""
 
     # -- the distance ----------------------------------------------------------------------------
-    def sides(self):
+    def ways(self, d):
+        """The signed distances that `d` stands for: itself, or that far on both sides."""
         if SketchOffset.direction == SYMMETRIC:
-            return (1, -1)
-        return (self.side,)
+            return (abs(d), -abs(d))
+        return (d,)
+
+    @property
+    def side(self):
+        """+1 when the offset is on the right of each chain (outside a closed one), -1 on the
+        left: nothing but the sign of the distance."""
+        return -1 if (self.wanted()[0] or 0.0) < 0 else 1
+
+    def _set(self, value, typed, formula=None):
+        """The distance from now on, with its sign. `typed`: typed, or kept by a click (the
+        boxes show it as theirs); else dragged on the arrow. What was being typed goes, and so
+        does a formula typed before (the offset's dimension followed it all the same)."""
+        f = self.boxes.field("distance")
+        if f is None:
+            return
+        if typed:
+            f.typed = float(value)
+        else:
+            self.size, f.typed = float(value), None
+        f.formula = formula
+        self.boxes.typing = None
 
     def _from_pointer(self, point):
-        """(distance, side) the pointer gives, or None."""
+        """The distance, with its sign, of the offset that runs through the pointer, or None."""
         curves, found = self.model()
         if not found:
             return None
@@ -314,12 +346,13 @@ class SketchOffset(draw.DrawTool):
         if got is None or got[0] <= TINY:
             return None
         step = value_limits.step_for()
-        return max(round(got[0] / step) * step, step), got[1]
+        distance, side = max(round(got[0] / step) * step, step), got[1]
+        return distance if SketchOffset.direction == SYMMETRIC else side * distance
 
     def wanted(self):
-        """The distance asked for: typed (or kept by a click), else the one dragged on the
-        arrow, else the last one used (or a round tenth of the curves' size). The pointer
-        never sizes it."""
+        """(the distance asked for, with its sign; whether it was typed): typed (or kept by a
+        click), else the one dragged on the arrow, else the last one used (or a round tenth of
+        the curves' size) on the side the arrow starts on. The pointer never sizes it."""
         f = self.boxes.field("distance")
         if f is not None and f.typed is not None:
             return f.typed, True
@@ -332,78 +365,96 @@ class SketchOffset(draw.DrawTool):
         return design_units.start_length(size), False
 
     def distance(self):
-        """The distance the offset is made with (held at the largest that fits), or None."""
+        """The distance the offset is made with: its sign says the side, its size is held at
+        the largest that fits there; 0: no offset; None: none fits on that side. Symmetric has
+        no sides: only the size."""
         d, typed = self.wanted()
+        if d is not None and SketchOffset.direction == SYMMETRIC:
+            d = abs(d)
         return self._held(d, typed)
+
+    def possible(self):
+        """True when OK has something to make."""
+        d = self.distance() if self.curves else None
+        return d is not None and abs(d) > TINY
 
     def _held(self, d, typed):
         before = self.note
+        model = self.model()
+        asked = (d, typed, SketchOffset.direction)
+        if self._kept is not None and self._kept[0] is model and self._kept[1] == asked:
+            held, self.note = self._kept[2:]  # (asked several times at every step of a drag)
+            if self.note != before:
+                self._tell()
+            return held
         self.note = ""
         held = d
         try:
-            curves, found = self.model()
-            if d is not None and found:
-                failing = [s for s in self.sides() if not core.works(found, curves, s * d)]
+            curves, found = model
+            if d is not None and abs(d) <= TINY:
+                held = 0.0
+                self.note = ZERO
+            elif d is not None and found:
+                failing = [w for w in self.ways(d) if not core.works(found, curves, w)]
                 if failing:
-                    key = (tuple(self.curves), tuple(failing))
+                    sides = [1 if w > 0 else -1 for w in failing]
+                    key = (tuple(self.curves), tuple(sides))
                     if key not in self._largest:
-                        caps = [core.largest(found, curves, s, d) for s in failing]
-                        self._largest[key] = None if None in caps else min(caps)
+                        step = value_limits.step_for()
+                        self._largest[key] = core.largest_step(found, curves, sides, abs(d), step)
                     cap = self._largest[key]
                     if cap is None:
                         held = None
                         self.note = "these curves cannot be offset to that side"
                     else:
-                        step = value_limits.step_for()
-                        held = value_limits.tidy(cap, step, 0.0)
-                        if held <= TINY:
-                            held = cap
+                        held = math.copysign(cap, d)
                         if typed:
                             self.note = value_limits.note_typed(d, held)
                         else:
-                            self.note = value_limits.note_reached(held, "hi")
+                            self.note = value_limits.note_reached(held, "hi" if d > 0 else "lo")
         except Exception as exc:
             warn("Offset: %s" % exc)
+        self._kept = (model, asked, held, self.note)
         if self.note != before:
             self._tell()
         return held
 
     def results(self, d):
-        """[(chain, [offset curves])] for every side (OffsetError when it cannot be made)."""
+        """[(chain, [offset curves])] of the signed distance `d`, for every side it stands for
+        (OffsetError when it cannot be made)."""
         curves, found = self.model()
         out = []
         for chain in found:
-            for s in self.sides():
-                out.append((chain, core.offset(chain, curves, s * d)))
+            for way in self.ways(d):
+                out.append((chain, core.offset(chain, curves, way)))
         return out
 
     def keep(self, point):
-        """A click (or drag) off the curves: the pointer's distance and side are kept."""
+        """A click (or drag) off the curves: the pointer's distance, its side with it."""
         got = self._from_pointer(point)
-        f = self.boxes.field("distance")
-        if got is None or f is None:
+        if got is None:
             return
-        f.typed, self.side = got
-        self.boxes.typing = None
+        self._set(got, typed=True)
         self.boxes.refresh()
 
     def flip(self):
+        """Flip: the same size on the other side, so the number shown changes its sign (the
+        number alone says the side: they cannot say different things)."""
         if not self.curves:
             return
         if SketchOffset.direction == SYMMETRIC:
             self.say("Symmetric offsets both sides: Flip changes nothing.")
             return
+        d = self.distance()  # (the number shown: one that did not fit is shown held)
+        if d is None:
+            d = self.wanted()[0]
         f = self.boxes.field("distance")
-        if f is not None and f.typed is None:
-            f.typed = self.wanted()[0]  # the distance shown now stays
-        self.other_side()
+        formula = f.formula if f is not None and f.typed == d else None
+        if formula:
+            formula = "-(%s)" % formula  # (the dimension goes on following the parameter)
+        self._set(-d, typed=True, formula=formula)
         self._show()
         self._tell()
-
-    def other_side(self):
-        if SketchOffset.direction == ONE_SIDE:
-            self.side = -self.side
-            self._largest = {}
 
     def set_direction(self, direction):
         if direction in DIRECTIONS:
@@ -419,17 +470,11 @@ class SketchOffset(draw.DrawTool):
         self._tell()
 
     def typed_in_panel(self, value):
-        f = self.boxes.field("distance")
-        if f is None or value is None:
+        """Distance in the panel: the same signed number as the box by the arrow (0 on the way
+        to 0.5 only takes the preview away)."""
+        if value is None or not math.isfinite(value):
             return
-        if abs(value) <= TINY:
-            self.say("The value must be more than 0.")
-            return
-        if (value < 0) != self.panel_minus:  # (as in the box by the arrow: the other side)
-            self.panel_minus = value < 0
-            self.other_side()
-        f.typed = abs(float(value))
-        self.boxes.typing = None
+        self._set(value, typed=True)
         self._show()
         self._tell()
 
@@ -480,38 +525,43 @@ class SketchOffset(draw.DrawTool):
             self._show()
 
     # -- the arrow ----------------------------------------------------------------------------
-    def _arrow_spot(self, d):
-        """(foot, direction, base) of the distance arrow for the offset at d: on the offset
-        of the first curve, across from that curve's middle (`base`), pointing away from it
-        (the way the distance grows); None when there is no offset."""
+    def _arrow_base(self):
+        """(base, normal) the arrow's distance is measured from: the middle of the first curve
+        and the way the distance grows there (the right of its chain, outside a closed one);
+        None when nothing is picked."""
         curves, found = self.model()
-        if not found or d is None or d <= TINY:
+        if not found:
             return None
-        results = self.results(d)
-        if not results:
-            return None
-        chain, moved = results[0]
-        first = curves[chain.items[0][0]]
+        key, rev = found[0].items[0]
+        first = curves[key]
         poly = core.points(first)
         if first[0] == core.LINE:
             base = ((poly[0][0] + poly[-1][0]) / 2.0, (poly[0][1] + poly[-1][1]) / 2.0)
         else:
             base = poly[len(poly) // 2]
-        foot, gap, _where = core.nearest_on(moved[0], base)
-        if gap <= TINY:
+        return base, core.right_at(first, rev, base)
+
+    def _arrow_spot(self, d):
+        """(foot, direction) of the distance arrow for the offset at `d`: on the offset of the
+        first curve, across from that curve's middle, pointing away from it. With no offset (0,
+        or nothing fits on that side) it stands on the curve itself and points the way the
+        distance grows, so it can be dragged out again. None when nothing is picked."""
+        at = self._arrow_base()
+        if at is None:
             return None
-        n = ((foot[0] - base[0]) / gap, (foot[1] - base[1]) / gap)
-        return foot, n, base
+        base, n = at
+        if d is None or abs(d) <= TINY:
+            return base, n
+        results = self.results(d)
+        foot, _gap, _where = core.nearest_on(results[0][1][0], base)
+        return foot, n if d > 0 else (-n[0], -n[1])
 
     def _start_grab(self, view):
-        d = self.distance()
-        try:
-            spot = self._arrow_spot(d)
-        except core.OffsetError:
-            spot = None
-        if spot is None:
+        d = self.distance() or 0.0
+        at = self._arrow_base()
+        if at is None:
             return
-        _foot, n, base = spot
+        base, n = at
         raw = view.raw
         along = (raw[0] - base[0]) * n[0] + (raw[1] - base[1]) * n[1]
         self._grab = {"base": base, "dir": n, "offset": along - d}
@@ -521,23 +571,18 @@ class SketchOffset(draw.DrawTool):
             self.arrows.light("distance")
 
     def _drag(self, view):
-        """The arrow dragged: the distance is how far the pointer is from the curve along the
-        arrow (less where on the arrow it was grabbed); past the curve, the other side."""
+        """The arrow dragged: the distance is how far the pointer is from the curve, the way
+        the distance grows (less where on the arrow it was grabbed). One line for the whole
+        drag: through the curve the number goes on down through 0 into the negative, and the
+        offset with it. Symmetric has no other side: it stops at 0."""
         g = self._grab
         base, n = g["base"], g["dir"]
         raw = view.raw
         d = (raw[0] - base[0]) * n[0] + (raw[1] - base[1]) * n[1] - g["offset"]
-        if d < 0 and SketchOffset.direction == ONE_SIDE:
-            self.side = -self.side  # through the curves: the other side
-            g["dir"] = (-n[0], -n[1])
-            g["offset"] = -g["offset"]
-            d = -d
+        if SketchOffset.direction == SYMMETRIC:
+            d = max(d, 0.0)
         step = value_limits.step_for()
-        self.size = max(round(abs(d) / step) * step, step)
-        f = self.boxes.field("distance")
-        if f is not None:
-            f.typed = None
-        self.boxes.typing = None
+        self._set(round(d / step) * step, typed=False)
         self._show()
         self._tell()
 
@@ -576,6 +621,15 @@ class SketchOffset(draw.DrawTool):
         self.say("click a curve of the sketch.")
 
     # -- keys ------------------------------------------------------------------------------------
+    def key(self, obj, event):
+        f = self.boxes.field("distance")
+        before = f.typed if f is not None else None
+        used = super().key(obj, event)
+        if self.active and f is not None and f.typed != before:
+            self._show()  # (Tab took the number typed: the preview and the panel follow it)
+            self._tell()
+        return used
+
     def enter(self):
         """Enter: OK (a value being typed is taken first). With nothing picked it ends the
         tool (False: the sketch's Enter handling does it)."""
@@ -612,14 +666,14 @@ class SketchOffset(draw.DrawTool):
         spot = None
         if self.curves:
             d = self.distance()
-            if d is not None and d > TINY:
-                try:
+            try:
+                if d is not None and abs(d) > TINY:
                     for _chain, moved in self.results(d):
                         drawn += [core.points(c) for c in moved]
-                    spot = self._arrow_spot(d)
-                except core.OffsetError as exc:
-                    self.note = str(exc)
-                    self._tell()
+                spot = self._arrow_spot(d)
+            except core.OffsetError as exc:
+                self.note = str(exc)
+                self._tell()
             if f is not None:
                 f.value = d  # shown in the box by the arrow (the pointer does not size it)
                 f.anchor = self._anchor(drawn)
@@ -666,8 +720,9 @@ class SketchOffset(draw.DrawTool):
             self.say("click the curves to offset first.")
             return
         d = self.distance()
-        if d is None or d <= TINY:
-            self.say(self.note or "move the pointer away from the curves, or type the distance.")
+        if d is None or abs(d) <= TINY:
+            self._show()  # (0 typed by the arrow: the preview goes, the panel says why)
+            self.say("%s." % (self.note or "type the distance"))
             return
         try:
             results = self.results(d)
@@ -682,7 +737,8 @@ class SketchOffset(draw.DrawTool):
     def build(self, construction):
         d, results = self._pending
         curves, found = self.model()
-        made = build.add_offset(self.sketch, found, curves, results, d, construction)
+        # (a dimension of a sketch is a size: the side is where the curves are)
+        made = build.add_offset(self.sketch, found, curves, results, abs(d), construction)
         made["distance"] = d
         made["direction"] = SketchOffset.direction
         made["picks"] = list(self.curves)
@@ -696,7 +752,7 @@ class SketchOffset(draw.DrawTool):
             sketch_helpers.made(self.session)  # its square lines are hidden helper lines
         except Exception as exc:
             warn("Offset: %s" % exc)
-        _last["distance"] = self.made.get("distance")
+        _last["distance"] = abs(self.made.get("distance") or 0.0)  # (the next starts outside)
         _last["curves"] = list(self.curves)
         _last["note"] = self.note
         log(
@@ -798,13 +854,16 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.flip = QtWidgets.QToolButton()
         self.flip.setObjectName("Fission180OffsetFlip")
         self.flip.setText("⇅")
-        self.flip.setToolTip("Put the offset on the other side")
+        self.flip.setToolTip("Put the offset on the other side (the distance changes its sign)")
         self.flip.clicked.connect(lambda *_: self._later(self.tool.flip))
         layout.addRow("Flip", self.flip)
 
         self.distance = DistanceField(1.0, on_change=self._typed)
         self.distance.widget.setObjectName("Fission180OffsetDistance")
-        self.distance.widget.setToolTip("The offset distance (or type it by the pointer)")
+        self.distance.widget.setToolTip(
+            "The offset distance (or type it by the arrow). Less than 0 is the other side: "
+            "inside a closed shape."
+        )
         layout.addRow("Distance", self.distance.widget)
 
         self.message = QtWidgets.QLabel("")
@@ -816,6 +875,11 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.ok = QtWidgets.QPushButton("OK")
         self.ok.setObjectName("Fission180OffsetOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
+        # (Dark and Light draw a push button that cannot be clicked like any other, and these two looks must not change
+        # without Luca's word: its word is greyed here, so a distance of 0 shows that there is nothing to make)
+        self.ok.setStyleSheet(
+            "QPushButton:disabled { color: %s; }" % theme.palette().get("disabled", "#7d8593")
+        )
         cancel = QtWidgets.QPushButton("Cancel")
         cancel.setObjectName("Fission180OffsetCancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
@@ -847,7 +911,7 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
             count = len(tool.curves)
             self.curves.setText("%d selected" % count if count else "Select")
             self.clear.setVisible(bool(count))
-            self.ok.setEnabled(bool(count))
+            self.ok.setEnabled(tool.possible())
             self.flip.setEnabled(bool(count) and SketchOffset.direction == ONE_SIDE)
             self.distance.widget.setEnabled(bool(count))
             if self.direction.currentText() != SketchOffset.direction:
@@ -862,8 +926,8 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
                 d = tool.distance()
                 if d is not None:
                     self.distance.set_value(d)
-                    tool.panel_minus = False
-            text = "\n".join(t for t in (tool.note, tool.stays()) if t)
+            note = tool.note[:1].upper() + tool.note[1:]
+            text = "\n".join(t for t in (note, tool.stays()) if t)
             self.message.setText(text)
             self.message.setVisible(bool(text))
         except RuntimeError:

@@ -8,8 +8,8 @@ body:
     attributes:
       value: |
         Fission 180 aims to work the way Fusion users expect. If your idea is "Fusion does X like
-        this", say what you do in Fusion, step by step. Questions about how something works
-        belong in [Discussions](https://github.com/Luca0422git/Fission-180/discussions).
+        this", say what you do in Fusion, step by step. A question about how something
+        works is welcome here too.
   - type: textarea
     id: idea
     attributes:

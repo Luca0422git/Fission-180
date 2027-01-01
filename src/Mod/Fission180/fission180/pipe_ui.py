@@ -29,6 +29,7 @@ from .primitives import PrimitiveError
 from .primitives_ui import (
     OPERATION_LABELS,
     LinearHandle,
+    MIN_SIZE,
     SelectionField,
     EnterTakesNumber,
     _plain,
@@ -989,6 +990,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
                 on_release=self._size_released,
                 scale=0.5,
                 name="section_size",
+                lowest=MIN_SIZE,
             )
             self.value_boxes.attach(
                 self.handles["section_size"],
@@ -1048,7 +1050,7 @@ class PipePanel(proposed_operation.Proposes, Panel, value_limits.LimitedValues):
     @safe
     def _size_dragged(self, value):
         self._last_handle = "section_size"
-        value = max(0.02, round(abs(value), 2))
+        value = max(MIN_SIZE, round(value, 2))  # (never growing again past the middle)
         if self.options.get("expressions", {}).pop("section_size", None) is not None:
             self.show_formulas()
         self.size_set = True

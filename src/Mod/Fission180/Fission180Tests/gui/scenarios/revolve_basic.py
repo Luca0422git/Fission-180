@@ -25,6 +25,7 @@ from PySide import QtCore
 
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import revolve_input as ri
 
@@ -412,6 +413,13 @@ h.run(
         drag_arrow,
         dragged,
         symmetric,
+        *size_stops.steps(
+            "Symmetric",
+            lambda: panel().handles.get("angle"),
+            lambda: panel().angle.value(),
+            0.0,
+            lambda: ui.type_into(panel().angle.widget, "45"),
+        ),
         symmetric_45,
         two_sides,
         two_sides_a2,

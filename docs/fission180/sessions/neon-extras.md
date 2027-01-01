@@ -10,8 +10,8 @@ Spec: `docs/fission180/neon-lights-design.md` 6.8 and 6.9; plan `plan-neon-light
   It is a plain child widget laid over the window. It has no window or event loop of its own,
   so loading goes on behind it and a file opened from the command line opens as usual.
 - The timeline:
-  - 0-0.52 s: the Fission 180 mark glitches in. The mark is original neon line art: a nucleus
-    splitting in two, with the spark of the split, like the app icon's idea. It comes in with
+  - 0-0.52 s: the Fission 180 mark glitches in. The mark is original neon line art: the
+    app icon's sketch and part, split in two, with the spark of the split. It comes in with
     a red/cyan split, sideways jitter and glitch slices, and "FISSION 180" types itself in
     Orbitron.
   - 0.3-1.75 s: five lines of original "system boot" text type out with a blinking block

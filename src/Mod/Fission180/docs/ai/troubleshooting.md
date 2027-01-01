@@ -70,8 +70,8 @@ not searched.
   {"tool": "fillet", "args": {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4},
     "radius": 5}, "expect": {"contains": ["Its id is 'Fillet1'"]}},
   {"tool": "edit_step", "args": {"step": "Fillet1", "set": {"radius": 30}},
-   "expect": {"error": true, "contains": ["Largest radius that fits here: 19.99 mm",
-     "give set.radius 19.99 or less"]}},
+   "expect": {"error": true, "contains": ["Largest radius that fits here: 20.00 mm",
+     "give set.radius 20.00 or less"]}},
   {"tool": "undo", "args": {}, "expect": {"contains": ["Undo: AI: Fillet 5 mm."]}}
 ]
 ```

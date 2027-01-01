@@ -2257,7 +2257,6 @@ def _offset(sketch, args, construction):
             sketch,
             curves=_once(args["curves"]),
             _model=None,
-            side=1 if d > 0 else -1,
         )
         # what cannot be offset is refused, never left out without a word (the sketch bug hunt,
         # 2026-12-18: an open loop was made)
@@ -2274,7 +2273,8 @@ def _offset(sketch, args, construction):
                 )
             )
         try:
-            tool._pending = (abs(d), tools.SketchOffset.results(tool, abs(d)))
+            # (its sign says the side, as in the Offset tool's Distance)
+            tool._pending = (d, tools.SketchOffset.results(tool, d))
             tools.SketchOffset.build(tool, construction)
         except sketch_offset_core.OffsetError as exc:
             raise UserError("offset: %s. Give a smaller distance." % str(exc).rstrip("."))

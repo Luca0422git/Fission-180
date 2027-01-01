@@ -49,6 +49,7 @@ HOOK_FIELDS = [
 OTHER_FIELDS = [("clearance", "mm"), ("loop_thickness", "mm")]
 OTHER_TITLES = {"parallel": "Groove", "perpendicular": "Hook Undercut", "loop": "Loop"}
 MAX_TURN_HANDLES = 12  # Independent: a rotation handle for each of the first 12 snap fits
+MIN_DRAG = 0.1  # mm: the smallest length or depth an arrow gives
 
 
 def point_index(sketch, short):
@@ -737,6 +738,7 @@ class SnapFitPanel(Panel):
                 size,
                 on_drag=self._dragged("length"),
                 on_release=self._dragged("length"),
+                lowest=MIN_DRAG,
             )
             self._attach_box("length")
             tip = origin + ez * (self.options["length"] - 0.5 * self.options["catch_length"])
@@ -747,6 +749,7 @@ class SnapFitPanel(Panel):
                 size,
                 on_drag=self._dragged("catch_depth"),
                 on_release=self._dragged("catch_depth"),
+                lowest=MIN_DRAG,
             )
             self._attach_box("catch_depth")
             if self.options["extent"] == "distance":
@@ -758,6 +761,7 @@ class SnapFitPanel(Panel):
                     size,
                     on_drag=self._dragged("extent_distance"),
                     on_release=self._dragged("extent_distance"),
+                    lowest=MIN_DRAG,
                 )
                 self._attach_box("extent_distance")
             self._make_turn_handles(placed)
@@ -870,7 +874,7 @@ class SnapFitPanel(Panel):
     def _dragged(self, key):
         @safe
         def dragged(distance):
-            value = max(0.1, abs(design_units.dragged(distance, self.doc)))
+            value = max(MIN_DRAG, design_units.dragged(distance, self.doc))
             value = self._held(key, value, "dragged")
             self._quiet = True
             try:

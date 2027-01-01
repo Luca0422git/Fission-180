@@ -169,8 +169,11 @@ shell_50.timeout_s = 120
 def shell_held():
     p = s.get("shell")
     t = p.options.get("inside") if p else 0
-    h.check("FreeCAD is still there, the wall is held at a thickness that fits", 0.5 < t < 3.0, t)
-    h.check("and said", note(p) == "50 mm does not fit: limited to %.2f mm" % t, note(p))
+    # (the walls of four holes meet at 10.14; until 2027-01-01 nothing from 3 mm on was made here. Which of the sizes that
+    # fit the search gets to in its time depends on the computer: then it says "about")
+    h.check("FreeCAD is still there, the wall is held at a thickness that fits", 2.9 < t < 10.15, t)
+    said = note(p).replace("limited to about ", "limited to ")
+    h.check("and said", said == "50 mm does not fit: limited to %.2f mm" % t, note(p))
     h.check("no error", msg(p) == "", msg(p))
     h.task_button("Cancel")
 

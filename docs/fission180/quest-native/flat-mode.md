@@ -4,8 +4,8 @@
 
 The same APK that is VR-only on a Meta Quest now opens **flat** on a phone or tablet: Fission's
 normal window fills the screen (landscape) and is used by touch. VR is never started on such a
-device (in that run). What the app cannot do on a phone is not offered: Simulation, Manufacture
-and DWG export (below, "The phone's workspaces"); drawings stay.
+device (in that run). What the app cannot do on a phone is not offered: Simulation, Generative
+Design, Render and DWG export (below, "The phone's workspaces"); drawings and Manufacture stay.
 
 How Fission decides, once, when its window starts:
 
@@ -98,27 +98,28 @@ gl4es): direct loses everything after a saved-and-restored framebuffer, fbo draw
 ## The phone's workspaces
 
 Luca, 2026-12-15, after seeing Simulation and Manufacture on his phone: "Make sure that the phone
-has the correct workspaces." The APK holds only these FreeCAD modules: Assembly, Draft, Fission180,
+has the correct workspaces." The APK holds only these FreeCAD modules: Assembly, CAM (since 2026-12-31), Draft, Fission180,
 Import, Material, Measure, Mesh, MeshPart, Part, PartDesign, Show, Sketcher, Spreadsheet, TechDraw.
-No FEM and no CAM, so Simulation and Manufacture cannot work there; TechDraw is in, so drawings
-work and stay (the Quest leaves them out too, a choice for VR only). A DWG is written by a
+No FEM, so Simulation cannot work there; TechDraw is in, so drawings
+work and stay, and so does Manufacture (quest-mode.md, section 20) (on the Quest too, since 0.1.0-beta.8). A DWG is written by a
 converter program on a PC (LibreDWG, ODA, QCAD), so Export DWG is left out, as on the Quest.
 
 At window start flat mode runs `quest_shell.install_phone()` (the Quest's own machinery,
 `quest_shell_core.LeaveOut`, with the phone's list `quest_shell_core.PHONE`); the Quest's
 `install()` never runs on a phone, and the Quest is unchanged:
 
-- the workspace menu offers Design, Animation, Drawing and View; one greyed line under them says
-  "Simulation, Generative Design and Manufacture are on the PC" (Generative Design since 2026-12-23: the app has no
-  SciPy, and every outcome is checked with a simulation);
-- the SETUP, RESULTS, MILLING and GENERATIVE tabs are never made; the command search and Preferences' keyboard
+- the workspace menu offers Design, Animation, Manufacture, Drawing and View; one greyed line under them says
+  "Simulation, Generative Design and Render are on the PC" (Generative Design since 2026-12-23: the app has no
+  SciPy, and every outcome is checked with a simulation; Render since 2026-12-31: there is no renderer for Android, so
+  every tool of it was grey);
+- the SETUP, RESULTS, GENERATIVE and RENDER tabs are never made; the command search and Preferences' keyboard
   shortcuts list none of their commands (every command only those tabs offer), nor Export DWG;
   DRAWING > EXPORT and File > Export's Type list have no DWG;
-- entering Simulation or Manufacture another way (New Simulation Study or New Setup run by an old
-  shortcut, the AI's `show_workspace`) only says "Simulation, Generative Design and Manufacture are on the PC: open
-  this design there to use them (its studies and setups are kept)": the design stays in Design.
+- entering one of these workspaces another way (New Simulation Study run by an old
+  shortcut, the AI's `show_workspace`) only says "Simulation, Generative Design and Render are on the PC: open
+  this design there to use them (its studies and scene settings are kept)": the design stays in Design.
 
-A design that has a study, an outcome or a setup opens on the phone and keeps them (they are only not shown),
+A design that has a study, an outcome or scene settings and lamps opens on the phone and keeps them (they are only not shown),
 so it goes back to the PC as it came.
 
 ## Taps in menus, drop-downs and dialogs: Qt's platform plugin, rebuilt
@@ -181,9 +182,9 @@ to know.
   screen, the flat screen draws (its picture is not blank), only it made a context, through a
   second design, closing the design shown and a new one; Back closes a dialog; VR never starts;
   the phone's workspaces (I: the workspace menu, the tabs, the command search, the shortcuts,
-  Export DWG, the refused entries, a design with a study and a setup kept).
+  Export DWG, the refused entries, a design with a study, a setup and scene settings kept).
 - `Fission180Tests/unit/test_quest_shell_core.py` (`PhoneTest`, `QuestUnchangedTest`): the phone's
-  list is every Simulation, Generative Design and Manufacture command and Export DWG, nothing else; the Quest's is as
+  list is every Simulation, Generative Design and Render command and Export DWG, nothing else; the Quest's is as
   before.
 - `tools/fission180/android/quest_mode_check.sh`: unchanged, still passes.
 

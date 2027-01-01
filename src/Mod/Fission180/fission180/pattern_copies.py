@@ -444,6 +444,18 @@ def follow(linked, name, rec):
         return None
 
 
+def on_its_copy(linked, name, rec):
+    """False when element `name` is on another copy than the pick that `rec` remembers, or there is no telling."""
+    kept = rec.get("p")
+    if not kept:
+        return True
+    try:
+        rows = _where(linked, _patterns(linked), linked.Shape.getElement(name))
+        return [(step.Name, tuple(copy)) for step, copy, _move in rows] == [(one[0], tuple(one[1])) for one in kept]
+    except Exception:
+        return False
+
+
 def find_again(linked, pool, rec, taken):
     """refind.find_again(), and where that cannot tell which of several alike it is: the one made by the same
     sketch curves that is on the copy `rec` was on. (Of six pins' rims the last one was given up when the five

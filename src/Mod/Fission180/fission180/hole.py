@@ -1043,6 +1043,27 @@ def pick_target(sketch, sub):
     return None
 
 
+def drawn_at(sketch, corner):
+    """"VertexN" of the point, or the end of a curve, that was drawn in the sketch where `corner` is (a vertex in the
+    sketch's own container), or None. Not what was only projected: the part's corners are in every sketch on its face."""
+    place, spots = sketch.Placement, []
+    for i, geo in enumerate(sketch.Geometry):
+        if sketch.getConstruction(i):
+            continue
+        if geo.TypeId == "Part::GeomPoint":
+            spots.append(App.Vector(geo.X, geo.Y, 0))
+        elif hasattr(geo, "StartPoint"):
+            spots += [geo.StartPoint, geo.EndPoint]
+    if any((place.multVec(spot) - corner.Point).Length < SAME_PLACE for spot in spots):
+        for i, vertex in enumerate(sketch.Shape.Vertexes, start=1):
+            if (vertex.Point - corner.Point).Length < SAME_PLACE:
+                return pick_target(sketch, "Vertex%d" % i)
+    return None
+
+
+SAME_PLACE = 1e-5  # mm
+
+
 def make_from_sketch(body, sketch, subs, options=None, name="Hole"):
     """Holes at sketch points/circles (subs empty: every point and circle of the sketch)."""
     base = body.Tip

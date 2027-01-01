@@ -29,7 +29,7 @@ class ShapeBox(unittest.TestCase):
         self.assertEqual(re.findall(r"shape box BAD (.*)", output), [])
         done = re.search(r"shape box done (\d+)", output)
         self.assertIsNotNone(done, output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 140)
+        self.assertGreaterEqual(int(done.group(1)), 164)
 
 
 if __name__ == "__main__":

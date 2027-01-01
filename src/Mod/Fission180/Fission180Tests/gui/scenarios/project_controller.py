@@ -163,6 +163,8 @@ def shell(hide, show, view):
     def pick():
         h.click(V(3, 3, 0))
 
+    pick.timeout_s = 120  # (the Shell of a sculpted half is computed from the click on: over 30 s on a busy machine)
+
     def wall():
         h.shot("shell %s" % view)
         panel = bl.active_panel()

@@ -26,6 +26,7 @@ from PySide import QtCore
 
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import hole_steps
 from Fission180Tests.gui import sweep_loft_steps as st
@@ -360,6 +361,20 @@ h.run(
         thin_again,
         depth_box,
         depth5,
+        *size_stops.steps(
+            "Thickness",
+            lambda: panel().arrows.get("thickness"),
+            lambda: panel().thickness.value(),
+            0.1,
+            lambda: ui.type_into(panel().thickness.widget, "2"),
+        ),
+        *size_stops.steps(
+            "Depth",
+            lambda: panel().arrows.get("depth"),
+            lambda: panel().depth.value(),
+            0.1,
+            lambda: ui.type_into(panel().depth.widget, "5"),
+        ),
         drag_depth,
         dragged,
         to_next_ok,

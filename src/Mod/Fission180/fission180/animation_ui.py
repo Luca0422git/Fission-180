@@ -17,9 +17,15 @@ them at the playhead (animation_view), and leaving the workspace, switching to a
 design or closing puts every view back. Playing or scrubbing never marks the design as
 changed; recording something on a storyboard does (storyboards are saved in the design, one
 undo step per change).
+
+In a VR headset (in_headset(): the Quest, or VR on a PC) the ANIMATION TIMELINE is on the X panel
+(vr_windows, animation_timeline_ui.for_headset); a playback moves the parts at every picture of the
+headset (as long as that leaves it most of its time: _pace); and nothing of the view is recorded:
+your head is the view there, the 3D view's own camera is one nobody moves or sees.
 """
 
 import json
+import sys
 import time
 
 import FreeCAD as App
@@ -52,8 +58,15 @@ STATE = {
     "key_gate": None,  # (doc_epoch.Gate) the design change count "key" was read at
     "board": None,  # (key, the storyboard shown) kept until the storyboards change
     "note": "",  # the line under the timeline (what was dropped, what just happened)
+    "stopwatch": time.perf_counter,  # what a moment of a playback takes to draw (_pace)
+    "timeline_at": None,  # (clock) when a playback in the headset last drew the timeline
 }
 PLAY_MS = 33
+# In the headset: a part that moves 30 times a second while the eyes follow it is seen twice, so it
+# moves at every picture (72-90 a second); at most one part in PLAY_SHARE of the time goes into it,
+# PLAY_SLOWEST_MS between two moments however big the design is
+VR_PLAY_MS, PLAY_SHARE, PLAY_SLOWEST_MS = 11, 3, 100
+VR_TIMELINE_S = 0.1  # ... and the timeline (its playhead, the time) this often: it is a picture there
 TICK_MS = 150
 
 
@@ -78,6 +91,15 @@ def active():
 def in_workspace(doc=None):
     doc = doc or _doc()
     return bool(doc is not None and STATE["docs"].get(doc.Name))
+
+
+def in_headset():
+    """True while VR runs (always on the Quest). Loads no VR module; never raises."""
+    try:
+        vr_view = sys.modules.get(__package__ + ".vr_view")
+        return vr_view is not None and bool(vr_view.running())
+    except Exception:
+        return False
 
 
 # -- the storyboard shown and its playhead ----------------------------------------------------
@@ -159,8 +181,8 @@ def in_scratch(doc=None):
 
 
 def recording():
-    """VIEW > View is on: view changes are recorded (the ribbon menu's tick)."""
-    return bool(STATE["recording"])
+    """VIEW > View is on: view changes are recorded (the ribbon menu's tick). Not in the headset."""
+    return bool(STATE["recording"]) and not in_headset()
 
 
 def set_recording(on):
@@ -428,6 +450,7 @@ def play():
         timer.setInterval(PLAY_MS)
         timer.timeout.connect(_play_tick)
         STATE["play_timer"] = timer
+    _pace()
     STATE["play_timer"].start()
     set_playhead(start, camera=True)
     log("animation: playing %s from %.2f s" % (current(doc), start))
@@ -544,7 +567,34 @@ def set_speed(speed):
         warn("animation playback speed: %s" % exc)
 
 
+def _pace(spent_ms=0.0):
+    """How long until a playback's next moment, when the last one took spent_ms to draw."""
+    timer = STATE["play_timer"]
+    want, kind = PLAY_MS, QtCore.Qt.CoarseTimer
+    if in_headset():
+        want = int(min(max(VR_PLAY_MS, PLAY_SHARE * spent_ms), PLAY_SLOWEST_MS))
+        kind = QtCore.Qt.PreciseTimer
+    if timer.timerType() != kind:
+        timer.setTimerType(kind)
+    if abs(timer.interval() - want) > (0 if want in (PLAY_MS, VR_PLAY_MS) else want // 5):
+        timer.setInterval(want)  # (not for every small difference: it starts the wait again)
+
+
+def _show_playing(t):
+    """A moment of the playback. In the headset the timeline follows less often than the parts."""
+    doc = _doc()
+    now = STATE["clock"]()
+    last = STATE["timeline_at"]
+    if not in_headset() or last is None or not 0.0 <= now - last < VR_TIMELINE_S:
+        STATE["timeline_at"] = now
+        set_playhead(t, camera=True)
+        return
+    STATE["playheads"][(doc.Name, current(doc))] = max(0.0, float(t))
+    refresh_view(camera=True)
+
+
 def _play_tick():
+    started = STATE["stopwatch"]()
     try:
         run = STATE["play"]
         doc = _doc()
@@ -562,7 +612,8 @@ def _play_tick():
             pause()
             log("animation: played to the end (%.2f s)" % length)
             return
-        set_playhead(t, camera=True)
+        _show_playing(t)
+        _pace(1000.0 * (STATE["stopwatch"]() - started))
     except Exception as exc:
         warn("animation playback: %s" % exc)
         pause()
@@ -592,6 +643,9 @@ def step(forward):
 
 # -- recording the view -----------------------------------------------------------------------
 def _remember_camera():
+    if in_headset():  # (_watch_camera: taken again once VR has ended)
+        STATE["camera"] = STATE["camera_moving"] = None
+        return
     doc = _doc()
     view = animation_view.view_of(doc) if doc is not None else None
     STATE["camera"] = animation_view.camera_of(view) if view is not None else None
@@ -608,7 +662,12 @@ def _mouse_down():
 
 def _watch_camera(doc):
     """The person changed the view (orbit, pan, zoom, the ViewCube) and let go: with View on
-    and the playhead past the scratch zone that is a View action."""
+    and the playhead past the scratch zone that is a View action. Never in the headset: there
+    the head is the view, and what moves the 3D view's own camera (Fit, the ≡ menu's named
+    views) would be recorded unseen; when VR ends, the view is taken as it is then."""
+    if in_headset():
+        _remember_camera()
+        return
     view = animation_view.view_of(doc)
     if view is None:
         return
@@ -693,6 +752,8 @@ def enter_workspace():
         _apply(True)
         if not animation.movables(doc):
             offer_components(doc)
+        elif in_headset():
+            commands.tell(HEADSET_TIMELINE)
         return True
     except Exception as exc:
         warn("animation workspace: %s" % exc)
@@ -979,6 +1040,8 @@ def _tick():
                 refresh()
                 return
             _gate_done(epoch)
+            if animation_view.put_back(doc):
+                refresh_view(force=True)
         animation_view.follow_view(doc)
         if not playing():
             _watch_camera(doc)
@@ -1010,6 +1073,16 @@ def selected_components(doc=None):
 
 
 # -- commands ---------------------------------------------------------------------------------
+# What is said in the headset, where the timeline is not on the screen but on a panel of the left
+# hand (docs/fission180/vr-view.md)
+HEADSET_TIMELINE = "X on the left controller shows the animation's timeline: Play, the playhead and the storyboards."
+HEADSET_COMPONENTS = "Its button is on the animation's timeline: X on the left controller."
+HEADSET_VIEW = (
+    "In the headset your head is the view, so nothing of it is recorded: View actions are made in "
+    "Fission's window on a PC."
+)
+
+
 def _ready():
     """The design in the workspace with no other command open, or None after saying why."""
     doc = _doc()
@@ -1040,7 +1113,10 @@ def offer_components(doc):
     once next to the pointer too. Nothing modal: a workspace switch never stops on a
     question."""
     try:
-        commands.tell(animation.no_components_text(doc))
+        text = animation.no_components_text(doc)
+        if in_headset() and animation.loose_bodies(doc):
+            text += " " + HEADSET_COMPONENTS
+        commands.tell(text)
         refresh()
     except Exception as exc:
         warn("animation workspace: %s" % exc)
@@ -1192,6 +1268,9 @@ def callout_command():
 
 
 def view_command():
+    if in_headset():
+        commands.tell(HEADSET_VIEW)
+        return
     doc = _ready()
     if doc is None:
         return

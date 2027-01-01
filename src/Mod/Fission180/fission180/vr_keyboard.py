@@ -553,8 +553,10 @@ class Layer:
 
     @staticmethod
     def _key(target, key, text, modifiers=QtCore.Qt.NoModifier):
+        from . import vr_keypad
+
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-            vp.send_later(target, QtGui.QKeyEvent(kind, key, modifiers, text))
+            vr_keypad.send_key(target, QtGui.QKeyEvent(kind, key, modifiers, text))
         if modifiers != QtCore.Qt.NoModifier:
             # (Qt goes on taking a capital letter's Shift for held: the laser's next click would
             # be a Shift-click)

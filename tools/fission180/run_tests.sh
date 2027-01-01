@@ -450,10 +450,11 @@ run_one_scenario() {
     fi
     # Through the launcher: a scenario that does not even load fails at once instead of
     # leaving FreeCAD open until the timeout. The harness ends a stuck step itself (with
-    # what was on screen) long before this 15-minute kill.
+    # what was on screen) long before this 15-minute kill (screenshots.sh, which waits for whole
+    # films and path-traced pictures, gives more: FISSION180_SCENARIO_LIMIT_S).
     FREECAD_USER_HOME="${profile}" FISSION180_SCENARIO="${name}" FISSION180_SCENARIO_FILE="${file}" \
         FISSION180_SMOKE_OUT="${out}" XDG_CONFIG_HOME="$(own_documents "${profile}")" \
-        timeout 900 "${PIN[@]}" xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
+        timeout "${FISSION180_SCENARIO_LIMIT_S:-900}" "${PIN[@]}" xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
         "${FC_GUI[@]}" "${MODULE}/Fission180Tests/gui/scenario_launcher.py" \
         > "${out}/scenario-${name}.log" 2>&1 || ended=$?
     # (a crash after Fission 180 has closed: its marker is gone by then, only the exit code tells)

@@ -269,6 +269,17 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         except Exception:
             return ""
 
+    def _little_left(self):
+        """Said with a shell that is made: Tangent Chain took more faces than are left to be walls (_chain_note: of a
+        box with rounded top edges only the floor stays), which looks like a mistake of the program."""
+        try:
+            names = self.names()
+            if 2 * len(names) <= len(self.base.Shape.Faces):
+                return ""
+            return self._chain_note(names).strip()
+        except Exception:
+            return ""
+
     def names(self):
         """The faces taken away: the picks with their tangent chains."""
         if self.whole:
@@ -1019,6 +1030,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 words = words or self.snap.words(self.options.get(what, -1.0))
         self.say("")
         words = words or getattr(obj, "Fission180Warning", "")  # (a form's wall, not quite even)
+        words = words or self._little_left()
         if words:
             self.message.setText(words)
 

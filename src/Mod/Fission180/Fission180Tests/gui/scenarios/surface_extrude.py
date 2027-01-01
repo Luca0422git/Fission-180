@@ -20,6 +20,7 @@ import FreeCADGui as Gui
 
 from Fission180Tests.gui import arrow_input as ai
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import surface_steps as st
 
 V = App.Vector
@@ -334,6 +335,13 @@ h.run(
         edit_from_timeline,
         edit_open,
         symmetric,
+        *size_stops.steps(
+            "Symmetric",
+            lambda: st.panel().handles.get("distance"),
+            lambda: st.panel().options["distance"],
+            0.0,
+            lambda: st.type_field("distance", "20"),
+        ),
         symmetric_ok,
         symmetric_done,
         edit_again,

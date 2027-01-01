@@ -1,281 +1,208 @@
 <!-- FISSION180: Fission 180's own README. FreeCAD's original is README.FreeCAD.md (core-patches.md #5).
-     The block between the two "smartscreen" markers is docs/fission180/smartscreen.md word for word
-     (a unit test checks it); change that file, then copy the text here. -->
+     The pictures: docs/fission180/images/, made by tools/fission180/screenshots.sh (docs/fission180/dev/front-page.md). -->
 <div align="center">
+
+<p><img src="src/Mod/Fission180/fission180/icons/fission180.svg" alt="" width="104"></p>
 
 # Fission 180
 
-**Parametric CAD that works the way Fusion users expect. Free and open source, based on FreeCAD.**
+### Design it. Stress-test it. Wire it. Mill it. Then walk around it in VR.
 
-![version](https://img.shields.io/badge/version-0.1.0--beta.3-3fa9f5) ![platforms](https://img.shields.io/badge/Windows%20%7C%20Linux-lightgrey) ![licence](https://img.shields.io/badge/licence-LGPL--2.1--or--later-lightgrey)
+A whole workshop in one free, open source CAD program, on your own computer.
 
-[**Download**](https://github.com/Luca0422git/Fission-180/releases) ·
-[What works](#what-works-and-what-does-not-yet) ·
-[Known issues](docs/fission180/known-issues.md) ·
-[Cheat sheet](docs/fission180/cheat-sheet.md) ·
-[Privacy](docs/fission180/privacy.md) ·
-[Changelog](CHANGELOG.md)
+[![Latest release](https://img.shields.io/github/v/release/Luca0422git/Fission-180?include_prereleases&label=latest&color=3fa9f5)](https://github.com/Luca0422git/Fission-180/releases)
+[![Windows, Linux, Meta Quest, Android](https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20Quest%20%C2%B7%20Android-555)](docs/fission180/install.md)
+[![Licence LGPL-2.1-or-later](https://img.shields.io/badge/licence-LGPL--2.1--or--later-555)](LICENSE)
 
-<img src="docs/fission180/images/home.png" alt="Fission 180's Home tab: recent designs, places and the AI panel, in the dark look" width="900">
+[<img src="docs/fission180/images/download.svg" alt="Download Fission 180, free, for Windows, Linux and Meta Quest" width="330">](https://github.com/Luca0422git/Fission-180/releases)
+
+[**Tour**](#a-quick-tour) · [**Install**](#install) · [**What does not work yet**](#what-does-not-work-yet) · [**First steps**](docs/fission180/first-steps.md) · [**Changelog**](CHANGELOG.md)
+
+<p><img src="docs/fission180/images/build.webp" alt="A planetary gearbox is built step by step from its timeline, then its gears turn" width="100%"></p>
 
 </div>
 
-Fission 180 is a free CAD program for 3D design: sketches with dimensions and constraints, solid
-modeling with a timeline you can edit afterwards, Press Pull, components and joints, surfaces,
-sheet metal, plastic parts, meshes, stress simulation, drawings and 3D printing. If you know Fusion, you know Fission 180: the ribbon, the browser,
-the timeline, the navigation bar, `S` for command search and Fusion's keys and mouse are all
-there. It is built on [FreeCAD](https://www.freecad.org), which does the heavy geometry work, and
-adds its own interface and tools on top.
+You draw a shape, give it dimensions and pull it into a part. Every step stays in the timeline at the bottom, so you can go back, change a
+number and watch the whole design follow. That is parametric CAD. Fission 180 does it the way Fusion users expect, and it does not stop
+there: the same program tests your part, draws its circuit board, cuts it on a mill and puts it in front of you in a headset.
 
-> **New name.** Fission 180 was called **SciForge** until November 2026; the releases up to
-> 0.1.0-beta.3.2.1 still carry that name. If you have SciForge, download Fission 180 from the
-> [Releases](https://github.com/Luca0422git/Fission-180/releases) page and install it: it replaces
-> SciForge, and your designs, settings, places and AI keys come with it.
+## Why move to Fission 180
 
-**This is a beta (0.1.0-beta.3).** Every feature is tested automatically by driving the real
-program with clicks and keys, but Fission 180 has had little use by anyone except the person
-building it, so expect rough edges. Save often, and read the
-[known issues](docs/fission180/known-issues.md) before you start. Your feedback is what makes the
-next beta better.
+- **Free means free.** No plans, no trial, no credits. Nothing on this page costs extra, and you may use it for paid work.
+- **Your designs stay with you.** They are files on your own disk. There is no account, no telemetry and no cloud, and it works offline.
+- **You already know it.** The ribbon, the browser, the timeline, `S` for search, `E` for Extrude, the marking menu under the right mouse
+  button: if you come from Fusion, your hands know where things are.
+- **Big jobs run on your machine.** Stress studies, generative design and photo-like pictures are worked out by your own processor. Nothing
+  waits in a queue.
+- **A headset is a workbench.** On a Meta Quest, Fission 180 runs by itself, with no PC. Stand in front of your design at true size and change it.
+- **Honest software.** Every release has to get through more than 1,400 scripted sessions with the real program, and what does not work is
+  [written down](docs/fission180/known-issues.md).
 
-| Sketching, with the sketch palette | The timeline, with a finished design |
-|---|---|
-| <img src="docs/fission180/images/sketch.png" alt="A sketch with dimensions and the Sketch Palette"> | <img src="docs/fission180/images/timeline.png" alt="A Raspberry Pi 5 case with the browser and the timeline"> |
-| **Press Pull, with its arrow** | **The AI panel** |
-| <img src="docs/fission180/images/presspull.png" alt="Press Pull on the top of a box: an arrow and a distance box"> | <img src="docs/fission180/images/ai.png" alt="The AI panel next to a design"> |
+## A quick tour
 
-## Download and install
+### Model with a timeline you can trust
 
-**[Go to the Releases page](https://github.com/Luca0422git/Fission-180/releases)** and pick the
-newest release at the top (Fission 180's betas are "pre-releases", which is why GitHub's
-"latest" button does not show them).
+<p><img src="docs/fission180/images/sketch.webp" alt="A lever as a sketch, every size of it a dimension" width="100%"></p>
 
-### Which file to take
+It starts with a sketch: dimensions, constraints and parameters with formulas. Change one number, and everything built on it follows.
 
-| You use | Take this file | Notes |
+From there: Extrude, Press Pull, fillets, holes, threads, patterns, gears and springs. Surfaces, sheet metal with flat patterns, plastic
+parts with snap fits, meshes and lattices. Components and joints that move, with a library of real screws, nuts and bearings.
+
+### See it move, take it apart
+
+<p><img src="docs/fission180/images/explode.webp" alt="The gearbox in an exploded view in the animation workspace" width="100%"></p>
+
+Link the joints and the gears turn in the right ratio. The animation workspace makes exploded views and assembly films from the same design.
+
+### Find out if it breaks before you make it
+
+<p><img src="docs/fission180/images/study.webp" alt="Stress in a wall bracket with 2,500 newtons on its eye" width="100%"></p>
+
+Eleven kinds of study: stress, vibration, buckling, heat, parts that bend far, snap fits, drops, electronics cooling, a mold filling and more.
+Or turn it round: say what the part has to carry, and [generative design](docs/fission180/generative-design.md) or
+[shape optimization](docs/fission180/shape-optimization.md) proposes the part.
+
+### Design the circuit board too
+
+<p><img src="docs/fission180/images/board_3d.webp" alt="The board of a Wi-Fi fan controller in 3D, with its radio module, buttons and screw terminals" width="100%"></p>
+
+Draw the schematic, simulate the circuit, let the autorouter lay the traces, check the rules and write the files a board maker needs. The
+board appears in 3D inside your enclosure. KiCad and EAGLE designs can be brought in. [Your first board, step by step](docs/fission180/electronics.md).
+
+<p><img src="docs/fission180/images/board.webp" alt="The same board flat, with the traces the autorouter laid" width="100%"></p>
+
+### Drawings that follow the part
+
+<p><img src="docs/fission180/images/drawing.webp" alt="A drawing sheet of a bearing plate: from above with its dimensions, a section and a shaded view" width="100%"></p>
+
+Views, sections, dimensions, tolerances and parts lists with balloons. Change the design and the sheet changes with it. Print it, or write a
+PDF or DXF.
+
+### Cut it, or print it
+
+<p><img src="docs/fission180/images/milling.webp" alt="Toolpaths over a bearing plate in the manufacture workspace" width="100%"></p>
+
+Milling and drilling with up to 3 axes, a simulation that finds a collision before your machine does, and G-code at the end. For a
+3D printer: 3MF and STL, or straight to your slicer.
+
+### Pictures for people who do not read drawings
+
+<p><img src="docs/fission180/images/render.webp" alt="A photo-like picture of the gearbox with its clear cover" width="100%"></p>
+
+Path-traced light, metal, glass and your own colours, worked out on your computer.
+
+### An AI helper, if you want one
+
+Connect Claude, ChatGPT, Gemini or a model that runs on your own computer. It works with 277 of Fission 180's own tools, so what it makes is a
+normal design with a timeline you can edit, and you can undo every step. It is off until you switch it on.
+
+### Dark, light, or Neon Lights
+
+<p><img src="docs/fission180/images/neon.webp" alt="The same gearbox in the Neon Lights look: red and cyan outlines on black" width="100%"></p>
+
+Your workshop, your lamps. Neon Lights is one of the looks in the Preferences, with colours you can change.
+
+## In the headset
+
+<p><img src="docs/fission180/images/headset.webp" alt="The gearbox in VR between two controllers, under a pink vaporwave sunset" width="100%"></p>
+
+Your design at true size, or as big as a car. One controller is a palette of tools, the other a laser that works like the mouse: sketch,
+extrude, fillet, move parts and save. Squeeze both grips and pull to zoom. Behind it you see your own room, or a sky you choose, like the one above.
+
+- **On a Meta Quest by itself:** Fission 180 is an app in the headset. No PC, no cable.
+- **Big screens in the room:** Home, drawings, schematics and circuit boards hang in front of you. Carry them with the grips, and pull them up
+  to 8 metres wide.
+- **Play it:** the animation timeline is there, so you can stand next to your assembly while it comes apart.
+- **Mill it:** make the toolpaths, watch the stock being cut in front of you, and save the program for your machine.
+- **From a Windows PC:** your open design in a headset that is connected to the computer ([how, and what has been tested](docs/fission180/vr-view.md)).
+
+VR is a beta. Simulation, generative design and rendering need the PC, and so do printing and DWG files. The same app on an Android phone or tablet
+has design, animation, drawings and manufacture.
+
+## How it compares
+
+What you get for free in each of them:
+
+| | Fission 180 | Fusion's free plan |
 |---|---|---|
-| **Windows 10 or 11** (recommended) | `Fission180_...-installer.exe` | Installs to `C:\Program Files\Fission180`, adds a Start menu entry and an uninstaller. A FreeCAD you already have is not touched. |
-| Windows, without installing | `Fission180_...-Windows-...7z` | Unpack it with [7-Zip](https://www.7-zip.org) anywhere (for example `C:\Fission180`) and run `bin\Fission180.exe`. Nothing is installed or registered. |
-| **Linux** (64-bit) | `Fission180_...AppImage` | Make it executable (`chmod +x Fission180_...AppImage`) and run it. If your system lacks FUSE, run it with `--appimage-extract` first. |
+| Paid work | Yes | No |
+| Designs | No limit | 10 documents |
+| Simulation | Included | In a paid plan |
+| Generative design | Included | In a paid plan |
+| Import and export | Nothing held back | Limited |
 
-Next to the downloads there is a checksum file (`SHA256SUMS.txt`) to check that your copy is the
-real one (see the next section).
+<sub>Fusion's side: the plans Autodesk has announced from January 28, 2027
+([announcement](https://www.autodesk.com/products/fusion-360/blog/introducing-new-autodesk-fusion-plans-what-you-need-to-know/),
+[questions and answers](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Autodesk-Fusion-plan-changes.html)),
+as of December 31, 2026.</sub>
 
-### What your computer needs
+## Install
 
-- **Windows 10 or 11, 64-bit**, or **Linux on a 64-bit Intel/AMD processor** (x86-64). There is
-  **no macOS version**.
-- A graphics card and driver with OpenGL support. Fission 180 draws 3D with FreeCAD's engine, and
-  FreeCAD's code states that it "requires OpenGL 2.0 or above" and warns at start-up when the
-  system is older (`src/Gui/StartupProcess.cpp`). Any PC from roughly the last ten years with an
-  up-to-date graphics driver should be fine; if the 3D view stays black, update the driver first.
-- About **3 GB** of free disk space for the program (it is about as large as FreeCAD itself),
-  plus room for your designs.
+**[Go to the Releases page](https://github.com/Luca0422git/Fission-180/releases)** and take the newest release at the top.
 
-<!-- smartscreen:begin -->
-### "Windows protected your PC" (Fission 180 is not signed)
+- **Windows 10 and 11:** the `-installer.exe`. Windows will say that it does not know this program, because it is not signed with a paid
+  certificate: click **More info**, then **Run anyway** ([why, and how to check your download](docs/fission180/smartscreen.md)).
+- **Linux:** the `.AppImage`. Make it executable (`chmod +x`) and run it.
+- **Meta Quest:** open this page in the headset's browser, download the `.apk` and open it. No PC needed.
+- **Android phones and tablets:** the same `.apk`.
 
-When you start the Fission 180 installer for the first time, Windows may show a blue window called
-**Windows protected your PC**. This is normal for Fission 180, and it does not mean the download
-is broken or dangerous.
+What your computer needs, the version without an installer, updating and more: **[docs/fission180/install.md](docs/fission180/install.md)**.
+Then take your **[first steps](docs/fission180/first-steps.md)**.
 
-**Why it appears.** The installer is not signed with a paid code-signing certificate. Those
-certificates cost money every year, and Fission 180 is free and open source, so it does not have one
-yet. Windows (the feature is called Microsoft Defender SmartScreen) warns about every program it
-has not seen many times before, signed or not. That is its job, and it is a sensible default. It
-only tells you that Windows does not know this program yet, not that anything is wrong with it.
+## What does not work yet
 
-**What to click** (Windows 10 and 11):
+Fission 180 is a beta. It is tested by machines all day long, but few people have used it so far, so save often and expect rough edges. It does
+not have:
 
-1. In the blue window, click **More info** (the small text under the message).
-2. The window now shows the file name and says "Publisher: Unknown publisher", and a new button
-   **Run anyway** appears. Click **Run anyway**.
-3. Windows then asks "Do you want to allow this app to make changes to your device?". Click
-   **Yes**. The installer needs this to put Fission 180 in `C:\Program Files\Fission180`.
+- **macOS**, or other languages than English.
+- **`.f3d` files.** Export them as STEP first; that opens.
+- **Turning, 4- and 5-axis milling** and metal printing.
+- **Simulation, generative design and rendering on the Quest and on phones.** Milling is new there: it passed its tests in a simulated headset, but
+  has not been timed on a real one yet.
+- **Working on one design together** through a cloud.
+- Some options inside tools that exist. They are grey and say why.
 
-If you use the portable download (the `.7z` file), unpack it with 7-Zip and start
-`bin\Fission180.exe`. The same blue window can appear the first time; click **More info**, then
-**Run anyway**, the same way.
+The full list, with ways around it: **[Known issues](docs/fission180/known-issues.md)**.
 
-**If your browser already complained while downloading.** Edge and Chrome may say the file "is
-not commonly downloaded". In Edge, open the download's `...` menu, click **Keep**, then **Show
-more**, then **Keep anyway**. In Chrome, open the download's menu and click **Keep** (and **Keep anyway** if it asks
-again). This is the same warning, one step earlier.
+## What comes next
 
-**If there is no "More info" link at all.** Right-click the downloaded file, choose
-**Properties**, tick **Unblock** at the bottom of the General tab, click **OK**, and start the
-file again. (An administrator can also have set Windows to block unknown programs completely. In
-that case ask them.)
+- **Now:** big designs that stay quick, on the PC and in the headset, and whatever you report.
+- **Later:** Fission 180 in the Quest's own store, so that installing it takes one click.
 
-**Check that your download is the real one (optional, takes a minute).** Every release has a
-checksum file, `SHA256SUMS.txt`, next to the downloads on the releases page. A checksum is a
-fingerprint of a file. If your copy gives the same fingerprint as the one on the page, nothing
-changed it on the way to you. In PowerShell (Start menu, type "PowerShell"), go to your
-Downloads folder and run this, with your real file name:
+What has changed so far is in the [changelog](CHANGELOG.md).
 
-```
-cd $HOME\Downloads
-Get-FileHash .\Fission180_YOUR_FILE_NAME-installer.exe -Algorithm SHA256
-```
+## Tell us what broke
 
-Compare the long `Hash` value with the line for the same file in `SHA256SUMS.txt` (capital or
-small letters do not matter). If they differ, delete the file, download it again, and if it
-still differs, please tell us:
-https://github.com/Luca0422git/Fission-180/issues
+Choose **Help > Report a Problem** in Fission 180. It collects the useful details with your name and folders taken out, shows you all of it, and
+opens a filled-in form in your browser. It never sends anything by itself. Or write an
+**[issue](https://github.com/Luca0422git/Fission-180/issues/new/choose)** yourself: a problem or an idea. Every report makes the
+next version better, and a star helps other people find it.
 
-**If your antivirus program blocks or removes the file.** Programs that are new, unsigned, and
-bring their own Python and many libraries (like Fission 180 and FreeCAD, which it is based on) are
-sometimes flagged by mistake. This is called a false positive. What to do:
+## Under the hood
 
-- Do not switch your antivirus off for good. Check the checksum as described above first.
-- Look in the antivirus program's quarantine or history list. If it moved the Fission 180 file
-  there and the checksum matched, you can restore it. If you trust the checked download, you can
-  tell the antivirus to allow Fission 180's folder (usually `C:\Program Files\Fission180`). How to do
-  this differs by program; its help page has the steps ("add an exclusion").
-- Most antivirus makers have a page to report a false positive; sending them the file helps
-  everyone who downloads Fission 180 after you.
-- If you are not comfortable with any of this, wait: nothing is lost by not installing a beta.
-  And if you would like help, open an issue and tell us which antivirus program it was.
+Fission 180 stands on **[FreeCAD](https://www.freecad.org)** (version 1.1.4 is inside) and on OpenCASCADE, the geometry kernel: they do the heavy
+work, and Fission 180 owes their communities a great deal. **[Gmsh](https://gmsh.info)** and **[CalculiX](http://www.calculix.de)** mesh and solve the
+studies. Fission 180 adds its own interface and tools on top, in `src/Mod/Fission180`, written in Python.
 
-Fission 180 never needs an account. The installer puts the program in its own folder
-(`C:\Program Files\Fission180`), adds a Start menu entry and an entry in Windows' "Installed apps"
-(so you can uninstall it), and only if you tick them, a desktop icon and the `.FCStd` file type.
-It leaves an installed FreeCAD alone. All of the source code can be read at
-https://github.com/Luca0422git/Fission-180
-<!-- smartscreen:end -->
+You never need to compile anything to try it. How it is built, tested and put together: **[docs/fission180/README.md](docs/fission180/README.md)**.
 
-## First steps
-
-1. **Start Fission 180.** It opens on the **Home** tab: your recent designs, the places they live in,
-   and a **New design** button.
-2. **New design** (or `Ctrl+N`). You get an empty design with a body. The **ribbon** at the top
-   works like Fusion's: SOLID, SURFACE, MESH, SHEET METAL, PLASTIC, UTILITIES, and SKETCH appears
-   while you sketch. The **browser** is on the left, the **timeline** at the bottom: click a step
-   to edit it, drag the marker to go back in time.
-3. **Create Sketch**, click a plane, draw with `L` (line), `R` (rectangle), `C` (circle), dimension
-   with `D`, **Finish Sketch**, then `E` for **Extrude** and `Q` for **Press Pull**.
-4. **Press `S`** to search every command by name; Enter runs the best match.
-5. **Open an example:** [docs/fission180/examples/pi5-case](docs/fission180/examples/pi5-case/README.md)
-   is a Raspberry Pi 5 case built entirely in Fission 180 (download `pi5_case.FCStd` and open it
-   from Home with **Open...**).
-6. **Stress test a part:** click **DESIGN ▾** at the top left and pick **Simulation**, then
-   **New Simulation Study** > Create Study. Add **Structural Constraints** > Fixed where the
-   part is held and **Structural Loads** > Force where it is pushed, press **Solve**, and read
-   the **Safety Factor** (red is weak). The **Pre-check** light says what is still missing.
-
-The [cheat sheet](docs/fission180/cheat-sheet.md) lists Fusion's keys and mouse habits next to what
-Fission 180 does. If you want to know exactly where Fission 180 still differs from Fusion, the
-documents in [docs/fission180/parity](docs/fission180/parity) say so for each tool.
-
-## What works, and what does not yet
-
-**Works (and is tested by running it like a person would):** sketches (lines, rectangles, circles,
-arcs, polygons, slots, splines, text, dimensions, constraints), Extrude, Revolve, Sweep, Loft,
-Press Pull, fillets and chamfers, shell, draft, scale, holes and threads, patterns and mirrors,
-components and joints, surfaces, sheet metal (flanges, bends, hems, flat patterns with DXF export),
-plastic parts (bosses, snap fits, lips, rests, design advice), mesh tools, 2D drawings, 3D printing
-(3MF / STL / send to your slicer), a hardware library (screws, nuts, washers), measuring and
-analysis, parameters, version history for each design, STEP / DXF / SVG / mesh import and export,
-**stress simulation** (Fusion's Simulation workspace: static stress, vibration, buckling, heat, and
-parts that [bend far, yield, are rubber or snap together](docs/fission180/nonlinear.md); solved on your own computer; safety factor,
-stresses and displacements, probes, compare and a report), robotics assemblies (snaps at the centre of square holes for VEX parts,
-many STEP files at once), and **AI connectors** (a chat panel that uses your own key from Claude,
-ChatGPT, Gemini or a local model; and a connector so AI apps like Claude Desktop can build in
-Fission 180, off until you switch it on). With an AI connected, **Auto Timeline** rebuilds a part
-that has no timeline (an imported STEP or a simple mesh) as timeline steps you can edit.
-
-**VR (beta)** (UTILITIES > UTILITY > VR (beta)): your design in a VR headset at true size, with
-Fission 180's tools in your hands. Tested with a Meta Quest 3 through Virtual Desktop on Windows
-only; SteamVR, Quest Link and Windows Mixed Reality are not tested yet, and on Linux it needs an
-X11 desktop (not Wayland). How to try it: [docs/fission180/vr-view.md](docs/fission180/vr-view.md).
-
-**Sculpting:** SOLID > CREATE > Create Form: push and pull a shape like clay, then Finish Form makes an ordinary
-solid of it. First steps: [docs/fission180/sculpting.md](docs/fission180/sculpting.md).
-
-**Electronics:** draw a schematic, turn it into a circuit board of 2 or 4 layers, route it, see it in 3D inside your
-design, and write the files a board maker needs. First board, step by step:
-[docs/fission180/electronics.md](docs/fission180/electronics.md).
-
-**My Library:** the parts you use again and again, a downloaded screw or your own bracket, found by name, size or part number
-in every design: [docs/fission180/my-library.md](docs/fission180/my-library.md).
-
-**Designs from Claude:** the designs that Claude writes as text ("3D Builds", Partdown files) open as real designs with a
-timeline, and can be brought up to date later: [docs/fission180/partdown.md](docs/fission180/partdown.md).
-
-**Does not (yet):** turning and additive CAM,
-cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
-(export STEP from Fusion instead), and some options inside tools that exist (shown greyed out,
-with the reason). Press Pull is still rough on complex curved shapes. The full, honest list with
-workarounds is in **[Known issues](docs/fission180/known-issues.md)**.
-
-## Updating
-
-Fission 180 looks for a new version when it starts (at most once a day; you can switch this off in
-Preferences > General > "Check for updates when Fission 180 starts", and **Help > Check for
-Updates** checks any time). If there is one, an update icon appears in the top right of the window, next to the search
-button (click it for **Update now** or **What's new**), and a line appears at the top of the Home
-tab with **What's new**, **Update now** and **Later**. Nothing is installed until you click **Update now**,
-and Fission 180 asks about unsaved designs first.
-
-Updating yourself works too: download the newest installer from the
-[Releases page](https://github.com/Luca0422git/Fission-180/releases) and run it over the old one (your
-settings are in `%APPDATA%\Fission180` and your designs where you saved them, not in the program
-folder), or use the small module-only update described in
-[docs/fission180/quick-update.md](docs/fission180/quick-update.md).
-
-On Linux, **Update now** replaces the AppImage itself (from 0.1.0-beta.3.3.6 on): the new one
-comes down next to it, is checked, takes its place under the same name when Fission 180 closes,
-and starts. Keep the AppImage in a folder of your own (such as `~/Applications`) so Fission 180
-may change it. By hand: download the new AppImage, make it executable and put it in place of
-the old file.
-
-## Reporting problems and ideas
-
-- **Something went wrong?** Choose **Help > Report a Problem** in Fission 180. It writes down the
-  useful details (versions, graphics card, the last Fission 180 messages, the crash log) with your
-  name and folders removed, shows you all of it, and lets you **Open on GitHub** (your browser
-  opens a pre-filled form; you need a free GitHub account), **Save** it to a file, or **Copy**
-  it. Fission 180 never sends anything by itself.
-- You can also open an issue yourself: **[Issues](https://github.com/Luca0422git/Fission-180/issues/new/choose)**
-  (a bug report form or an idea form). Say what you did, what happened and what you expected, and
-  paste **Fission 180 > Diagnostics**.
-- **Questions, ideas and chatting:** [Discussions](https://github.com/Luca0422git/Fission-180/discussions).
-
-## Privacy
-
-Fission 180 has **no accounts and no telemetry**. By itself it goes online for exactly two things:
-the update check (one request to `api.github.com`, which can be switched off in Preferences) and,
-only if you connect one, the AI service you chose. AI keys are kept on your computer (Windows:
-encrypted for your user), your designs are never uploaded, and cloud places are just folders that
-your own cloud app syncs. Every detail, and where in the code to check it, is in
-**[docs/fission180/privacy.md](docs/fission180/privacy.md)**.
-
-## Building from source
-
-You never need to compile anything to try Fission 180: GitHub builds it (Actions > "Fission 180 build").
-How the builds and tests work, and how the code is organised, is described in
-**[docs/fission180/README.md](docs/fission180/README.md)**. Fission 180's own code is the Python module in
-`src/Mod/Fission180`; the rest of the repository is FreeCAD's source with a few documented changes
-([docs/fission180/core-patches.md](docs/fission180/core-patches.md)).
+- **Privacy:** no accounts and no telemetry. It goes online by itself for the update check only, which you can switch off, and for an AI
+  service if you connect one. [Every detail, and where in the code to check it](docs/fission180/privacy.md).
+- **Coming from SciForge?** That was this program's name until November 2026. [Your designs and settings come along](docs/fission180/install.md#coming-from-sciforge).
 
 ## Licence and credits
 
-Fission 180 is free software under the **LGPL-2.1-or-later** licence, the same as FreeCAD (see
-[LICENSE](LICENSE)). You may use it, also commercially, and share and change it under that
-licence.
+Fission 180 is free software under the **LGPL-2.1-or-later** licence, the same as FreeCAD (see [LICENSE](LICENSE)). You may use it, also
+commercially, and share and change it under that licence.
 
-Fission 180 is built on **[FreeCAD](https://www.freecad.org)** (version 1.1.4 is inside), and owes
-almost everything under the hood to the FreeCAD community and to OpenCASCADE, the geometry
-kernel: thank you. Simulation meshes with **[Gmsh](https://gmsh.info)** and solves with
-**[CalculiX](http://www.calculix.de)**, which come with FreeCAD. Fission 180 **is not FreeCAD and is
-not endorsed by the FreeCAD project**; please do not report Fission 180 problems to FreeCAD.
-FreeCAD's original README is kept as [README.FreeCAD.md](README.FreeCAD.md), and FreeCAD's
-credits are in Fission 180's Help > About. VR (beta) draws the Meta Quest Touch
-Plus controller model from the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles)
-project (MIT licence, shipped with it); Meta's logo is not used, and Meta does not endorse
-Fission 180.
-The Fission 180 logo (a nucleus splitting in two), its interface icons and the splash picture are original Fission 180 artwork.
+Fission 180 **is not FreeCAD and is not endorsed by the FreeCAD project**; please do not report Fission 180 problems to FreeCAD. FreeCAD's
+original README is kept as [README.FreeCAD.md](README.FreeCAD.md), and FreeCAD's credits are in Fission 180's Help > About. Everything else
+that is inside, with its licence: [docs/fission180/third-party.md](docs/fission180/third-party.md). The controllers in VR are the Meta Quest Touch
+Plus model from the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) project (MIT licence); Meta's logo is not used,
+and Meta does not endorse Fission 180.
 
-Fission 180 is not affiliated with or endorsed by Autodesk. Autodesk and Fusion are trademarks of
-Autodesk, Inc. "Fusion" is used on this page only to say who Fission 180 is made for. Fission 180 uses
-none of Autodesk's logos, icons, colours or text.
+The Fission 180 logo (half a sketch, half a part, split in two), its icons and the designs in the pictures are original Fission 180 work.
+
+Fission 180 is not affiliated with or endorsed by Autodesk. Autodesk and Fusion are trademarks of Autodesk, Inc. "Fusion" is used on this page
+only to say who Fission 180 is made for and what it is compared with. Fission 180 uses none of Autodesk's logos, icons or text.

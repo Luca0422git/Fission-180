@@ -38,7 +38,7 @@ import uuid
 import zipfile
 import zlib
 
-from . import crashlog_core, drawing_sign, turns
+from . import crashlog_core, drawing_sign, save_picture, turns
 
 SUFFIX = ".FCStd"
 STAGE_PREFIX = ".fission180-save-"
@@ -312,16 +312,18 @@ def _write_and_finish(doc, target):
     finish_copy(target)
 
 
-def write_copy(doc, target, design="", packed=True):
+def write_copy(doc, target, design="", packed=True, picture=False):
     """FreeCAD's copy of `doc` in the file `target`, checked to be whole. `design`: the file it
     stands for (final_path, is_stage). Raises SaveError; a broken copy is removed. packed=False:
     whole too, but not packed and maybe not on the disk itself yet: finish_copy() does both, on
-    any thread (packed all the same when there is no room for the bigger file)."""
+    any thread (packed all the same when there is no room for the bigger file). picture=True: a copy
+    for a person, with the design's picture where FreeCAD makes none (save_picture)."""
+    look = save_picture.take(doc, doc.FileName) if picture else None
     with holders_as_they_are(doc):
-        return _write_copy(doc, target, design, packed)
+        return _write_copy(doc, target, design, packed, look)
 
 
-def _write_copy(doc, target, design, packed):
+def _write_copy(doc, target, design, packed, look=None):
     if getattr(doc, "Partial", False):
         raise SaveError(
             "only a part of this design was read (for another design that uses it): open it "
@@ -332,7 +334,7 @@ def _write_copy(doc, target, design, packed):
         if problem is not None:
             raise SaveError(problem)
     if packed:
-        finish_copy(target)
+        finish_copy(target, picture=look.png() if look is not None else None)
     return target
 
 
@@ -370,17 +372,19 @@ TINY = 1000  # smaller parts stay unpacked: a big design has thousands of them, 
 # the window at each call of zlib
 
 
-def pack(source, target, level=None, report=None, stopped=None, threads=1):
+def pack(source, target, level=None, report=None, stopped=None, threads=1, extra=None):
     """The design file `source`, which FreeCAD wrote unpacked, packed into `target`: the same parts in
     the same order (FreeCAD reads them in it), each checked against its check number on the way,
-    NO_SHAPE for a shape that is none, and the sign on drawings that were not drawn yet (drawing_sign). It
+    NO_SHAPE for a shape that is none, and the sign on drawings that were not drawn yet (drawing_sign).
+    `extra`: {name in the file: bytes}, parts put after them (the design's picture). It
     touches no design and lets the window go on, so any thread may do it. Raises Stopped, OSError or
     ValueError; what is in `target` is no design then."""
     from concurrent.futures import ThreadPoolExecutor
 
     level = _chosen_level() if level is None else level
     with zipfile.ZipFile(source) as archive, open(target, "wb") as out:
-        infos = archive.infolist()
+        extra = dict(extra or {})
+        infos = [info for info in archive.infolist() if info.filename not in extra]
         total = sum(info.file_size for info in infos)
         if total > MOST_BYTES or len(infos) > MOST_PARTS:
             raise ValueError("too big for a packed file")
@@ -395,11 +399,15 @@ def pack(source, target, level=None, report=None, stopped=None, threads=1):
                 while len(waiting) <= threads:
                     group = next(groups, None)
                     if group is None:
-                        break
-                    parts = [
-                        archive.read(info) if info.file_size or not _is_shape(info) else NO_SHAPE
-                        for info in group
-                    ]
+                        if not extra:
+                            break
+                        group = [zipfile.ZipInfo(name, time.localtime()[:6]) for name in extra]
+                        parts, extra = list(extra.values()), {}
+                    else:
+                        parts = [
+                            archive.read(info) if info.file_size or not _is_shape(info) else NO_SHAPE
+                            for info in group
+                        ]
                     if signs and group[0].filename == "Document.xml":  # (FreeCAD writes it first)
                         parts[0] = _with_signs(parts[0], signs)
                     waiting.append((group, pool.submit(_squeezed, parts, level)))
@@ -475,15 +483,16 @@ def _squeezed(parts, level):
     return found
 
 
-def finish_copy(path, report=None, stopped=None, threads=1):
+def finish_copy(path, report=None, stopped=None, threads=1, picture=None):
     """A copy that write_copy(packed=False) left is packed and on the disk itself afterwards, under
-    the same name; at every moment that name is a whole design. Any thread. When it cannot be packed
+    the same name; at every moment that name is a whole design. Any thread. `picture`: the design's
+    picture for Home, put in too (save_picture). When it cannot be packed
     (no room for a second file) it stays as it is. Raises Stopped."""
     level = _chosen_level()
     packed = path + ".packed"
     try:
-        if drawing_sign.views_of(note(path)) or level > 0 and not _is_packed(path):
-            pack(path, packed, level, report, stopped, threads)
+        if picture or drawing_sign.views_of(note(path)) or level > 0 and not _is_packed(path):
+            pack(path, packed, level, report, stopped, threads, {save_picture.ENTRY: picture} if picture else None)
             settle(packed)
             if whole(packed):
                 _replace(packed, path, stopped, tries=4)  # (refused: it stays unpacked, no harm)
@@ -900,11 +909,13 @@ def save(
                 note = _note(scratch, doc, design, stage, base)
             except OSError:
                 pass  # (this computer's own disk is full: the save itself may still go)
+        look = save_picture.take(doc, before[0])  # (None: FreeCAD puts its picture in itself)
         stage = _write_copy(doc, stage, design, packed=False)  # (a real save: the designs that hold it are told)
         keep = _backups() if backups is None else backups
 
         def finish(report, stopped):
-            finish_copy(stage, report, stopped, threads=min(4, os.cpu_count() or 1))
+            picture = look.png() if look is not None else None
+            finish_copy(stage, report, stopped, threads=min(4, os.cpu_count() or 1), picture=picture)
             return publish(stage, design, beside, direct, keep, report, stopped)
 
         digest = runner(finish)

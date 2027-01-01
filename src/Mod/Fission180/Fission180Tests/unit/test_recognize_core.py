@@ -683,6 +683,17 @@ class FrontPlanePlans(unittest.TestCase):
         self.assertEqual(out[0]["why"], "The base on the XZ plane at -5 mm.")
         self.assertEqual(steps[0]["args"]["offset"], 5)  # (the given steps stay)
 
+    def test_a_flipped_hole_of_an_xz_sketch_goes_against_its_extrudes(self):
+        for plane, flip in (("XZ", False), ("XY", True)):
+            steps = self.plan(
+                {"tool": "create_sketch", "id": "Sketch1", "args": {"plane": plane, "offset": 28, "geometry": []}},
+                {"tool": "hole", "id": "Hole1", "args": {"sketch": "Sketch1", "diameter": 26, "flip": True}},
+                {"tool": "hole", "id": "Hole2", "args": {"sketch": "Sketch1", "diameter": 26}},
+            )
+            out = core.front_plan(steps)
+            self.assertEqual(out[1]["args"]["flip"], flip)
+            self.assertNotIn("flip", out[2]["args"])
+
     def test_an_extrude_of_an_xz_sketch_flips_one_side(self):
         steps = self.plan(
             {"tool": "create_sketch", "id": "Sketch1", "args": {"plane": "XZ", "geometry": []}},

@@ -39,7 +39,8 @@ from .number_box import NumberBox
 from . import typed_number
 
 PAGE_VIEW = "TechDrawGui::MDIViewPage"
-PICK_PIXELS = 8  # how near (screen pixels) a click must be to an edge to pick it
+MOUSE_PICK_PIXELS = 8  # how near (screen pixels) a click must be to an edge to pick it
+PICK_PIXELS = MOUSE_PICK_PIXELS  # (more on VR's big screen, where a laser clicks: vr_home.Screen._suit)
 STATE = {
     "input": None,
     "mode": False,
@@ -4050,6 +4051,11 @@ class ExportDialog(QtWidgets.QDialog):
         self.open_after = QtWidgets.QCheckBox("Open the %s afterwards" % kind.upper())
         self.open_after.setChecked(kind == "pdf")
         self.open_after.setObjectName("Fission180DrawingExportOpen")
+        from . import export_ui
+
+        if not export_ui.DESKTOP:  # (the Quest: no program opens it in front of you; the message says where it is)
+            self.open_after.setChecked(False)
+            self.open_after.hide()
         self.message = QtWidgets.QLabel("")
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #ff8a80;")

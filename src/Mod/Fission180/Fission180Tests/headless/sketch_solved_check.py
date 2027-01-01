@@ -409,8 +409,8 @@ def _offset(name, remembered):
         real(sk)
         real(sk)  # (as after a step: the sketch is solved, and nothing changed since)
         sk.solves = 0
-        tool = _tool(sketch_offset_tool.SketchOffset, sk, curves=[0, 1, 2, 3], _model=None, side=1)
-        tool._pending = (1.0, tool.results(1.0))
+        tool = _tool(sketch_offset_tool.SketchOffset, sk, curves=[0, 1, 2, 3], _model=None)
+        tool._pending = (1.0, tool.results(1.0))  # (more than 0: outside the rectangle)
         if not remembered:
             sketch_solved.solve = lambda sketch: sketch.solve()
             sketch_helpers.unseen = lambda curve: curve

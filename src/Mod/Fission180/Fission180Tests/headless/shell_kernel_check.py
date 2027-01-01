@@ -70,6 +70,7 @@ def torn():
 
         def __init__(self, solid):
             self.solid, self.Shells, self.Solids, self.asked = solid, solid.Shells, solid.Solids, 0
+            self.Faces = solid.Faces
 
         def isSame(self, other):
             return other is self

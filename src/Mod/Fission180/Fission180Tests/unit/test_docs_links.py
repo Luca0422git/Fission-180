@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The GitHub page's documents (README.md, CHANGELOG.md, known-issues, privacy, smartscreen) keep
-working: every relative link and picture points at something that exists, and README.md still
-carries docs/fission180/smartscreen.md word for word (tools/fission180/check_links.py does the work,
-brief docs/fission180/dev/briefs/beta-release.md, R1).
+"""The GitHub page's documents (README.md, CHANGELOG.md, known-issues, privacy, smartscreen, install, first-steps) keep
+working: every relative link and picture points at something that exists, and README.md says what to click when Windows
+does not know the installer (tools/fission180/check_links.py does the work, brief
+docs/fission180/dev/briefs/beta-release.md, R1).
 
 They read the repository and are skipped in an installed copy of the module (where there is no
 repository).
@@ -114,15 +114,14 @@ class TestLinkChecker(unittest.TestCase):
         self.assertEqual(len(found), 1, found)
         self.assertIn("relative link", found[0])
 
-    def test_readme_must_carry_the_smartscreen_text(self):
-        self.write("docs/fission180/smartscreen.md", "<!-- note -->\n### Title\n\nBody text.\n")
-        begin, end = self.mod.BEGIN, self.mod.END
-        self.write("README.md", "# R\n%s\n### Title\n\nBody text.\n%s\n" % (begin, end))
+    def test_readme_must_say_what_to_click_on_windows(self):
+        good = "# R\nClick **More\ninfo**, then **Run anyway** ([why](docs/fission180/smartscreen.md)).\n"
+        self.write("README.md", good)
         self.assertEqual(self.mod.check_smartscreen_in_readme(self.dir), [])
-        self.write("README.md", "# R\n%s\n### Title\n\nBody text changed.\n%s\n" % (begin, end))
+        self.write("README.md", good.replace("Run anyway", "OK"))
         self.assertEqual(len(self.mod.check_smartscreen_in_readme(self.dir)), 1)
         self.write("README.md", "# R\n")
-        self.assertEqual(len(self.mod.check_smartscreen_in_readme(self.dir)), 1)
+        self.assertEqual(len(self.mod.check_smartscreen_in_readme(self.dir)), 3)
 
     def test_slug_follows_githubs_rule(self):
         self.assertEqual(self.mod.slug("Reporting problems and ideas"), "reporting-problems-and-ideas")

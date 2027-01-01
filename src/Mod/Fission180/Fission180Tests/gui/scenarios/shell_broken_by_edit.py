@@ -2,7 +2,7 @@
 """A shell that a change before it breaks is red in the timeline, and its dialog says why. Only real input, but for the
 part and the change.
 
-A box 60 x 40 x 30 with a round foot below it, FreeCAD's own Shell step on it, open at the top, 2 mm. The foot moved to
+A box 60 x 40 x 30 with an oval foot below it, FreeCAD's own Shell step on it, open at the top, 2 mm. The foot moved to
 the side of the box: the step is red. A double click opens it: OK stays open and says why, Esc leaves it. Ctrl+Z: sound
 and not red. Ctrl+Y: red, and the part as it was after the change. Ctrl+Z again.
 
@@ -16,6 +16,7 @@ under it. An Undo or a Redo brings back shapes, not FreeCAD's mark of an error: 
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore
 
 from Fission180Tests.gui import harness as h
@@ -33,9 +34,11 @@ def new_part():
     body = doc.addObject("PartDesign::Body", "Body")
     box = body.newObject("PartDesign::AdditiveBox", "Box")
     box.Length, box.Width, box.Height = 60, 40, 30
-    s["foot"] = foot = body.newObject("PartDesign::AdditiveCylinder", "Foot")
-    foot.Radius, foot.Height = 5, 30
-    foot.Placement = App.Placement(V(30, 20, -20), App.Rotation())
+    s["oval"] = oval = body.newObject("Sketcher::SketchObject", "Oval")  # (a round foot Fission 180 walls itself)
+    oval.addGeometry(Part.Ellipse(V(0, 0, 0), 6, 4))
+    oval.Placement = App.Placement(V(30, 20, -20), App.Rotation())
+    foot = body.newObject("PartDesign::Pad", "Foot")
+    foot.Profile, foot.Length = oval, 30
     body.Tip = foot
     doc.recompute()
     h.fit()
@@ -81,7 +84,7 @@ def move_the_foot():
     h.check("not red", not is_red())
     doc = App.ActiveDocument
     doc.openTransaction("Move the foot")
-    s["foot"].Placement = App.Placement(V(4, 20, -20), App.Rotation())
+    s["oval"].Placement = App.Placement(V(4, 20, -20), App.Rotation())
     doc.recompute()
     doc.commitTransaction()
 

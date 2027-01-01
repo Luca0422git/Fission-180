@@ -19,19 +19,20 @@ E  Picks dropped: a picked chain clicked again goes (OK greyed again); Chain Sel
    two lines picked, one clicked again drops just that one; Cancel makes nothing.
 F  Direction Symmetric, the circle, 2 and Enter: circles of radius 12 and 8 (both sides).
 G  One Side (Direction remembered as Symmetric), Chain Selection ticked again (remembered
-   off), the line, a click 4 above it keeps that distance, Flip puts it below; Enter: the
-   offset is below the line by the kept distance.
+   off), the line, a click 4 above it keeps that distance (-4: above is its left), Flip puts it
+   below; Enter: the offset is below the line by the kept distance.
 H  Esc while picking makes nothing; the sketch stays open.
 I  A line selected before O is the pick, as it is (Chain Selection on does not take its
    rectangle); 4 and Enter: that one line offset.
 J  O while Offset runs ends it, nothing made; so does another sketch tool (L).
 K  Ctrl+Z undoes only the last offset.
-L  An inner offset typed too wide (20 mm in a 30 mm tall rectangle; a click inside puts it
+L  An inner offset typed too wide (-20 mm in a 30 mm tall rectangle; a click inside puts it
    inside) stops at the largest that fits (Luca's rule) and says so.
 M  The arrow: O, the line (10,-40)-(60,-40): the arrow on its offset (below, the line's
    right), pointing away from it; dragged 3 mm further: 3 mm more; dragged up through the
-   line: the offset goes above it; 6 typed in the panel: 6 above; OK: the line (10,-34)-
-   (60,-34) exactly, one undo step, no arrow, preview or box left.
+   line: the offset goes above it, its distance below 0; -6 typed in the panel: 6 above; OK:
+   the line (10,-34)-(60,-34) exactly, one undo step, no arrow, preview or box left.
+   (Everything about the sign: scenario sketch_offset_sign.)
 """
 
 import FreeCAD as App
@@ -523,7 +524,7 @@ def g_flip():
     t = tool()
     kept = f.typed if f is not None else None
     s["kept"] = kept
-    h.check("the click kept about 4 mm", kept is not None and abs(kept - 4.0) < 0.3, kept)
+    h.check("the click kept about -4 mm", kept is not None and abs(kept + 4.0) < 0.3, kept)
     h.check("above the line", t is not None and t.side == -1, t and t.side)
     click_panel("Fission180OffsetFlip")
 
@@ -545,8 +546,8 @@ def g_check():
         g = made[0]
         h.check(
             "below the line by the kept distance",
-            st.near(g.StartPoint.y, -40.0 - s["kept"], 1e-6)
-            and st.near(g.EndPoint.y, -40.0 - s["kept"], 1e-6),
+            st.near(g.StartPoint.y, -40.0 + s["kept"], 1e-6)
+            and st.near(g.EndPoint.y, -40.0 + s["kept"], 1e-6),
             (g.StartPoint, g.EndPoint, s["kept"]),
         )
     st.sketch_ok("flip")
@@ -681,7 +682,7 @@ def l_pick():
 
 def l_type():
     h.check("the rectangle picked", picks() == sorted(s["rect"]), picks())
-    st.keys("20\n")
+    st.keys("-20\n")
 
 
 def l_check():
@@ -698,7 +699,7 @@ def l_check():
     from fission180 import sketch_offset_tool
 
     note = sketch_offset_tool._last.get("note", "")
-    h.check("the note says so", "20 mm does not fit: limited to 14.99 mm" in note, note)
+    h.check("the note says so", "-20 mm does not fit: limited to -14.99 mm" in note, note)
     st.sketch_ok("held inner offset")
     h.check("no pop-up", not h.popups(), h.popups())
     h.shot("L-held")
@@ -783,7 +784,7 @@ def m_dragged():
 def m_through():
     t = tool()
     curves = st.preview().get("curves", [])
-    h.check("M: dragged through the line: the offset is above it", t.side == -1 and len(curves) == 1 and all(pt[1] > -40 for pt in curves[0]), (t.side, curves))
+    h.check("M: dragged through the line: the offset is above it", t.side == -1 and t.distance() < 0 and len(curves) == 1 and all(pt[1] > -40 for pt in curves[0]), (t.side, curves))
     a = arrow()
     h.check(
         "M: the arrow is above, pointing up",
@@ -796,13 +797,13 @@ def m_through():
     from PySide6 import QtTest
 
     QtTest.QTest.keyClick(w, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
-    QtTest.QTest.keyClicks(w, "6")
+    QtTest.QTest.keyClicks(w, "-6")
     QtWidgets.QApplication.processEvents()
 
 
 def m_typed():
     t = tool()
-    h.check("M: 6 typed in the panel", st.near(t.distance(), 6.0, 1e-12), t.distance())
+    h.check("M: -6 typed in the panel", st.near(t.distance(), -6.0, 1e-12), t.distance())
     curves = st.preview().get("curves", [])
     h.check("M: the offset 6 above", len(curves) == 1 and all(abs(pt[1] + 34.0) < 1e-9 for pt in curves[0]), curves)
     s["undo"] = len(App.ActiveDocument.UndoNames)

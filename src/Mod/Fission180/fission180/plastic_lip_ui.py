@@ -42,6 +42,7 @@ FIELDS = [
     ("root_radius", "mm"),
 ]
 EDGE_COLOR = Live((0.35, 0.75, 1.0), "pick_edge")
+MIN_DRAG = 0.05  # mm: the smallest height or width an arrow gives
 
 
 def _rule_here(doc, body=None):
@@ -579,6 +580,7 @@ class LipPanel(Panel):
                 size,
                 on_drag=self._dragged("lip_height"),
                 on_release=self._dragged("lip_height"),
+                lowest=MIN_DRAG,
             )
             self._attach_box("lip_height")
             self.arrows["lip_width"] = ArrowDragger(
@@ -588,6 +590,7 @@ class LipPanel(Panel):
                 size,
                 on_drag=self._dragged("lip_width"),
                 on_release=self._dragged("lip_width"),
+                lowest=MIN_DRAG,
             )
             self._attach_box("lip_width")
         except Exception as exc:
@@ -673,7 +676,7 @@ class LipPanel(Panel):
     def _dragged(self, key):
         @safe
         def dragged(distance):
-            value = max(0.05, abs(design_units.dragged(distance, self.doc)))
+            value = max(MIN_DRAG, design_units.dragged(distance, self.doc))
             value = self._held(key, value, "dragged")
             self._quiet = True
             try:

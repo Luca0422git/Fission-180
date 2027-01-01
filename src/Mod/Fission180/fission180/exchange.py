@@ -379,7 +379,7 @@ def export_design(doc, path):
         from . import design_save
 
         try:
-            design_save.write_copy(doc, tmp, path)
+            design_save.write_copy(doc, tmp, path, picture=True)
         except design_save.SaveError as exc:  # (a full disk: FreeCAD itself says nothing)
             raise core.ExchangeError("The design could not be exported: %s." % exc)
         try:

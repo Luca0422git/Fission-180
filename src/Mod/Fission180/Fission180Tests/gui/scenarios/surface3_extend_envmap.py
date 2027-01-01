@@ -28,6 +28,7 @@ import FreeCADGui as Gui
 
 from Fission180Tests.gui import analysis_steps as a
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import size_stops
 from Fission180Tests.gui import surface_steps as st
 
 V = App.Vector
@@ -314,6 +315,13 @@ h.run(
         extend_menu,
         click_arc,
         type_five,
+        *size_stops.steps(
+            "Natural Extend",
+            lambda: st.panel().handles.get("distance"),
+            lambda: st.panel().options["distance"],
+            0.0,
+            lambda: st.type_field("distance", "5"),
+        ),
         extended,
         extend_done,
         undone,

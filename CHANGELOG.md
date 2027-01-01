@@ -8,20 +8,135 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
-## 0.1.0-beta.7.2.1
+## 0.1.0-beta.8
+
+**The headset gets the rest of the program, and Fission 180 a new face.** A Home page, drawings, electronics, animation and Manufacture work on the
+Quest now, on screens you can pull as large as you like. The logo and the project's page are new. And a new test that makes parts up at random found
+shapes that came out wrong, which are right now.
+
+### New: the logo
+
+- **Fission 180 has a new logo:** half of it a sketch with the neutrons of the nucleus, the other half the part made from it, partly a gear, and the
+  spark of the split between them. It is on the program, the installer, the Quest app and the button of the controller in VR. Small icons, in the
+  taskbar for instance, have a simpler drawing that stays clear.
+
+### New on the Quest: a Home page, drawings, electronics and Manufacture
+
+- **The Home page.** Start Fission 180 on the headset and Home is there, as a big screen in front of you: your recent designs, New design,
+  Open, the search. Two quick trigger pulls on a design open it; **≡ > Home** brings the page back at any time, and it comes by itself when you close your
+  last design. Every design shows its picture, also one you saved on the headset (until now such a design got none, and one from the PC lost
+  its own when you saved it there). A design last saved on the headset with an older version shows a plain cube until its next save.
+- **Drawings.** ≡ > File > New Drawing (or Create Drawing on a component in the browser): the sheet is a big screen in the room. Place views and
+  dimensions with the laser; every drawing tool is on the **Y** palette, and Export PDF and Export DXF save the sheet as a file.
+- **Electronics.** New Electronics Design, schematics, boards and the library editor work the same way, with their tools on the **Y** palette. A
+  board's 3D view is a design like any other.
+- **On these screens** the trigger is the mouse's left button and A its right one, the left trigger held is Shift, a tap on B is Esc, the right thumbstick zooms where the
+  laser points and the left one moves the page. Pins, traces and edges are caught from a little further away than with a mouse, as a hand is less
+  steady.
+- **Manufacture.** ≡ > Manufacture, then the milling tools on the **Y** palette: New Setup, every 2D, 3D and drilling toolpath the PC has, the Tool
+  Library, Simulate with the stock being cut in front of you, and Post Process, which writes the program for your machine. A toolpath is made beside
+  the picture, so your head's movement stays smooth meanwhile. The program is saved with your designs, in Documents. The app on phones and tablets has
+  it too.
+- Not on the headset: printing a drawing, DWG files, Simulation, Generative Design and Render.
+
+### New in VR, on the Quest and on the PC: screens you move and resize
+
+- **The grips move and resize a flat screen** (Home, a drawing, a schematic, a board) as they do the workspace: one grip carries and turns it, both make
+  it larger or smaller, from about 20 cm to 8 m wide. Buttons too small? Pull the screen larger. The text stays sharp.
+- Fission 180 remembers the size. **≡ > Reset to true size** brings the screen back in front of you at its normal size. Your design stays where it was
+  meanwhile.
+- On the PC drawings, schematics and boards now show in VR too (only Home did).
 
 ### Improved: VR on the Quest and on the PC
 
 - **The ≡ menu is short and wide.** It was one narrow column 59 cm tall; now it is 42 cm wide and 25 cm tall, with a row for each kind of thing: the open
-  designs side by side, Recent, File, New, Open, Save, Undo and Redo, the workspaces, the toolbar tabs, then the switches and the pages behind it. All is still there:
+  designs side by side, Home, File, New, Open, Save, Undo and Redo, the workspaces, the toolbar tabs, then the switches and the pages behind it. All is still there:
   the draw styles (As is, Shaded, Wireframe ...) are under **Display & grid**, with the navigation bar's entries; the green screen, the skybox, smoothing and the
   controllers under **VR settings**.
 - **The pages behind it are shorter too:** File, Display & grid and VR settings show their lists side by side.
+- **Render is no longer on the Quest and the phone.** There is no renderer for them, so all its tools were grey. The ≡ menu says that it is on the PC; a design with
+  scene settings and lamps still opens there and keeps them. On the PC, Render stays, in VR too.
 
 ### Fixed
 
+- **Animation in the headset.** The ANIMATION workspace had no timeline there, so no Play and no way to move through the animation. Now X shows the **ANIMATION
+  TIMELINE** in the design timeline's place: Play and Pause, the playhead and the bars to drag with the laser, the storyboards as tabs, a bar's times typed on the
+  number pad. While it plays, the parts move with every picture of the headset, not 30 times a second.
+- **Playing an animation of many parts** takes less than half the work for each picture, on the PC too.
+- **Animation in VR no longer records the view:** it said "View: recording" while nobody saw the view it recorded. Your head is the view there.
+- **Any tool you start ends the one that is running.** In a sketch, Measure, Change Parameters, Window Selection and a dozen more left the running tool on, and
+  both took your clicks; and no sketch tool closed Measure. In Electronics, Delete, Align, Copper Pour and about 40 others left the tool in your hand, Ripup for
+  instance. Checked with every tool of Sketch, Form, the Design tabs, Drawing, Simulation, Manufacture, Animation, Render, Generative
+  Design and Electronics.
+- **Measure has its own pointer:** the arrow with a ruler beside it, in the design and in a sketch. On a circuit board Measure, Dimension and Slice show
+  their picture beside the crosshair.
+- **Offset in a sketch goes both ways.** Type less than 0 for the other side, inside a closed shape for instance, or drag the arrow through zero: the
+  number goes on into the negative and no longer counts up again. The number always says which side it is, Flip changes its sign, and at 0 there is
+  no offset: OK is grey, and the dialog says why. A finished offset's dimension takes less than 0 too, and the offset moves to the other side. An offset
+  that only just fits is no longer held a hundredth smaller.
+- **An Extrude keeps its whole profile when sizes change.** A rectangle drawn over the edge of a pocket is three areas to click. Make the pocket wider and one
+  of them is gone; make it narrower again and that strip used to stay out of the solid, without a word. A shape that grew across an edge of the part could
+  lose most of itself the same way. Now the step stays on the outline you picked, whatever runs through it, and areas that
+  were gone come back. The same holds for Revolve, Sweep and Loft, and for designs saved by older versions.
+- **Configurations:** a Shell, Fillet or Chamfer that the sizes of one configuration broke, and that Fission then builds its own way, is still switched on and
+  off by the table. Its column named the step that was gone.
+- **A Shell whose open face was cut in two and is whole again** (the part made higher than a hole that had broken out of its top) no longer fails with "The
+  face no longer exists".
+- **The arrows of sizes stop at their smallest value** when you drag them past zero, and no longer grow again on the far side: the diameters of Cylinder, Sphere,
+  Torus, Coil and Pipe, Rib, Web, Lip, Rest, Snap Fit, Flange and Bend. The arrows of Extrude, Revolve, Gear and the surface tools do so when
+  they work on both sides (Symmetric), and Surface Extend's no longer runs into an error.
+- **Rotate in a schematic** did nothing while Junction or No Connect was the tool in hand.
+- **The Quest's right-click menu** (A) in ANIMATION no longer offers Publish Video, and the command search there no longer finds what is on the PC.
+- **Ctrl+[ and Ctrl+]** on a keyboard at the Quest or the phone pass by the workspaces that are on the PC.
+- **The right stick in VR scrolls wherever the laser is on a list or a long dialog.** It did nothing while the laser was on something inside it, a field for instance.
+- **The ANIMATION TIMELINE's buttons** in the window: the one under the mouse no longer turns white on white, and they follow a change of the look (Dark, Light,
+  Neon Lights) at once.
 - **The timeline in VR** (X) is as tall as its row of steps. On the Quest it came with a large empty block above and below.
 - **The grey line on the Quest's ≡ menu** that says what is on the PC is no longer cut off.
+- **A sketch size typed in VR** no longer moves the shape. When the view behind VR was zoomed out, a rectangle or circle typed with the number pad could stick
+  to a line or circle up to a centimetre away, and moved to touch it.
+- **Next on the number pad in VR** no longer makes Fission lose track of its own window once the dialog is closed: the navigation bar stayed where it was
+  when the window changed, and "already deleted" stood in the report.
+- **Home** no longer opens a second time beside itself, with an empty page staying when the last design was closed.
+- **An exploded view in ANIMATION** no longer closes by itself, with the playhead still at its end: right after a design was opened, for instance, when its joints
+  put the parts in place once more.
+- **2D Adaptive made by an AI app** no longer fails while no 3D view is in front, for instance on Home.
+
+### Fixed: wrong shapes, found by random parts
+
+A new test makes parts up at random, has them made in Fission 180, calculates the same part with plain maths, and compares the two after every step,
+size change and Undo. It found these:
+
+- **Shell** builds many parts it refused before (inside corners, open rims, walls that run into each other), and no longer leaves a piece of the hollow
+  filled, a needle through the floor, or nothing but a sliver. A hollow that stopped half way, at the foot of a post, is noticed; a rounded rim can stay. A part made lower until a tunnel cuts its top in two is opened all over, not on one half.
+- **Shell** also works beside counterbored holes and slots that the part's side cuts off, in a grid of holes that run into each other, under bosses that
+  stand out over a bevel, on feet that stand out at a side, and through an opening with rounded edges, also beside a notch or a hole. It says so when a wall would hang on nothing, or would close the opening you
+  picked.
+- **Shell with Tangent Chain on a box with rounded top edges** takes the top, the rounds and the sides away, and leaves the floor as thick as asked. It was
+  refused before. The dialog says why so little is left, and how to take only the face you clicked.
+- **Shell beside many holes** is made hole by hole where OpenCASCADE gives up. That makes parts it refused, in seconds where it took a minute and a half. A wall
+  behind a drilled hole's tip is no longer up to 0.4 mm too thick, and a wall that is too thick for the part is refused at once.
+  The inside of a round part with a bite out of it is a true round now; it was up to 0.015 mm off.
+- **A hole beside a cone** (a countersink, a drill's tip) could be cut wrong, or not at all. It is looked at now, and made another way.
+- **A round or bevel that an earlier step's change breaks** is made again by itself where there is a way to make it. It stood in error until now.
+- **A hole or pocket that left material in place:** a long hole across other holes could stay partly or wholly filled, and a joined piece could be left
+  out, without a word. A window through a hollow part could also take more than its own shape. After every cut and join Fission looks at the
+  result now, and makes it another way when something is wrong. That gives the same part on a slow computer as on a quick one.
+- **Patterns whose copies lie over each other:** at times a copy was left out, or only half cut, without a word, or the whole part was lost. One left
+  a piece of a drill's tip hanging in a tunnel. That is looked at now, and put right.
+- **A round could spoil the Shell before it:** merging faces moved curves that the earlier step still used, so that step was wrong when it was needed again.
+- **Modeled threads:** the second thread of the same size in a row was cut with a cutter that the first one had bent a little.
+- **Holes and pockets on the back of a part drawn on the Front plane** go into the material, and stay on their side when an earlier step changes.
+- **Holes no longer jump to the mirrored side** of the part when the Shell before them is deleted or switched off.
+- **Holes and pockets no longer go to the other side of the part** when a Fillet before them is made larger than FreeCAD's own step can make it.
+- **A boss on top of a pattern's copies stays** when the pattern before it is switched off; it was lost when its copies lay over each other.
+- **A sketch on a face stays where it is** when an earlier step only turns the face's own axes (a Shell switched off under it moved it sideways).
+- **Hole dialog:** a size typed while the preview was still being made was put back to the old one.
+- **Hole > From Sketch takes a sketch point that lies on the part's corner.** A click there did nothing.
+- **Hole takes the face when your click lands on its edge.** On a small pin nearly every click did, and the dialog only asked for a face.
+- **Steps made by an AI app:** a Fillet or Chamfer can be changed to every size the dialogs make; it said "too big" at some of them. Two bevels of which one adds what the other takes off are no longer refused as "nothing changed", and turning a hole round
+  means the same on every plane: the way an extrude of the sketch goes.
+- **Edges in an inside corner:** Measure shows their snap points, and a click on one adds a point to a Variable fillet. Both took the face beside it.
 
 ## 0.1.0-beta.7.2
 

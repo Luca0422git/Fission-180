@@ -25,7 +25,7 @@ QH10 ≡ > Navigation bar > Fit brings the design in front of you (it moved a ca
 QH11 A press on a button of a dialog that grows at that moment (its field gives its value) clicks it.
 QH7  Browser > Rename: a click elsewhere keeps the name typed (the field never heard it lost the keyboard).
 QH8  Saving says so as good news, not as a refusal; closing the last design brings no keyboard (Home's
-     search box, which the Quest does not show, had got the focus).
+     search box had got the focus, which nobody had asked for), and the Home tab that is open, not a second one.
 """
 
 import FreeCAD as App
@@ -424,6 +424,9 @@ def qh9_faces():
     """The body of QH4: 60 x 15 x 40, its wall towards you 15 mm wide."""
     from fission180 import vr_keypad_core as core
 
+    from fission180 import home_ui, main_window
+
+    H["window"], H["area"] = main_window(), home_ui._area()
     box = qj.body_solid().Shape.BoundBox
     tool("Extrude")
     h.wait_for(lambda: qj.task_name() == "ExtrudePanel", "Extrude")
@@ -449,6 +452,14 @@ def qh9_faces():
 
 qh9_faces.done = lambda: qj.task_panel() is None
 qh9_faces.done_what = "B cancelled Extrude"
+
+
+def qh9_window():
+    """(The walk along the Tab order, for Next, made the main window a child of the dialog's: focus_chain.)"""
+    from fission180 import _alive, main_window
+
+    h.check("QH9 the dialog gone, what Fission keeps of the window is still good",
+            _alive(H["window"]) and main_window() is H["window"] and _alive(H["area"]), (H["window"], H["area"]))
 
 
 def qh10_fit():
@@ -557,8 +568,12 @@ qh8_close.done_what = "every design closed"
 
 def qh8_check():
     rest(20)
-    h.check("QH8 no design in front: no keyboard for a box VR does not show", not qj.keyboard().visible(),
+    h.check("QH8 no design in front: no keyboard until its box is clicked", not qj.keyboard().visible(),
             h.describe(qj.keyboard().field) if qj.keyboard().field is not None else None)
+    from fission180 import home_ui
+
+    pages = [s for s in home_ui._area().subWindowList() if isinstance(s.widget(), home_ui.HomeView)]
+    h.check("QH8 there is one Home tab, not two", len(pages) == 1 and pages[0] is home_ui.subwindow(), pages)
 
 
 def qh13_big_mesh():
@@ -629,5 +644,5 @@ def qh_end():
 
 
 STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh11_dialog, qh11_press, qh6_windows, qh6_measure, qh12_quick,
-         qh9_faces, qh10_fit,
+         qh9_faces, qh9_window, qh10_fit,
          qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh13_big_mesh, qh_end]

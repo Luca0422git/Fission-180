@@ -14,6 +14,7 @@ parts are one picture per size and a frame repaints only the parts that move. Ne
 scenario calls show(force=True).
 """
 
+import functools
 import math
 import os
 import random
@@ -113,6 +114,30 @@ def segments(t):
 def opacity(t):
     """The whole screen's opacity at `t` ms: 1, then fading to 0 (pure)."""
     return 1.0 - _phase(t, FADE)
+
+
+MARK_TILT = -32.0  # degrees
+
+
+@functools.lru_cache(maxsize=1)
+def mark_shapes():
+    """The mark's lines, its discs' radius 1, the middle at 0, 0, before it is tilted: the outlines of the "sketch"
+    and of the "part" (half of it a gear), the "neutrons" as (x, y, radius), the sketch's "points", the "spark"."""
+
+    def at(x, radius, degrees):
+        a = math.radians(degrees)
+        return x + radius * math.cos(a), radius * math.sin(a)
+
+    left, right = -0.21, 0.21
+    sketch = [at(left, 1.0, 90 + 7.5 * k) for k in range(25)]
+    part = [at(right, 1.0, -90 + 7.5 * k) for k in range(13)]
+    for middle in (15, 45, 75):  # three teeth in the lower quarter
+        part += [at(right, 0.86, middle - 9), at(right, 1.12, middle - 6), at(right, 1.12, middle + 6), at(right, 0.86, middle + 9)]
+    part.append(at(right, 0.86, 90))
+    neutrons = [at(left - 0.04, 0.69, d) + (0.19,) for d in (108, 135, 162)] + [at(left - 0.04, 0.35, 135) + (0.19,)]
+    spark = [at(0.0, 0.1 if k % 2 else 0.44, -90 + 45 * k) for k in range(8)]
+    return {"sketch": sketch, "part": part, "neutrons": neutrons, "spark": spark,
+            "points": [(left, -1.0), (left, 1.0), (left - 1.0, 0.0)]}
 
 
 def _widget_class():
@@ -402,8 +427,8 @@ def _widget_class():
             return pen
 
         def _mark(self, p, cx, cy, unit, t):
-            """The Fission 180 mark: a nucleus splitting in two, in neon line art, and the
-            name; it glitches in (sideways slices, a red/cyan split) and then holds."""
+            """The Fission 180 mark (the app icon's: a sketch and the part made from it, split in
+            two) in neon line art, and the name; it glitches in (sideways slices, a red/cyan split) and then holds."""
             c = self.colours
             m = _phase(t, MARK)
             if m <= 0:
@@ -454,25 +479,32 @@ def _widget_class():
                 return cache[key]
             c = self.colours
             r = unit * 0.95
-            gap = unit * 0.22
-            half = int(r + gap + unit * 0.3) + 2
+            half = int(r * 1.55) + 2
             pix = QtGui.QPixmap(2 * half, 2 * half)
             pix.fill(QtCore.Qt.transparent)
             p = QtGui.QPainter(pix)
             p.setRenderHint(QtGui.QPainter.Antialiasing, True)
             p.translate(half, half)  # the mark's centre
-            for width, aa in ((unit * 0.26, 51), (unit * 0.075, 255)):
+            p.rotate(MARK_TILT)
+            p.setBrush(QtCore.Qt.NoBrush)
+            shapes = mark_shapes()
+
+            def outline(points):
+                return QtGui.QPolygonF([QtCore.QPointF(x * r, y * r) for x, y in points])
+
+            for width, aa in ((unit * 0.24, 51), (unit * 0.065, 255)):
                 p.setPen(self._pen(colour, width, aa))
-                p.setBrush(QtCore.Qt.NoBrush)
-                p.drawArc(QtCore.QRectF(-r - gap, -r, 2 * r, 2 * r), 90 * 16, 180 * 16)
-                p.drawArc(QtCore.QRectF(-r + gap, -r, 2 * r, 2 * r), -90 * 16, 180 * 16)
-                p.drawLine(QtCore.QPointF(-gap, -r * 0.55), QtCore.QPointF(-gap, r * 0.55))
-                p.drawLine(QtCore.QPointF(gap, -r * 0.55), QtCore.QPointF(gap, r * 0.55))
+                for name in ("sketch", "part"):
+                    p.drawPolygon(outline(shapes[name]))
+            p.setPen(self._pen(colour, max(1.0, unit * 0.035), 200))
+            for x, y, radius in shapes["neutrons"]:
+                p.drawEllipse(QtCore.QPointF(x * r, y * r), radius * r, radius * r)
+            for x, y in shapes["points"]:
+                p.fillRect(QtCore.QRectF((x - 0.09) * r, (y - 0.09) * r, 0.18 * r, 0.18 * r), QtGui.QColor(colour))
             # the spark of the split
+            p.rotate(-MARK_TILT)
             p.setPen(self._pen(c["secondary"], max(1.5, unit * 0.05), 255))
-            s = unit * 0.32
-            p.drawLine(QtCore.QPointF(0, -s), QtCore.QPointF(0, s))
-            p.drawLine(QtCore.QPointF(-s * 0.5, 0), QtCore.QPointF(s * 0.5, 0))
+            p.drawPolygon(outline(shapes["spark"]))
             p.end()
             cache[key] = (pix, QtCore.QPointF(-half, -half))
             return cache[key]

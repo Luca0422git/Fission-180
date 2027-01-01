@@ -148,10 +148,23 @@ def in_view():
 
 
 # -- buttons, menus, fields ------------------------------------------------------------------
+def _scroll_to(widget, pos):
+    """A row below the end of a long dialog (Hole with a counterbore and a drill point's angle) is scrolled to first."""
+    area = widget.parentWidget()
+    while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+        area = area.parentWidget()
+    if area is None or area.widget() is None or not area.widget().isAncestorOf(widget):
+        return
+    if not area.viewport().rect().contains(widget.mapTo(area.viewport(), pos)):
+        area.ensureWidgetVisible(widget, 0, 20)
+        h.settle()
+
+
 def click_widget(widget, pos=None, twice=False):
     """The real pointer to a widget (its middle, or widget pixel `pos`) and a click. Another
     window over it gets the click, as from a person's mouse: that is a failed check."""
     h.settle()  # (a tab that has just got its name is still moving its x)
+    _scroll_to(widget, pos if pos is not None else widget.rect().center())
     for _i in range(10):
         at_ = widget.mapToGlobal(pos if pos is not None else widget.rect().center())
         x.move_global(at_)

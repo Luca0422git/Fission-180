@@ -92,6 +92,15 @@ class FormFolds(ShellError):
     """A finished form that has no such wall (form_shell): its own words, nothing else is tried."""
 
 
+class LeftLoose(ShellError):
+    """The walls can be made, and are not one part any more: its own words, nothing else helps."""
+
+
+FALLS_APART = (
+    "With a %g mm wall the shell falls into %d pieces: a wall inside it (round a hole, or of a post) would hang on "
+    "nothing. Try a thicker wall, or leave the face on that holds it."
+)
+
 SHARP_UNSHELLED = (
     "Sharp corners cannot be built here: FreeCAD's geometry kernel gives the part back "
     "unshelled. Choose Shell Type Rounded."
@@ -189,6 +198,7 @@ def _native_breaks(shape, names, options):
             not _sound(result, solid, max(offset, 0.0))
             or _unchanged(solid, result)
             or misplaced(solid, _kept(solid, faces), result, offset, False, faces) is not None
+            or _stops_half_way(solid, faces, result, opts, _join(opts))
         )
         if plan is not None and not broken:
             _not_folded(result)
@@ -395,6 +405,9 @@ def _refuse_collapse(faces, offset, what):
         raise ShellError(as_thick_as_rounds(what, abs(offset), found[2]))
 
 
+GAVE_UP = "The shell cannot be made with a %g mm %s wall here. Try a thinner wall or take away other faces."
+
+
 def _thick(solid, faces, offset, join, what, first=False):
     if offset < 0:
         # A wall at least as thick as a round: the round's offset collapses (OpenCASCADE then
@@ -450,10 +463,7 @@ def _thick(solid, faces, offset, join, what, first=False):
         if rimmed is not None:
             return rimmed
     if result is None:
-        raise KernelGaveUp(
-            "The shell cannot be made with a %g mm %s wall here. Try a thinner wall or "
-            "take away other faces." % (abs(offset), what)
-        )
+        raise KernelGaveUp(GAVE_UP % (abs(offset), what))
     if _unchanged(solid, result):
         # No error and a "valid" part, but nothing shelled (plastic-1: a half pipe with
         # Join Intersection). Both used to fuse it with the other wall: the part came back
@@ -677,7 +687,8 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
 
                     shell = Part.Compound(list(kept))
                 if shell.distToShape(_vertex(far))[0] >= beyond - 1e-6 - face.Tolerance:
-                    return far
+                    if offset > 0 or not _behind_a_corner(solid, kept, depth, far):
+                        return far
             if offset < 0 and in_result(near, 1e-6, False) == hollow:
                 if hollow or in_solid(near, 1e-6, False):
                     return near
@@ -685,6 +696,18 @@ def misplaced(solid, kept, result, offset, hollow=False, openings=()):
                 if not in_solid(near, 1e-6, True) and not _past_opening(near, openings, depth):
                     return near
     return None
+
+
+def _behind_a_corner(solid, kept, wall, point):
+    """Does `point` lie behind an inside corner of the part, where its two walls go on until they meet? There the wall
+    is thicker than `wall`, and right (a boss that stands 0.07 mm out over the plate's side: a Shell was refused for it;
+    random part 466 of seed 23, 2027-01-01)."""
+    from . import flat_faces, shell_cells
+
+    if any(flat_faces.kind(face) not in shell_cells.KINDS for face in kept):
+        return False
+    faces = shell_cells._Faces(kept, wall, shell_cells._Rim(solid, kept, wall))
+    return min(faces.corner_depths(point), default=math.inf) <= wall
 
 
 def _reader(solid):
@@ -1406,10 +1429,25 @@ def _valid(shape):
     # torn pieces beside the part, turned outward as it is: never valid, and its check of them crashed FreeCAD.
     shells = shape.Shells
     pieces = len(shells) > 1 and sum(shell.Volume > 0 for shell in shells) > len(shape.Solids)
-    answer = not pieces and shape.isValid()
+    answer = not pieces and not _through_its_tip(shape) and shape.isValid()
     _VALID.insert(0, (shape, answer))
     del _VALID[3:]
     return answer
+
+
+def _through_its_tip(shape):
+    """Does a cone of `shape` go on past its tip and get wider again? The inside of a tapered post thinner than two walls
+    at its foot ends in the post; OpenCASCADE let its cone run on through the floor as a needle, and called that valid
+    (random parts, 2026-12-31)."""
+    for face in shape.Faces:
+        cone = face.Surface
+        if cone.TypeId != "Part::GeomCone":
+            continue
+        tip = -cone.Radius / math.sin(cone.SemiAngle)
+        _u0, _u1, low, high = face.ParameterRange
+        if low + 1e-4 < tip < high - 1e-4:
+            return True
+    return False
 
 
 _VALID = []  # [(a shape, is it valid)], newest first
@@ -1562,7 +1600,15 @@ def _rim(solid, faces, offset, join):
             inner = None
         if inner is None:
             return None
-        inner = inner.Solids[0]
+        return _opened(solid, faces, normals, inner.Solids[0], offset)
+    except Exception:
+        return None
+
+
+def _opened(solid, faces, normals, inner, offset, loose=None):
+    """`solid` without its inside `inner` (`offset` < 0), which goes on through the openings `faces`: checked, or None.
+    `loose`: a list that gets the number of pieces when it falls into several."""
+    try:
         depth = -offset
         slabs = []
         for face, normal in zip(faces, normals):
@@ -1585,6 +1631,8 @@ def _rim(solid, faces, offset, join):
             inside = inside.fuse(slab)
         result = solid.cut(inside)
         if result is None or result.isNull() or len(result.Solids) != 1:
+            if loose is not None and result and min((one.Volume for one in result.Solids), default=0.0) > SMALLEST_PIECE * solid.Volume:
+                loose.append(len(result.Solids))
             return None
         result = result.Solids[0]
         if not _sound(result, solid, 0.0) or _unchanged(solid, result):
@@ -2584,7 +2632,17 @@ def _walls(solid, faces, opts, join, tags):
     """The shell. A finished form that OpenCASCADE does not offset gets walls made from its own cage."""
     plan = _form_plan(solid, faces, opts)
     if plan is None:
-        return _cut_walls(solid, faces, opts, join, tags)
+        try:
+            made = _cut_walls(solid, faces, opts, join, tags)
+            if not _stops_half_way(solid, faces, made, opts, join):
+                return made
+            refusal = KernelGaveUp(GAVE_UP % (thicknesses(opts)[0], "inside"))
+        except ShellError as exc:
+            refusal = exc
+        made = _piece_by_piece(solid, faces, opts, join)
+        if made is None:
+            raise refusal
+        return made
     if not plan.fades:
         try:
             return _not_folded(_cut_walls(solid, faces, opts, join, tags, True))
@@ -2612,6 +2670,140 @@ def _walls(solid, faces, opts, join, tags):
     _SAID["note"] = plan.uneven()
     _check(solid, made, inside, outside)
     return made
+
+
+def _stops_half_way(solid, faces, made, opts, join):
+    """Is OpenCASCADE's inside wall somewhere not as thick as asked, though sound? (Asked where another way is left.)"""
+    inside, outside = thicknesses(opts)
+    if inside <= 0 or outside > 0 or (join != 2 and _sharp_edges(solid, concave=True)):
+        return False
+    from . import shell_cells
+
+    try:
+        return shell_cells.not_where_it_should_be(solid, _kept(solid, faces), faces, made, inside) is not None
+    except Exception:
+        return False
+
+
+def _piece_by_piece(solid, faces, opts, join):
+    """The inside wall made the longest way, when no other works (shell_cells.py), measured like any other; or None.
+    Raises LeftLoose when it is the right wall, in pieces."""
+    inside, outside = thicknesses(opts)
+    if inside <= 0 or outside > 0 or (join != 2 and _sharp_edges(solid, concave=True)):
+        return None  # (its walls are the sharp ones)
+    from . import shell_cells
+
+    try:
+        kept, loose, closed = _kept(solid, faces), 0, None
+        if _smooth_opening(solid, faces):
+            return _opened_pieces(solid, faces, kept, inside)
+        for made in shell_cells.shelled(solid, kept, inside):
+            if len(made.Solids) > 1:
+                if min(piece.Volume for piece in made.Solids) > SMALLEST_PIECE * made.Volume:
+                    loose = loose or len(made.Solids)
+                continue
+            if faces and _nothing_opened(made, faces):
+                if closed is not None and abs(made.Volume - closed) < 1e-6 * solid.Volume:
+                    return None  # (two ways of making it say so: nor do the others open anything)
+                closed = made.Volume
+                continue
+            try:
+                _check(solid, made, inside, 0.0, kept if faces else None, faces)
+            except ShellError:
+                continue
+            if shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None:
+                return made
+        if loose:
+            raise LeftLoose(FALLS_APART % (inside, loose))
+        return None
+    except LeftLoose:
+        raise
+    except shell_cells.AllWall:
+        raise ShellError(too_thick("inside", inside)) from None
+    except Exception:
+        return None
+
+
+def _smooth_opening(solid, faces):
+    """Does a face that stays run smoothly into an opening (a rounded rim)? No moved face ends its wall there."""
+    around, normal_at = _around(solid), _Normals()
+    for face in faces:
+        normal = _plane_normal(face)
+        for edge in face.Edges:
+            if normal is None or edge_kind.is_degenerate(edge):
+                continue
+            point = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+            for other in _beside(around, face, edge):
+                if normal_at(other, point).getAngle(normal) < SMOOTH:
+                    return True
+    return False
+
+
+def _opened_plain(solid, faces, kept, inside):
+    """The inside of a part that is open from the start: without its rounds that are no larger than the wall, and with
+    the wall ending straight under the edge of a larger one (shell_cells._Rim). So what stands up through the height of
+    the closed inside's ceiling keeps its shape (the tip of a drilled hole's wall: pulled up from that height it was a
+    post; random part 1109, seed 21), and nothing is missing over what comes nearly as high (a notch below the round;
+    1000022, seed 23). Or None."""
+    from . import shell_cells
+
+    plain = _plain(solid, inside) if _small_rounds(solid, faces, inside) else solid  # (one taken away has no wall)
+    if plain is None:
+        return None
+    gone = faces if plain is solid else [
+        other for face in faces for other in plain.Faces if _on_the_same_plane(face, other)
+    ]
+    if len(gone) != len(faces):
+        return None
+    stay = [face for face in plain.Faces if not any(face.isSame(other) for other in gone)]
+    for _walls, hollow in shell_cells.pieces(plain, stay, inside):
+        for cut in (shell_cells.at_once, shell_cells.one_by_one, shell_cells.as_one):
+            made = cut(solid, hollow)
+            if len(made.Solids) != 1 or not made.isValid() or not _sound(made.Solids[0], solid, 0.0):
+                continue
+            made = made.Solids[0]
+            if misplaced(solid, kept, made, -inside, False, faces) is None and (
+                shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None
+            ):
+                return made
+    return None
+
+
+def _on_the_same_plane(face, other):
+    one, two = _plane_normal(face), _plane_normal(other)
+    return (
+        one is not None and two is not None and one.getAngle(two) < 1e-6
+        and abs((other.CenterOfMass - face.CenterOfMass).dot(one)) < 1e-6 and other.distToShape(face)[0] < 1e-6
+    )
+
+
+def _opened_pieces(solid, faces, kept, inside):
+    """The closed inside made piece by piece, and opened (as _rim does with OpenCASCADE's). Raises LeftLoose when the
+    right wall falls into pieces: that of a hole that is not deep, and hangs from the face that is taken away."""
+    import Part
+
+    from . import shell_cells
+
+    made = _opened_plain(solid, faces, kept, inside)
+    if made is not None:
+        return made
+    normals = _rim_exact(solid, faces)
+    if normals is None:
+        return None
+    for closed in shell_cells.shelled(solid, list(solid.Faces), inside):
+        rooms = [Part.Solid(shell.reversed()) for shell in closed.Shells if shell.Volume < 0]
+        if len(rooms) != 1 or shell_cells.not_where_it_should_be(solid, list(solid.Faces), [], closed, inside) is not None:
+            continue
+        loose = []
+        made = _opened(solid, faces, normals, rooms[0], -inside, loose)
+        if loose:
+            raise LeftLoose(FALLS_APART % (inside, loose[0]))
+        if made is not None and shell_cells.not_where_it_should_be(solid, kept, faces, made, inside) is None:
+            return made
+    return None
+
+
+SMALLEST_PIECE = 1e-6  # of the whole: what is smaller is no piece, but a fault of the cutting
 
 
 def _cut_walls(solid, faces, opts, join, tags, first=False):
@@ -2716,8 +2908,20 @@ def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None
     if outside <= 0 and shape_checks.grown(solid, result) >= -1e-9 * shape_checks.volume(solid):
         # OpenCASCADE gave the solid part back: the walls filled the whole inside.
         raise ShellError(too_thick("inside", inside))
+    if outside <= 0 and removed and _nothing_opened(result, removed):
+        raise ShellError(too_thick("inside", inside))
     if kept is not None and thin_spot(solid, kept, removed, result, biggest) is not None:
         raise ShellError(too_thick(what, biggest))  # a wall turned inside out (a round part)
+
+
+def _nothing_opened(result, removed):
+    """Is every face that was taken away still there? The walls met under it, as in one half of a slotted rod's end: what
+    is hollow further down has no way out."""
+    sizes = [(face.Area, face.CenterOfMass) for face in result.Faces]
+    return all(
+        any(abs(size - face.Area) <= 1e-6 * face.Area and (at - face.CenterOfMass).Length < 1e-5 for size, at in sizes)
+        for face in removed
+    )
 
 
 def trial(shape, names, options, explain=True):
@@ -3334,7 +3538,9 @@ def _renamer(old, new):
 def _repoint(old, new):
     """Steps that used `old` (a sketch on one of its faces, a later fillet...) use `new`,
     and the same faces of it."""
-    from . import sketch_external
+    from . import picks, sketch_external, sketch_lies, sketch_upright, timeline_ops, warn
+
+    sketch_lies.note(old.Document)
 
     rename = _renamer(old, new)
     projected = _finder(old, new)  # a sketch's projected edge on `new` (None: not there)
@@ -3342,6 +3548,7 @@ def _repoint(old, new):
     for dep in list(old.InList):
         if dep is new or dep.TypeId == "PartDesign::Body":
             continue
+        lay = dep.Placement.copy() if sketch_external.is_sketch(dep) and timeline_ops._on_a_face(dep) else None
         for prop in dep.PropertiesList:
             if prop == "ExternalGeometry" and sketch_external.is_sketch(dep):
                 # read-only in FreeCAD 1.1: projected again from `new` (they froze)
@@ -3357,8 +3564,16 @@ def _repoint(old, new):
                 value, changed = _swap(getattr(dep, prop), old, new, rename)
                 if changed:
                     setattr(dep, prop, value)
+                    picks.went_over(dep, prop)
             except Exception:
                 pass
+        # (the same face of the new step may have its axes the other way round: a pocket and a hole behind a Fillet went to
+        # the part's other side when its size grew and Fission 180's own step took its place: random parts, 2027-01-01)
+        try:
+            if lay is not None and sketch_upright.turned_in_plane(dep, lay):
+                sketch_upright.lay_back(dep, lay)
+        except Exception as exc:
+            warn("%s lies turned on its face: %s" % (dep.Label, exc))
 
 
 def show_tip(body):
