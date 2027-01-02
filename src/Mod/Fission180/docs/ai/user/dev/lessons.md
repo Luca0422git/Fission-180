@@ -1865,6 +1865,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The random parts' own faults look like Fission's.** Half of what a night first called wrong was the tester: a made-up hole beside its face, a judge that asked OpenCASCADE's distance
   (wrong at times) without a second opinion, a click script that looked for "Rectangular Pattern 2" after the first one was deleted (the timeline counts anew) and
   went on without a word. Play the recorded recipe with the tools and by hand first; where the two differ, read what the script did.
+  Before you look for the bug in Fission, work the step out by hand: a round of 1.5 on four corners 14.5 high takes 4 x 1.5² x (1 - π/4) x 14.5 = 28.0055 mm³, and
+  Fission had taken exactly that (2027-01-02: the sums had left a copy's corners sharp; and their grid of 0.3 mm did not see a gap of 0.14 in a shell). Each goes into `known.py`.
 - **A limit outlives its reason.** "At most 60 faces" was right for cutting a part along all its moved faces at once; group by group, 103 faces take 10 seconds.
 - **What decides how a part comes out counts its work, never the seconds** (2027-01-01). The repair of a cut had 15 seconds. It took 13 on a busy computer here, and on GitHub's the
   time was up and the wrong part stayed. A clock is only the last resort, far away. To find such a place: give the program a clock that moves on by itself at every look
