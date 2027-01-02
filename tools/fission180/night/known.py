@@ -115,13 +115,38 @@ def parts():
         ("two rows of holes",
          [BLOCK, dict(HOLE, at=[[-20, -10]], d=5), {"id": "p", "do": "row", "of": ["h"], "by": [[12, 0], 4], "and": [[0, 20], 2]}],
          48000 - 8 * PI * 6.25 * 20),
+        ("a boss with a copy beside it, rounded",
+         [BLOCK, boss(0, shape={"kind": "rect", "at": [15, 0], "size": [12, 10]}), {"id": "p", "do": "around", "of": ["o"], "n": 2},
+          corner(of="o", kind="round", size=2, what="upright", corners=[0, 1, 2, 3])],
+         48000 + 2 * 1200 - CORNER * 4 * 4 * 10),
         ("a turned part", [turned], PI * ((400 - 25) * 8 + (144 - 25) * 22)),
+    ]  # fmt: skip
+
+
+def without_answer():
+    """[(name, steps)]: the sums have no right answer for these, and have to say so (they are never made up then)."""
+    half = {"id": "p", "do": "around", "of": ["o"], "n": 2}
+    bar = boss(0, shape={"kind": "rect", "at": [0, 0], "size": [30, 10]})
+    bevel = corner(id="t", of="o", kind="bevel", size=3, what="top")  # (the copy has none: it does something)
+    return [
+        ("a boss under its own copy, rounded", [BLOCK, bar, bevel, half, corner(of="o", kind="round", size=2, what="upright", corners=[0, 1, 2, 3])]),
     ]  # fmt: skip
 
 
 def wrong(say=lambda text: None):
     """The names of the parts whose calculated volume is not the right one."""
     out = []
+    for name, steps in without_answer():
+        ok = recipes.makeable(steps[:-1]) and not recipes.makeable(steps)
+        say("%-36s has no calculated answer%s" % (name, "" if ok else "   WRONG"))
+        if not ok:
+            out.append(name)
+    for gap in (0.14, -0.5):  # the wall round a blind hole (5 + 2 mm) beside the block's own (2 mm)
+        name = "a shelled hole %+.2f mm from the wall" % gap
+        ok = recipes.falls_apart([BLOCK, dict(HOLE, at=[[0, 11 - gap]], through=False, depth=8), shell("top")]) == (gap > 0)
+        say("%-36s %s%s" % (name, "hangs on nothing" if gap > 0 else "holds", "" if ok else "   WRONG"))
+        if not ok:
+            out.append(name)
     for name, steps, want in parts():
         have, may = sums.volume(recipes.Part(steps), recipes.box_of(steps))
         ok = abs(have - want) < may and recipes.makeable(steps)

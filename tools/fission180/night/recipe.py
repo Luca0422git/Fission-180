@@ -653,7 +653,7 @@ def corner_fits(steps, step):
                 value = before(sums.world(plane, np.full(len(w), u), np.full(len(w), v), w))
                 if not (value > 0 if outside else value < 0).all():
                     return False
-        return True
+        return _takes_the_edge(steps, step)
     for other in before.steps:  # (a rim's round is smaller than the rounds of the corners it runs along)
         if other["id"] == step["id"]:
             break
@@ -682,6 +682,20 @@ def corner_fits(steps, step):
     for a, b in _inside_a_corner(size):
         value = before(P + na * a * size + nb * b * size)
         if not ((value < 0) if fills else (value > 0)).all():
+            return False
+    return True
+
+
+def _takes_the_edge(steps, step):
+    """The calculated edge is gone afterwards. A copy that lies on the original (a boss in the middle, half a turn round
+    it) keeps its own sharp corners in the sums, where Fission 180 has one body with one edge, and that one is round."""
+    after = Part(steps[: [one["id"] for one in steps].index(step["id"]) + 1])
+    for plane, here, one, two, w, outside in rim_points(steps, step):
+        half = math.acos(max(-1.0, min(1.0, one[0] * two[0] + one[1] * two[1]))) / 2.0
+        along = 0.05 * (step["size"] if step["kind"] == "bevel" else step["size"] / math.tan(half))
+        u, v = (here[i] + along * (one[i] + two[i]) for i in (0, 1))
+        value = after(sums.world(plane, np.full(len(w), u), np.full(len(w), v), w))
+        if not (value < 0 if outside else value > 0).all():
             return False
     return True
 
@@ -839,8 +853,10 @@ def pieces(steps):
     miss the next one by 0.1 mm) counts as apart. Cells far smaller than coarse()'s, without the outermost ones."""
     wall = min([step["thick"] for step in steps if step["do"] == "shell" and _on(step)] or [2.0])
     low, high = box_of(steps, 0.5)
-    whole, _cell = coarse(steps, cells=int(min(4e6, (high - low).prod() / (wall / 5.0) ** 3)))
-    full = _next_to(whole, every=True)
+    cells = int(min(4e6, (high - low).prod() / (wall / 5.0) ** 3))
+    whole, _cell = coarse(steps, cells=cells)
+    # (a gap thinner than a cell can lie between two of them: what is next to it is not deep in the material)
+    full = _next_to(whole, every=True) & coarse(steps, cells=cells, thinner=0.4)[0]
     rows = []  # for each axis: which cell is in which row of cells that are all inside, one after the other
     for axis in range(3):
         solid = np.moveaxis(full, axis, 2)
