@@ -6,12 +6,15 @@ Compared with the same two designs made from the start.
 
   FISSION180_LINKED=hinge,lid   only these;  FISSION180_LINKED_EDITS=arc   only these edits
   FISSION180_LINKED_PART=1/3    the first of three shares
+  FISSION180_LINKED_ID=c91752a3 as if the other design had got that id (FreeCAD gives each a random one, and the
+                                names of the faces taken over are made with it: taken_over._call)
 
 Last, the Extrude is turned round there, Update, and back, Update: all is as it was.
 """
 
 import itertools
 import os
+import re
 import tempfile
 import time
 import traceback
@@ -88,8 +91,21 @@ def turned(linked, count):
     bench.close()
 
 
+def _with_id(wanted):
+    """Every design read from now on is as if it had the id `wanted`."""
+    from fission180 import taken_over
+
+    origins = taken_over.origins
+    taken_over.origins = lambda body: [
+        re.sub(r"(^|\|)[0-9a-f]{8}:", lambda m: "%s%s:" % (m.group(1), wanted), text) for text in origins(body)
+    ]
+
+
 def main():
     from fission180 import doc_epoch, picks, undo_fast
+
+    if os.environ.get("FISSION180_LINKED_ID"):
+        _with_id(os.environ["FISSION180_LINKED_ID"])
 
     picks.install()
     doc_epoch.install()  # (as in the program: it tells what a change reached)

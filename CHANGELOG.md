@@ -35,6 +35,8 @@ Bahasa Indonesia and العربية, beside English. The toolbar, the dialogs, t
 
 - **Enter held down in the command search** could press OK in the dialog it had just opened.
 - **A dialog that FreeCAD or a script takes away** ends as with Cancel. The next clicks could report "already deleted", and a step of Undo stayed open.
+- **A body taken from another design** (Insert Derive, a linked component): in about one design in a hundred, a step on a face that is gone after
+  the other design changed could go on to the face beside it without a word. It says now that its face is gone, as in all other designs.
 - **A name in the browser that is cut off** shows all of it when the mouse is on it.
 - About 80 sentences in English that were unclear or wrong.
 

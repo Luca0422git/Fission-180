@@ -1909,3 +1909,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The headset's and the phone's checks are not in `run_tests.sh`.** (2027-01-02) Everything of `run_tests.sh` was green here for beta 9, and the tests on GitHub were
   red after eight minutes: `flat_mode_check.sh` wanted a glyph for the letters of the new languages, which are Android's own (`android_fonts_core.device_draws`).
   Before a release's first push run `tools/fission180/android/quest_mode_check.sh` and `flat_mode_check.sh` too: a few minutes.
+- **A name made of a hash can end in digits, and FreeCAD counts those.** (2027-01-02) `tFd3943497681862`, the name of a face taken over from another design, came back from
+  FreeCAD with another number: it keeps the digits at the end apart as an `int` (so "07" is 7, and ten digits or more overflow). The design's random id decides, so one
+  run in a hundred was red and nobody could repeat it. Let such a name end with a letter (`taken_over._call`). Any name given to `ElementMap` is subject to this.
+- **A test that fails once in a hundred runs: make the chance itself.** 400 repeats found nothing. What found it: work out from the length of the message which of the runs it
+  was ("[571 chars]" told "edited" and "redone" lines, so the linked run), list what is random there (the design's id, FreeCAD's first object number, the ;D numbers of
+  twins), and force each. Set `maxDiff = None` in a test that collects lines, or the log on GitHub shows only the first one.

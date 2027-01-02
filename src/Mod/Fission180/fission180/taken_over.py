@@ -13,6 +13,7 @@ looks after them by place. No GUI code."""
 
 import collections
 import hashlib
+import re
 import time
 
 from . import bodies, log
@@ -87,9 +88,7 @@ def origin(doc, steps, name):
     holder = next((o for o in doc.Objects if o.ID in tags and is_one(o)), None)
     if holder is None:
         return ""
-    text = next(
-        (text for text in getattr(holder, MADE_BY) if text and _call(FACE, text) == name), ""
-    )
+    text = next((text for text in getattr(holder, MADE_BY) if text and _is_called(name, text)), "")
     return "|".join("%s:%s" % (holder.Name, one) for one in lineage.either(text))
 
 
@@ -132,7 +131,27 @@ def _nameless(shape):
 
 
 def _call(kind, text):
+    """The name of an element. FreeCAD takes the digits a name ends with for a number and keeps them apart: of
+    "tFd3943497681862" it had another number afterwards, and of "...a07" a 7. What had made that face was not
+    known any more (one design in a hundred or so, by the id it had got): a sketch whose face was gone went on
+    to the face beside it without a word (2027-01-02). Such a name ends with a letter."""
+    name = _called(kind, text)
+    return name + "h" if _MIXED_UP.search(name) else name
+
+
+_MIXED_UP = re.compile(r"(?<!\d)(0\d+|\d{10,})$")
+
+
+def _called(kind, text):
     return kind + hashlib.sha1(text.encode()).hexdigest()[:14]
+
+
+def _is_called(name, text):
+    """True when the face `text` is called `name`, now or by a Fission 180 before 0.1.0-beta.9."""
+    if name == _call(FACE, text):
+        return True
+    was = _called(FACE, text)
+    return name in (was, re.sub(r"(?<!\d)0+(?=\d+$)", "", was))
 
 
 def _names(shape, made):

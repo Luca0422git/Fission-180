@@ -18,6 +18,11 @@ RUNS = [  # (the check, what it is told)
     ("person_edits", {"FISSION180_PERSON_QUICK": "1"}),
     ("person_edits", {"FISSION180_PERSON_PLANE": "1", "FISSION180_PERSON": "motor_mount,pipe_flange"}),
     ("linked_edits", {"FISSION180_LINKED": "shelf_bracket", "FISSION180_LINKED_EDITS": "corner_gone"}),
+    # (ids that give the slope, and the face a sketch is on, a name that ends with more digits than FreeCAD can count)
+    ("linked_edits", {"FISSION180_LINKED": "shelf_bracket", "FISSION180_LINKED_EDITS": "corner_gone",
+                      "FISSION180_LINKED_ID": "c91752a3"}),
+    ("linked_edits", {"FISSION180_LINKED": "shelf_bracket", "FISSION180_LINKED_EDITS": "corner_gone",
+                      "FISSION180_LINKED_ID": "076f3787"}),
     ("linked_edits", {"FISSION180_LINKED": "motor_mount"}),
     ("hanging_check", {"FISSION180_HANGING": "enclosure", "FISSION180_HANGING_EDITS": "arc"}),
     ("hanging_check", {"FISSION180_HANGING": "shelf_bracket", "FISSION180_HANGING_EDITS": "hole,drag,drag_top,middle"}),
@@ -34,6 +39,8 @@ def _command():
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class PersonEdits(unittest.TestCase):
+    maxDiff = None  # (what happens once in a hundred runs is to be told whole the first time)
+
     @classmethod
     def setUpClass(cls):
         def run(what):
